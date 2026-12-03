@@ -59,6 +59,11 @@ func TestAPIContract(t *testing.T) {
 	if app.Source.Kind != Kind || app.Source.ID != liveID || app.Extra["live"] != "1" {
 		t.Errorf("origin/live: %+v %v", app.Source, app.Extra)
 	}
+	// Where a component left on App Platform (--keep) answers: the ondigitalocean.app URL, not
+	// the custom domain that moves.
+	if app.Extra["platform_url"] != "https://acme-live-x7k2p.ondigitalocean.app" {
+		t.Errorf("platform url %q", app.Extra["platform_url"])
+	}
 	if app.Extra["vpc"] != "c22d8f48-4bc4-49f5-8ca0-58e7164427ac" || !app.HasEnv("CONSOLE_ONLY_FLAG") {
 		t.Errorf("the live spec's VPC and console envs must be read: %v", app.Extra)
 	}

@@ -66,7 +66,10 @@ func Translate(s *Spec, ref string) *model.App {
 	}
 	for _, d := range s.Domains {
 		if d.Type == "DEFAULT" {
-			continue // the ondigitalocean.app hostname: nothing to move
+			// The ondigitalocean.app hostname: nothing to move, but where a component left on
+			// App Platform (--keep) still answers.
+			app.Extra["platform_url"] = "https://" + d.Domain
+			continue
 		}
 		app.Domains = append(app.Domains, model.Domain{
 			Name: d.Domain, Primary: d.Type == "PRIMARY", Wildcard: d.Wildcard, Zone: d.Zone,

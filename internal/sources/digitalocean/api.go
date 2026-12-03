@@ -57,7 +57,9 @@ type liveApp struct {
 	ID      string          `json:"id"`
 	Spec    json.RawMessage `json:"spec"`
 	LiveURL string          `json:"live_url"`
-	Region  *struct {
+	// DefaultIngress is the app's ondigitalocean.app URL (live_url is its custom domain, if any).
+	DefaultIngress string `json:"default_ingress"`
+	Region         *struct {
 		Slug string `json:"slug"`
 	} `json:"region"`
 }
@@ -115,6 +117,9 @@ func (s API) Load(ctx context.Context, ref string) (*model.App, error) {
 	}
 	// The live spec has console-set variables, domains and the VPC: no stale-repo warning.
 	out.Extra["live"] = "1"
+	if app.DefaultIngress != "" {
+		out.Extra["platform_url"] = strings.TrimSuffix(app.DefaultIngress, "/")
+	}
 	return out, nil
 }
 
