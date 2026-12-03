@@ -7,3 +7,4 @@ paasout-*/
 .DS_Store
 .claude/
 /launch/
+.wrangler/
