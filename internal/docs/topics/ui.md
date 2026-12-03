@@ -6,7 +6,7 @@ the same commands, the same approvals. It runs on your machine only.
     paasout ui                 # opens your browser at the UI
     paasout ui --no-open       # prints the address instead
     paasout ui --port 8080     # a fixed port (default: a random free one)
-    paasout ui --demo          # every screen with example data; nothing runs, nothing changes
+    paasout ui --demo          # every screen on an example app; nothing changes
 
 It prints an address such as `http://127.0.0.1:52144/?t=...` and keeps running until you press
 Ctrl-C. Closing the terminal stops it too.

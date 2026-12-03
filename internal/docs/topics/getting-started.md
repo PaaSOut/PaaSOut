@@ -7,8 +7,8 @@ deletes anything on the old platform, and nothing on the server depends on PaaSO
 
 Two read-only ways to see what PaaSOut does, before you set anything up:
 
-    paasout ui --demo        # every screen of the browser UI, on an example app
-    paasout analyze .        # in your app's repo: what moves, what needs you, the secrets
+    paasout ui --demo        # the browser UI, on an example app
+    paasout analyze .        # in your app's repo: a read-only look
 
 `paasout analyze .` reads the spec file in the directory (`.do/app.yaml`, `fly.toml`,
 `render.yaml`, `netlify.toml`, a Compose file, ...) and needs no token. To read an app from its
