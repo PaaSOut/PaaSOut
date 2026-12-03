@@ -138,7 +138,7 @@
       if (x.title === q) s += 40;
       else if (x.title.indexOf(q) === 0) s += 15;
       else if (x.title.indexOf(q) >= 0) s += 5;
-      if (x.page && inTitle) s += 8;
+      if (x.page && inTitle) s += 16;  // the page about it comes before its sections
       if (x.rule) s -= 3;
       scored.push([s, x.e]);
     });

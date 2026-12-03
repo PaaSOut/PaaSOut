@@ -104,6 +104,7 @@ kbd{font-size:11.5px;line-height:1;padding:3px 5px;border:1px solid var(--hair);
 .tbl tr:first-child td{border-top:0}
 .tbl td:first-child{white-space:nowrap}
 .tbl code{font-size:.85em}
+.tbl a.ref code{white-space:nowrap}
 
 /* Badges */
 .badge{display:inline-flex;align-items:center;gap:5px;font-family:var(--mono);font-size:11px;font-weight:600;letter-spacing:.03em;line-height:1;padding:4px 7px;border-radius:5px;border:1px solid var(--hair);color:var(--mut);background:var(--bg);white-space:nowrap;vertical-align:middle}
@@ -222,9 +223,10 @@ kbd{font-size:11.5px;line-height:1;padding:3px 5px;border:1px solid var(--hair);
 .sdlg input{flex:1;font:inherit;font-size:16px;padding:16px 0;border:0;background:transparent;color:var(--ink);outline:none}
 .sdlg ul{list-style:none;margin:0;padding:8px;overflow-y:auto;max-height:440px}
 .sdlg li a{display:block;padding:9px 12px;border-radius:8px;text-decoration:none;color:var(--ink)}
-.sdlg li a .st{display:block;font-weight:550}
-.sdlg li a small{display:block;font-family:var(--mono);font-size:11.5px;color:var(--mut)}
-.sdlg li a .sn{display:block;font-size:13px;line-height:1.45;color:var(--mut);margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sdlg li a{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:baseline;gap:0 12px}
+.sdlg li a .st{font-weight:550;min-width:0}
+.sdlg li a small{font-family:var(--mono);font-size:11.5px;color:var(--mut);white-space:nowrap}
+.sdlg li a .sn{grid-column:1 / -1;font-size:13px;line-height:1.45;color:var(--mut);margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .sdlg .empty code{font-size:12.5px;padding:.1em .35em;border:1px solid var(--hair);border-radius:4px}
 .sdlg li a[aria-selected=true]{background:color-mix(in srgb,var(--acc) 15%,var(--bg))}
 .sdlg mark{background:none;color:var(--acc-ink);font-weight:650}

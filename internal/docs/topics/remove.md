@@ -6,8 +6,9 @@ off a server, and keeps its data unless you ask otherwise.
     paasout remove acme-shop --server apps-1
     paasout remove acme-shop --server apps-1 --delete-data
 
-It never touches another app on the server, the shared edge, the runtime itself (Coolify,
-Dokploy, Dokku, Kamal's proxy and registry) or the server. Nothing changes on the old platform.
+It never touches another app on the server, the shared edge (the one Caddy that routes every
+compose app), the runtime itself (Coolify, Dokploy, Dokku, Kamal's proxy and registry) or the
+server. Nothing changes on the old platform.
 
 ## What goes
 

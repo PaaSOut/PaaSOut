@@ -109,7 +109,7 @@ particular key, set `PAASOUT_SSH_OPTIONS` (for example `-p 2222 -i ~/.ssh/deploy
 
 The plan inspects it read-only first: OS and CPU, RAM (total and available), free disk, Docker
 and the Compose plugin, git/curl/openssl, what listens on ports 80 and 443, running containers,
-which runtimes are installed (PaaSOut's edge, Coolify, Dokploy, Dokku, kamal-proxy) and the apps
+which runtimes are installed (PaaSOut's compose edge, Coolify, Dokploy, Dokku, kamal-proxy) and the apps
 PaaSOut already deployed there. Apply then installs Docker and the Compose plugin
 (get.docker.com) and git, curl and openssl if they're missing. It doesn't add a firewall, swap or
 any security setting.

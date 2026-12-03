@@ -43,7 +43,7 @@ secrets still missing (MISSING_SECRETS).
   values of PaaSOut's own settings** (COOLIFY_URL, DOKPLOY_URL, PAASOUT_GIT_TOKEN, registry
   credentials, ...), without storing them. Change one and the plan is stale. A new PaaSOut
   version also makes older plans stale (the generated files record it).
-- A **cutover approval** (`paasout approve <plan> --cutover`) is bound to the server (its host and
+- A **cutover approval** (`paasout approve <plan-file> --cutover`) is bound to the server (its host and
   address), the databases being copied and where they come from, and the env file. If any of them
   changes, cutover refuses and asks for a new approval. It's used up when the cutover succeeds.
 - A **removal** (`paasout approve --remove <app> --server <name> [--delete-data]`) is bound to the

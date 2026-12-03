@@ -44,7 +44,7 @@ neither. A dev database can't be kept: it lives inside the app on the platform. 
    The old app keeps running and writing; small differences are expected here.
 3. Check the app on its preview URL, with real data.
 4. Stop the old app's writes (maintenance mode, or scale it to zero).
-5. `paasout approve <plan> --cutover`, then `paasout cutover <plan>`: the **final copy** replaces
+5. `paasout approve <plan-file> --cutover`, then `paasout cutover <plan-file>`: the **final copy** replaces
    the test copy; cutover refuses to finish unless every table's row count matches exactly; the
    app restarts on the copied data. The result lists the DNS records to change.
 6. Change DNS. `paasout verify <app> --server <name>` tells you when it points at the server.

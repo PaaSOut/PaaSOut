@@ -65,8 +65,8 @@ What the plan does:
   that can't work (no root user yet, or an older Coolify), the apply stops and says what to do
   once: Coolify > Keys & Tokens > API tokens > create, then `COOLIFY_API_TOKEN=...` in the env
   file.
-- **Blockers**: PaaSOut's Compose edge, Dokploy, Dokku or Kamal on the server, or something else
-  on ports 80/443 when Coolify isn't installed. A warning under 2 GB of memory.
+- **Blockers**: the compose runtime's shared Caddy (its edge), Dokploy, Dokku or Kamal on the
+  server, or something else on ports 80/443 when Coolify isn't installed. A warning under 2 GB of memory.
 
 What the deploy creates (found by name the next time, so re-running updates, never duplicates):
 
@@ -113,7 +113,7 @@ What the plan does:
   and asks for a key once: Dokploy > Settings > Profile > API keys, then `DOKPLOY_API_KEY=...`.
   Turn the key's rate limiting off: a deploy makes dozens of calls, and Dokploy's default key
   limit is a handful per day (PaaSOut creates its own key without one).
-- **Blockers**: as for Coolify (the Compose edge, Coolify, Dokku, Kamal, or ports 80/443 taken).
+- **Blockers**: as for Coolify (the compose edge, Coolify, Dokku, Kamal, or ports 80/443 taken).
 
 What the deploy creates (found by name, so re-running updates):
 

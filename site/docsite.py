@@ -37,7 +37,7 @@ BLURBS = {
     "install": "One command on macOS or Linux: the install script, Homebrew or go install.",
     "getting-started": "Move one app from start to finish: analyze, plan, approve, apply, verify, cut over.",
     "troubleshooting": "Every error code, what it means and what to do next.",
-    "sources": "Spec files, repos and platform APIs PaaSOut reads apps from, with their tokens.",
+    "sources": "Heroku, Render, Railway, Fly.io, Vercel, App Platform or Compose: how PaaSOut reads the app, and the tokens.",
     "servers": "Create a server at a cloud provider or use your own. Many apps per server.",
     "runtimes": "Compose, Coolify, Dokploy, Dokku or Kamal: what each one sets up, and how to pick.",
     "keep-and-skip": "Leave a component or database where it is. Leave out backups or deploy on push.",
@@ -667,7 +667,7 @@ def install_tabs():
     panels = "".join('<div class="panel p-%s">%s</div>' % (k, terminal([c], "inst-" + k)) for k, _l, c in tabs)
     bar = ('<div class="term-bar"><span class="dots" aria-hidden="true"><i></i><i></i><i></i></span>%s'
            '<button type="button" class="copy" data-copy-tab hidden>Copy</button></div>') % labels
-    return ('<div class="tabs" role="group" aria-label="Install PaaSOut">%s%s%s<pre class="after"><code><span class="ln cm"># then, in your app\'s repo: a read-only look at what moves</span><span class="ln pr">paasout analyze .</span><span class="ln cm"># or straight from the platform: do:&lt;app&gt;, heroku:&lt;app&gt;, render:&lt;service&gt;, ...</span><span class="ln pr">paasout sources</span></code></pre></div>'
+    return ('<div class="tabs" role="group" aria-label="Install PaaSOut">%s%s%s<pre class="after"><code><span class="ln cm"># then, in your app\'s repo: a read-only look</span><span class="ln pr">paasout analyze .</span><span class="ln cm"># or by API (do:&lt;app&gt;, heroku:&lt;app&gt;): every form</span><span class="ln pr">paasout sources</span></code></pre></div>'
             % (radios, bar, panels))
 
 
@@ -737,7 +737,8 @@ def snippet(md):
     para = []
     for line in md.split("\n"):
         if not line.strip() or line.startswith("    ") or line.lstrip().startswith("|"):
-            if para:
+            # A lead-in such as "You need:" says little alone: keep going past it.
+            if para and len(" ".join(para)) >= 60:
                 break
             continue
         para.append(re.sub(r"^\s*([-*]|\d+[.)])\s+", "", line.strip()))
