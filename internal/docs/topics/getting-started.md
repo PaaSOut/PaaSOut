@@ -20,6 +20,26 @@ shows the server's monthly price next to what the app costs today, before anythi
 What can change: `analyze` and `plan` only read. Nothing changes on a server until a person
 approves the plan, and the old app keeps running until you switch DNS.
 
+## The quick way: paasout migrate
+
+    paasout migrate do:acme-shop --new --server apps-1 --env-file shop.env
+
+`migrate` takes the same flags as `plan` and runs steps 1 to 5 of the table below in one go: it
+analyzes the app, writes and prints the plan, asks you to approve it (y/N), applies it and
+verifies the preview URL. It stops at the first thing that needs you: a blocker, a missing secret
+(it names it, e.g. "add DATABASE_URL to shop.env"), or your answer. Saying no changes nothing.
+
+- It never runs the cutover: once the preview looks right, you cut over yourself (section 7
+  below, "Cut over and change DNS").
+- If apply fails, fix what the error says and run the same `migrate` again. Once the app is
+  deployed, running it again says so and applies nothing.
+- `--yes` approves without the prompt, for a person scripting it. With `--json`, `--events` or
+  `--non-interactive` and no `--yes`, it stops after the plan: approve it with `paasout approve`.
+- It's a person's command: it records your approval, so it isn't an MCP tool. An agent runs the
+  steps one by one (`paasout docs agents`).
+
+The rest of this page walks through each step on its own.
+
 ## The six steps
 
 | Step | Command | What happens | Changes |

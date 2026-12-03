@@ -25,6 +25,10 @@ paasout cutover paasout-plan-acme-shop.json                    # final data copy
 paasout plan ../blog/.do/app.yaml --server apps-1 --env-file blog.env
 ```
 
+Or in one guided run: `paasout migrate do:acme-shop --new --server apps-1 --env-file shop.env`
+analyzes, plans, asks you to approve the plan, applies it and verifies the preview. It stops at
+anything that needs you, and leaves the cutover to you.
+
 ## Why it's safe to try
 
 - **Runs on your machine.** Tokens and secret values never leave it, except to go to your server.

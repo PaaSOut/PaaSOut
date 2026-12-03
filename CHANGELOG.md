@@ -12,6 +12,10 @@ First public release.
   the runtime on the server when it's missing.
 - **Servers:** any server over SSH, or a new one on DigitalOcean, Hetzner, Vultr, Linode,
   Lightsail or Scaleway. Several apps per server, with capacity and clash checks.
+- **One guided run:** `paasout migrate <source>` (the same flags as `plan`) analyzes, plans,
+  asks a person to approve that plan (or `--yes`), applies it and verifies the preview, stopping
+  at blockers and naming any missing secret. It never cuts over, and it's CLI only, like
+  `approve`.
 - **Plans:** every change in a plan file with a content-hash id; apply recomputes it and refuses
   a stale plan; creating, paid and destructive steps need a person's approval.
 - **Gotchas:** what the platform did silently (release commands, workers and cron, secrets,

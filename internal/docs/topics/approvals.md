@@ -15,6 +15,7 @@ each command's effect.
 | `apply` | costs-money | yes, the plan |
 | `cutover` | destructive | yes, its own (`--cutover`) |
 | `remove` | destructive | yes, its own (`--remove`) |
+| `migrate` | approve (CLI only: analyze, plan, your approval, apply, verify) | asks you, or `--yes` |
 
 ## Plans and how to approve them
 
@@ -26,7 +27,7 @@ Approve it in one of these ways:
 
 - `paasout approve plan.json` (a person, in a terminal; shows the plan, asks, and records the
   approval in `~/.paasout/approvals`),
-- answering yes when `paasout apply` asks in a terminal,
+- answering yes when `paasout apply` or `paasout migrate` asks in a terminal,
 - `paasout apply plan.json --yes` (a person scripting it, e.g. CI),
 - `paasout mcp --approve=auto` (explicit opt-in: the agent may apply without asking).
 
@@ -67,7 +68,7 @@ secrets still missing ([MISSING_SECRETS](/docs/troubleshooting/#missing-secrets)
 
 `--yes` on `apply`, `cutover` and `remove` is CLI only: over MCP it's ignored, and a person
 approves with `paasout approve`. `approve` is never offered over MCP: approving is the step a
-person keeps. Off a terminal, `approve` refuses ([NEEDS_TERMINAL](/docs/troubleshooting/#needs-terminal)) unless you pass `--yes` as the
+person keeps. Nor is `migrate`, which records the same approval as `approve` before it applies. Off a terminal, `approve` refuses ([NEEDS_TERMINAL](/docs/troubleshooting/#needs-terminal)) unless you pass `--yes` as the
 person approving.
 
 ## When a command refuses
