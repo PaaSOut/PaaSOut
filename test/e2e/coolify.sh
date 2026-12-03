@@ -138,4 +138,51 @@ S "$API/applications" > "$WORK/apps2.json"
 [ "$(S "$API/databases" | jq '[.[] | select(.name == "e2e-cool-cache")] | length')" = 1 ] || fail "database duplicated"
 S 'test -f /opt/paasout/apps/e2e-cool/paasout.json' || fail "no manifest"
 
+step "a Render app with a disk: the volume survives a redeploy"
+mkdir -p "$WORK/e2e-vol" # the app is named after the blueprint's directory
+cat > "$WORK/e2e-vol/render.yaml" <<'YAML'
+services:
+  - type: web
+    name: e2e-vol
+    runtime: image
+    image:
+      url: docker.io/library/nginx:1.27-alpine
+    envVars:
+      - key: E2E_VOL
+        value: "1"
+      - key: POcoolify
+        value: "80"
+    disk:
+      name: uploads
+      mountPath: /usr/share/nginx/html/uploads
+      sizeGB: 1
+YAML
+$P plan "$WORK/e2e-vol/render.yaml" --runtime coolify --server e2e --env-file "$WORK/app.env" -o "$WORK/vol-plan.json" > "$WORK/vol-plan.out" || { cat "$WORK/vol-plan.out"; fail "plan the disk app"; }
+grep -q '"id": "volumes"' "$WORK/vol-plan.json" || fail "no volumes action"
+$P apply "$WORK/vol-plan.json" --yes > "$WORK/vol-apply.out" 2>&1 || { tail -30 "$WORK/vol-apply.out"; fail "apply the disk app"; }
+vol_container() { for i in $(seq 1 90); do c=$(container_with 'E2E_VOL='); [ -n "$c" ] && [ "$c" != "${1:-}" ] && { echo "$c"; return 0; }; sleep 2; done; return 1; }
+VOL=$(vol_container) || fail "the disk app isn't running"
+S "docker exec $VOL sh -c 'echo kept > /usr/share/nginx/html/uploads/f.txt'" || fail "can't write to the volume"
+$P plan "$WORK/e2e-vol/render.yaml" --runtime coolify --server e2e --env-file "$WORK/app.env" -o "$WORK/vol-plan2.json" > /dev/null
+$P apply "$WORK/vol-plan2.json" --yes > "$WORK/vol-apply2.out" 2>&1 || { tail -30 "$WORK/vol-apply2.out"; fail "redeploy the disk app"; }
+VOL2=$(vol_container "$VOL") || { echo "note: the redeploy kept the same container"; VOL2=$VOL; }
+[ "$(S "docker exec $VOL2 cat /usr/share/nginx/html/uploads/f.txt")" = kept ] || fail "the volume's file didn't survive the redeploy"
+
+step "verify reads a coolify app"
+$P verify e2e-vol --server e2e > "$WORK/verify.out" 2>&1 || true
+grep -q "containers run by coolify" "$WORK/verify.out" || { cat "$WORK/verify.out"; fail "verify can't read a coolify app"; }
+
+step "remove the disk app: data kept, the other app untouched"
+$P remove e2e-vol --server e2e --yes > "$WORK/rm.out" 2>&1 || { cat "$WORK/rm.out"; fail "remove"; }
+cat "$WORK/rm.out"
+S "$API/applications" > "$WORK/apps3.json"
+[ "$(jq '[.[] | select(.name | startswith("e2e-vol-"))] | length' "$WORK/apps3.json")" = 0 ] || { cat "$WORK/apps3.json"; fail "the removed app is still in Coolify"; }
+[ "$(jq '[.[] | select(.name | startswith("e2e-cool-"))] | length' "$WORK/apps3.json")" = 2 ] || fail "remove touched another app"
+S 'docker volume ls --format "{{.Name}}"' | grep -q 'e2e-vol--uploads' || fail "remove deleted the volume without --delete-data"
+
+step "remove the first app with --delete-data"
+$P remove e2e-cool --server e2e --delete-data --yes > "$WORK/rm2.out" 2>&1 || { cat "$WORK/rm2.out"; fail "remove --delete-data"; }
+[ "$(S "$API/applications" | jq '[.[] | select(.name | startswith("e2e-cool-"))] | length')" = 0 ] || fail "the first app is still in Coolify"
+[ "$(S "$API/databases" | jq '[.[] | select(.name == "e2e-cool-cache")] | length')" = 0 ] || fail "--delete-data left the database"
+
 printf '\nE2E PASSED (coolify)\n'

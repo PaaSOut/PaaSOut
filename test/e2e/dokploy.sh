@@ -134,4 +134,60 @@ S "$API/project.all" > "$WORK/projects2.json"
 [ "$(jq '[.[] | select(.name=="e2e-dok") | .environments[].postgres[]] | length' "$WORK/projects2.json")" = 1 ] || fail "database duplicated"
 S 'test -f /opt/paasout/apps/e2e-dok/paasout.json' || fail "no manifest"
 
+step "backups: a dump of the app's Postgres, now"
+$P backup e2e-dok --server e2e > "$WORK/backup.out" 2>&1 || { cat "$WORK/backup.out"; fail "backup"; }
+cat "$WORK/backup.out"
+dump=$(S 'ls -t /opt/paasout/backups/e2e-dok/dumps/*/*.sql.gz 2>/dev/null | head -1')
+[ -n "$dump" ] || fail "no dump on the server"
+S "gunzip -t $dump" || fail "the dump isn't a valid gzip"
+S 'ls /etc/cron.d/' | grep -qx paasout-backup-e2e-dok || fail "no nightly backup cron"
+
+step "a Render app with a disk: the volume survives a redeploy"
+mkdir -p "$WORK/e2e-vol" # the app is named after the blueprint's directory
+cat > "$WORK/e2e-vol/render.yaml" <<'YAML'
+services:
+  - type: web
+    name: e2e-vol
+    runtime: image
+    image:
+      url: docker.io/library/nginx:1.27-alpine
+    envVars:
+      - key: E2E_VOL
+        value: "1"
+      - key: POdokploy
+        value: "80"
+    disk:
+      name: uploads
+      mountPath: /usr/share/nginx/html/uploads
+      sizeGB: 1
+YAML
+$P plan "$WORK/e2e-vol/render.yaml" --runtime dokploy --server e2e --env-file "$WORK/app.env" -o "$WORK/vol-plan.json" > "$WORK/vol-plan.out" || { cat "$WORK/vol-plan.out"; fail "plan the disk app"; }
+grep -q '"id": "volumes"' "$WORK/vol-plan.json" || fail "no volumes action"
+$P apply "$WORK/vol-plan.json" --yes > "$WORK/vol-apply.out" 2>&1 || { tail -30 "$WORK/vol-apply.out"; fail "apply the disk app"; }
+vol_container() { for i in $(seq 1 90); do c=$(container_with 'E2E_VOL='); [ -n "$c" ] && [ "$c" != "${1:-}" ] && { echo "$c"; return 0; }; sleep 2; done; return 1; }
+VOL=$(vol_container) || fail "the disk app isn't running"
+S "docker exec $VOL sh -c 'echo kept > /usr/share/nginx/html/uploads/f.txt'" || fail "can't write to the volume"
+$P plan "$WORK/e2e-vol/render.yaml" --runtime dokploy --server e2e --env-file "$WORK/app.env" -o "$WORK/vol-plan2.json" > /dev/null
+$P apply "$WORK/vol-plan2.json" --yes > "$WORK/vol-apply2.out" 2>&1 || { tail -30 "$WORK/vol-apply2.out"; fail "redeploy the disk app"; }
+VOL2=$(vol_container "$VOL") || { echo "note: the redeploy kept the same container"; VOL2=$VOL; }
+[ "$(S "docker exec $VOL2 cat /usr/share/nginx/html/uploads/f.txt")" = kept ] || fail "the volume's file didn't survive the redeploy"
+
+step "verify reads a dokploy app"
+$P verify e2e-vol --server e2e > "$WORK/verify.out" 2>&1 || true
+grep -q "containers run by dokploy" "$WORK/verify.out" || { cat "$WORK/verify.out"; fail "verify can't read a dokploy app"; }
+
+step "remove the disk app: data kept, the other app untouched"
+$P remove e2e-vol --server e2e --yes > "$WORK/rm.out" 2>&1 || { cat "$WORK/rm.out"; fail "remove"; }
+cat "$WORK/rm.out"
+S "$API/project.all" > "$WORK/projects3.json"
+[ "$(jq '[.[] | select(.name=="e2e-vol") | .environments[].applications[]] | length' "$WORK/projects3.json")" = 0 ] || { cat "$WORK/projects3.json"; fail "the removed app is still in Dokploy"; }
+[ "$(jq '[.[] | select(.name=="e2e-dok") | .environments[].applications[]] | length' "$WORK/projects3.json")" = 2 ] || fail "remove touched another app"
+S 'docker volume ls --format "{{.Name}}"' | grep -q 'e2e-vol--uploads' || fail "remove deleted the volume without --delete-data"
+
+step "remove the first app with --delete-data"
+$P remove e2e-dok --server e2e --delete-data --yes > "$WORK/rm2.out" 2>&1 || { cat "$WORK/rm2.out"; fail "remove --delete-data"; }
+S "$API/project.all" > "$WORK/projects4.json"
+[ "$(jq '[.[] | select(.name=="e2e-dok") | .environments[].applications[]] | length' "$WORK/projects4.json")" = 0 ] || fail "the first app is still in Dokploy"
+[ "$(jq '[.[] | select(.name=="e2e-dok") | .environments[] | (.postgres + .redis)[]] | length' "$WORK/projects4.json")" = 0 ] || fail "--delete-data left the databases"
+
 printf '\nE2E PASSED (dokploy)\n'
