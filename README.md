@@ -65,11 +65,11 @@ the server with `--approve=auto`.
 
 ## Inputs and outputs
 
-| | Available | Planned |
-|---|---|---|
-| Inputs | DigitalOcean App Platform (spec file or API), Heroku, Render, Railway, Fly.io, Vercel, Docker Compose files | |
-| Runtimes | Docker Compose + Caddy, Coolify, Dokploy, Kamal, Dokku | |
-| Servers | Any server over SSH; new servers on DigitalOcean, Hetzner, Vultr, Linode, Lightsail, Scaleway | |
+| | Supported |
+|---|---|
+| Inputs | DigitalOcean App Platform (spec file or API), Heroku, Render, Railway, Fly.io, Vercel, Docker Compose files |
+| Runtimes | Docker Compose + Caddy, Coolify, Dokploy, Kamal, Dokku |
+| Servers | Any server over SSH; new servers on DigitalOcean, Hetzner, Vultr, Linode, Lightsail, Scaleway |
 
 ## Install
 
