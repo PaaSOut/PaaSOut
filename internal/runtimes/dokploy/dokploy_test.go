@@ -1,0 +1,432 @@
+package dokploy
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"fmt"
+	"io"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+
+	"github.com/hillelcoren/paasout/internal/adaptertest"
+	"github.com/hillelcoren/paasout/internal/gotchas"
+	"github.com/hillelcoren/paasout/internal/model"
+	"github.com/hillelcoren/paasout/internal/runtimes"
+	"github.com/hillelcoren/paasout/internal/runtimes/selfhosted"
+	"github.com/hillelcoren/paasout/internal/runtimes/selfhosted/fake"
+	"github.com/hillelcoren/paasout/internal/secrets"
+	"github.com/hillelcoren/paasout/internal/sources/digitalocean"
+)
+
+func load(t *testing.T, fixture string) *model.App {
+	t.Helper()
+	p := filepath.Join("..", "..", "..", "testdata", "digitalocean", fixture)
+	data, err := os.ReadFile(p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	app, err := digitalocean.ParseSpec(data, p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return app
+}
+
+func generate(t *testing.T, fixture string) *runtimes.Bundle {
+	t.Helper()
+	b, err := Runtime{}.Generate(load(t, fixture), runtimes.Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return b
+}
+
+func TestContract(t *testing.T) {
+	for _, fx := range []string{"laravel-multi.yaml", "node-buildpack.yaml"} {
+		adaptertest.Runtime(t, Runtime{}, load(t, fx))
+	}
+}
+
+func TestBodies(t *testing.T) {
+	s := selfhosted.ReadRecord(generate(t, "laravel-multi.yaml"), RecordFile).Spec
+	web := s.Application("acme-shop-web")
+	if b := buildBody(web, "id"); b["buildType"] != "dockerfile" || b["dockerfile"] != ".do/Dockerfile" || b["dockerContextPath"] != "." {
+		t.Errorf("build %v", b)
+	}
+	if b := gitBody(web, "id", web.Git.URL, ""); b["customGitBuildPath"] != "/" || b["customGitBranch"] != "main" || b["customGitSSHKeyId"] != nil {
+		t.Errorf("git %v", b)
+	}
+	q := updateBody(s.Application("acme-shop-queue"), "id")
+	if q["command"] != "sh" || fmt.Sprint(q["args"]) != "[-c php artisan queue:work --tries=3]" {
+		t.Errorf("worker %v", q)
+	}
+	n := selfhosted.ReadRecord(generate(t, "node-buildpack.yaml"), RecordFile).Spec
+	api := n.Application("notes-api")
+	if b := buildBody(api, "id"); b["buildType"] != "nixpacks" {
+		t.Errorf("build %v", b)
+	}
+	if b := gitBody(api, "id", api.Git.URL, ""); b["customGitBuildPath"] != "/api" {
+		t.Errorf("git %v", b)
+	}
+	env, args := envStrings(api, []selfhosted.ResolvedEnv{{Key: "A", Value: "1", Runtime: true}, {Key: "B", Value: "2", Build: true}})
+	if len(env) != 4 || len(args) != 0 || env[2].Key != "NIXPACKS_BUILD_CMD" || env[3].Value != "npm start" {
+		t.Errorf("env %v args %v", env, args)
+	}
+	front := n.Application("notes-frontend")
+	if b := buildBody(front, "id"); b["publishDirectory"] != "dist" || b["isStaticSpa"] != true {
+		t.Errorf("static %v", b)
+	}
+	if d := domainBody(api.Domains[0], "h", 3000, "id"); d["path"] != "/api" || d["stripPath"] != true || d["port"] != 3000 {
+		t.Errorf("domain %v", d)
+	}
+	if got := dbURL(model.EnginePostgres, "notes-db-abc", "app", "pw", "app"); got != "postgresql://app:pw@notes-db-abc:5432/app" {
+		t.Error(got)
+	}
+}
+
+func TestDotEnvRoundTrip(t *testing.T) {
+	vars := []selfhosted.ResolvedEnv{{Key: "A", Value: "plain"}, {Key: "B", Value: "costs $5 # not a comment"}, {Key: "C", Value: `it's "quoted"`}, {Key: "D", Value: "two\nlines"}}
+	s, err := selfhosted.DotEnv(vars)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := secrets.ParseEnv(s)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(s, "C=`it's \"quoted\"`\n") {
+		t.Errorf("a value with both quotes must use backticks (dotenv reads them): %q", s)
+	}
+	for _, v := range vars[:2] {
+		if got[v.Key] != v.Value {
+			t.Errorf("%s: %q != %q (file %q)", v.Key, got[v.Key], v.Value, s)
+		}
+	}
+}
+
+func TestPlanServer(t *testing.T) {
+	b := generate(t, "node-buildpack.yaml")
+	ids := func(p runtimes.ServerPlan) string {
+		var out []string
+		for _, a := range p.Actions {
+			out = append(out, a.ID)
+		}
+		return strings.Join(out, ",")
+	}
+	blockers := func(p runtimes.ServerPlan) (n int) {
+		for _, f := range p.Findings {
+			if f.Severity == gotchas.Blocker {
+				n++
+			}
+		}
+		return n
+	}
+	fresh := Runtime{}.PlanServer(runtimes.ServerState{New: true, Bundle: b, Settings: map[string]bool{}})
+	if ids(fresh) != "install-dokploy,dokploy-key,upload,deploy" || blockers(fresh) != 0 {
+		t.Errorf("fresh: %s %+v", ids(fresh), fresh.Findings)
+	}
+	installed := Runtime{}.PlanServer(runtimes.ServerState{Bundle: b, Settings: map[string]bool{"DOKPLOY_API_KEY": true},
+		Facts: &runtimes.Facts{Port80: "docker-proxy", Markers: map[string]bool{"dokploy": true}}})
+	if ids(installed) != "upload,deploy" || blockers(installed) != 0 {
+		t.Errorf("installed: %s %+v", ids(installed), installed.Findings)
+	}
+	for _, f := range []*runtimes.Facts{{Markers: map[string]bool{"edge": true}}, {Markers: map[string]bool{"coolify": true}}, {Port443: "caddy"}} {
+		if blockers(Runtime{}.PlanServer(runtimes.ServerState{Bundle: b, Facts: f, Settings: map[string]bool{}})) == 0 {
+			t.Errorf("no blocker for %+v", f)
+		}
+	}
+}
+
+// ---- a fake Dokploy API ----
+
+type fakeDokploy struct {
+	mu       sync.Mutex
+	calls    []string
+	bodies   map[string][]map[string]any
+	admin    bool
+	projects []map[string]any
+	apps     map[string]map[string]any
+	dbs      map[string]map[string]any
+	domains  map[string][]map[string]any
+	scheds   map[string][]map[string]any
+	deps     map[string][]map[string]any
+	keys     []map[string]any
+	ghKeys   int
+	n        int
+}
+
+func (f *fakeDokploy) id(p string) string { f.n++; return fmt.Sprintf("%s%d", p, f.n) }
+
+func (f *fakeDokploy) env() map[string]any {
+	return f.projects[0]["environments"].([]any)[0].(map[string]any)
+}
+
+func (f *fakeDokploy) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	var body map[string]any
+	raw, _ := io.ReadAll(r.Body)
+	_ = json.Unmarshal(raw, &body)
+	route := strings.TrimPrefix(r.URL.Path, "/api/")
+	f.calls = append(f.calls, r.Method+" "+route)
+	f.bodies[route] = append(f.bodies[route], body)
+	reply := func(code int, v any) {
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(code)
+		_ = json.NewEncoder(w).Encode(v)
+	}
+	q := r.URL.Query()
+	if strings.HasPrefix(r.URL.Path, "/github/") {
+		if r.Method == "POST" {
+			f.ghKeys++
+			reply(201, map[string]any{})
+		} else if f.ghKeys > 0 {
+			reply(200, []map[string]any{{"key": "ssh-ed25519 AAAAfakepublickey"}})
+		} else {
+			reply(200, []any{})
+		}
+		return
+	}
+	switch route {
+	case "settings.health":
+		reply(200, map[string]any{"status": "ok"})
+		return
+	case "auth/sign-up/email":
+		if f.admin {
+			reply(400, map[string]any{"message": "Admin is already created"})
+			return
+		}
+		if !strings.HasPrefix(fmt.Sprint(body["password"]), "Pa") {
+			reply(400, map[string]any{"message": "weak"})
+			return
+		}
+		f.admin = true
+		http.SetCookie(w, &http.Cookie{Name: "better-auth.session_token", Value: "sess", Path: "/"})
+		reply(200, map[string]any{"token": "sess"})
+		return
+	}
+	if c, _ := r.Cookie("better-auth.session_token"); c == nil && r.Header.Get("x-api-key") != "dokploykeyvalue123" {
+		reply(401, map[string]any{"message": "Unauthorized"})
+		return
+	}
+	switch {
+	case route == "organization.all":
+		reply(200, []map[string]any{{"id": "org1"}})
+	case route == "user.createApiKey":
+		if fmt.Sprint(body["metadata"]) != "map[organizationId:org1]" {
+			reply(400, map[string]any{"message": "metadata"})
+			return
+		}
+		reply(200, map[string]any{"id": "k1", "key": "dokploykeyvalue123"})
+	case route == "project.all":
+		reply(200, f.projects)
+	case route == "project.create":
+		f.projects = append(f.projects, map[string]any{"projectId": "p1", "name": body["name"], "environments": []any{
+			map[string]any{"environmentId": "env1", "name": "production", "isDefault": true, "applications": []any{}, "postgres": []any{}, "redis": []any{}, "mysql": []any{}, "mongo": []any{}}}})
+		reply(200, map[string]any{"project": map[string]any{"projectId": "p1"}, "environment": map[string]any{"environmentId": "env1"}})
+	case route == "application.create":
+		if body["environmentId"] != "env1" {
+			reply(400, map[string]any{"message": "env"})
+			return
+		}
+		id := f.id("app")
+		a := map[string]any{"applicationId": id, "name": body["name"], "appName": fmt.Sprint(body["appName"]) + "-x1y2z3"}
+		f.apps[id] = a
+		e := f.env()
+		e["applications"] = append(e["applications"].([]any), map[string]any{"applicationId": id, "name": body["name"]})
+		reply(200, a)
+	case route == "application.one":
+		reply(200, f.apps[q.Get("applicationId")])
+	case strings.HasPrefix(route, "application.save") || route == "application.update":
+		if _, ok := f.apps[fmt.Sprint(body["applicationId"])]; !ok {
+			reply(404, map[string]any{"message": "no app"})
+			return
+		}
+		if route == "application.saveEnvironment" {
+			f.apps[fmt.Sprint(body["applicationId"])]["env"] = body["env"]
+		}
+		reply(200, true)
+	case strings.HasSuffix(route, ".create") && (strings.HasPrefix(route, "postgres") || strings.HasPrefix(route, "redis")):
+		kind := strings.TrimSuffix(route, ".create")
+		id := f.id(kind)
+		d := map[string]any{kind + "Id": id, "name": body["name"], "appName": fmt.Sprint(body["name"]) + "-abc", "databaseUser": body["databaseUser"],
+			"databasePassword": body["databasePassword"], "databaseName": body["databaseName"], "applicationStatus": "idle"}
+		f.dbs[id] = d
+		e := f.env()
+		e[kind] = append(e[kind].([]any), map[string]any{kind + "Id": id, "name": body["name"]})
+		reply(200, d)
+	case strings.HasSuffix(route, ".one"):
+		for _, d := range f.dbs {
+			for k, v := range q {
+				if d[k] == v[0] {
+					reply(200, d)
+					return
+				}
+			}
+		}
+		reply(404, map[string]any{"message": "no db"})
+	case strings.HasSuffix(route, ".deploy") && !strings.HasPrefix(route, "application"):
+		for _, d := range f.dbs {
+			d["applicationStatus"] = "done"
+		}
+		reply(200, true)
+	case route == "domain.byApplicationId":
+		reply(200, f.domains[q.Get("applicationId")])
+	case route == "domain.create":
+		app := fmt.Sprint(body["applicationId"])
+		f.domains[app] = append(f.domains[app], map[string]any{"domainId": f.id("dom"), "host": body["host"], "path": body["path"]})
+		reply(200, body)
+	case route == "domain.update":
+		reply(200, body)
+	case route == "schedule.list":
+		reply(200, f.scheds[q.Get("id")])
+	case route == "schedule.create":
+		app := fmt.Sprint(body["applicationId"])
+		f.scheds[app] = append(f.scheds[app], map[string]any{"scheduleId": f.id("sch"), "name": body["name"]})
+		reply(200, body)
+	case route == "schedule.update":
+		reply(200, body)
+	case route == "sshKey.all":
+		reply(200, f.keys)
+	case route == "sshKey.create":
+		f.keys = append(f.keys, map[string]any{"sshKeyId": f.id("ssh"), "name": body["name"]})
+		reply(200, true)
+	case route == "deployment.all":
+		list := f.deps[q.Get("applicationId")]
+		for _, d := range list {
+			d["status"] = "done" // finished by the next poll
+		}
+		reply(200, list)
+	case route == "application.deploy":
+		app := fmt.Sprint(body["applicationId"])
+		f.deps[app] = append([]map[string]any{{"deploymentId": f.id("dep"), "status": "running"}}, f.deps[app]...)
+		reply(200, true)
+	default:
+		reply(404, map[string]any{"message": "no route " + route})
+	}
+}
+
+func (f *fakeDokploy) count(call string) int {
+	n := 0
+	for _, c := range f.calls {
+		if c == call {
+			n++
+		}
+	}
+	return n
+}
+
+func TestDeployAgainstFakeDokploy(t *testing.T) {
+	selfhosted.PollInterval = 10 * time.Millisecond
+	for _, fx := range []string{"laravel-multi.yaml", "node-buildpack.yaml"} {
+		t.Run(fx, func(t *testing.T) {
+			fd := &fakeDokploy{bodies: map[string][]map[string]any{}, apps: map[string]map[string]any{}, dbs: map[string]map[string]any{},
+				domains: map[string][]map[string]any{}, scheds: map[string][]map[string]any{}, deps: map[string][]map[string]any{}}
+			ts := httptest.NewServer(fd)
+			defer ts.Close()
+			selfhosted.GitHubAPI = ts.URL + "/github"
+			b := generate(t, fx)
+			srv := fake.New()
+			jar := filepath.Join(t.TempDir(), "session")
+			sessionJar = jar
+			installs := 0
+			var hooks []string
+			srv.Handle = func(script string, out io.Writer) error {
+				switch {
+				case strings.Contains(script, "/etc/dokploy ] && echo PAASOUT_INSTALLED"):
+					if installs > 0 {
+						fmt.Fprintln(out, "PAASOUT_INSTALLED=1")
+					}
+				case strings.Contains(script, "dokploy-install.sh"):
+					installs++
+				case strings.Contains(script, "docker exec"):
+					hooks = append(hooks, script)
+					fmt.Fprintln(out, "Migrated.")
+				}
+				return nil
+			}
+			appEnv := map[string]string{}
+			for i, k := range b.SecretKeys {
+				appEnv[k] = fmt.Sprintf("secret-value-%d-%s", i, k)
+			}
+			settings := map[string]string{"DOKPLOY_URL": ts.URL}
+			if fx == "node-buildpack.yaml" {
+				settings["PAASOUT_GIT_TOKEN"] = "ghp_gittokenvalue"
+			}
+			var log bytes.Buffer
+			run := func() {
+				err := Runtime{}.Deploy(context.Background(), &runtimes.Deployment{
+					Server: srv, Bundle: b, AppEnv: appEnv, Settings: settings, Address: "203.0.113.10",
+					Progress: func(step, msg string) { fmt.Fprintf(&log, "[%s] %s\n", step, msg) }, Output: &log,
+				})
+				if err != nil {
+					t.Fatalf("deploy: %v\n%s\n%v", err, log.String(), fd.calls)
+				}
+			}
+			run()
+			run()
+			spec := selfhosted.ReadRecord(b, RecordFile).Spec
+			if installs != 1 || string(srv.Files[KeyPath]) != "dokploykeyvalue123\n" || srv.Modes[AdminPath] != 0o600 {
+				t.Errorf("installs %d, key %q", installs, srv.Files[KeyPath])
+			}
+			if fd.count("POST project.create") != 1 || fd.count("POST application.create") != len(spec.Applications) || fd.count("POST auth/sign-up/email") != 1 {
+				t.Errorf("calls %v", fd.calls)
+			}
+			if fd.count("POST application.deploy") != 2*len(spec.Applications) {
+				t.Errorf("%d deploys", fd.count("POST application.deploy"))
+			}
+			if fd.count("POST domain.create") != fd.count("POST domain.update") {
+				t.Errorf("domains: %d created, %d updated (want the same: created once, updated on the rerun)", fd.count("POST domain.create"), fd.count("POST domain.update"))
+			}
+			if _, ok := srv.Files[runtimes.ManifestPath(spec.App)]; !ok {
+				t.Error("no manifest on the server")
+			}
+			for _, v := range appEnv {
+				if strings.Contains(log.String(), v) {
+					t.Errorf("secret value in output:\n%s", log.String())
+				}
+			}
+			for _, v := range []string{"dokploykeyvalue123", "ghp_gittokenvalue", "fakeprivatekeymaterial"} {
+				if strings.Contains(log.String(), v) {
+					t.Errorf("%s in output", v)
+				}
+			}
+			if fx == "laravel-multi.yaml" {
+				if len(hooks) != 2 || !strings.Contains(hooks[0], "acme-shop-web-x1y2z3") || !strings.Contains(hooks[0], "php artisan migrate --force") {
+					t.Errorf("hooks %v", hooks)
+				}
+				for _, a := range fd.apps {
+					if a["name"] == "acme-shop-web" && !strings.Contains(fmt.Sprint(a["env"]), "PRICE_NOTE='costs $5 a month'") {
+						t.Errorf("env %v", a["env"])
+					}
+				}
+			} else {
+				var api map[string]any
+				for _, a := range fd.apps {
+					if a["name"] == "notes-api" {
+						api = a
+					}
+				}
+				env := fmt.Sprint(api["env"])
+				if !strings.Contains(env, "DATABASE_URL=postgresql://app:") || !strings.Contains(env, "@notes-db-abc:5432/app") ||
+					!strings.Contains(env, "PUBLIC_URL=https://notes.203.0.113.10.sslip.io") || !strings.Contains(env, "MYSTERY=secret-value-") {
+					t.Errorf("env %s", env)
+				}
+				if fd.count("POST postgres.create") != 1 || fd.count("POST postgres.deploy") != 1 || fd.count("POST schedule.create") != 1 || fd.count("POST schedule.update") != 1 {
+					t.Errorf("calls %v", fd.calls)
+				}
+				git := fd.bodies["application.saveGitProvider"][0]
+				if git["customGitUrl"] != "git@github.com:acme/notes.git" || git["customGitSSHKeyId"] == nil || fd.ghKeys != 1 || len(fd.keys) != 1 {
+					t.Errorf("private repo: %v, github keys %d", git, fd.ghKeys)
+				}
+			}
+		})
+	}
+}
