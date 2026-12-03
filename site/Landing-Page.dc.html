@@ -9,7 +9,7 @@
 <x-dc>
 <helmet>
 <title>PaaSOut: move off Heroku, Render or App Platform to your own VPS</title>
-<meta name="description" content="Free, open-source CLI that moves your app off Heroku, Render, Railway, Fly.io, Vercel, Netlify or DigitalOcean App Platform onto a VPS you control. You approve every step.">
+<meta name="description" content="Free, open-source CLI and browser UI that moves your app, database included, off Heroku, Render, Railway, Fly.io, Vercel, Netlify or App Platform onto your own server. You approve every step.">
 <meta property="og:title" content="PaaSOut: get off your PaaS. Keep the app, lose the bill.">
 <meta property="og:description" content="Move your app off Heroku, Render, Railway, Fly.io, Vercel, Netlify or App Platform onto a server you control. Plan first, you approve, the old app stays up until you switch DNS. Free and open source.">
 <meta property="og:type" content="website">
@@ -141,7 +141,7 @@ a.wk-t:focus-visible{outline-offset:-3px}
     <div style="display:flex;flex-direction:column;justify-content:center;container-type:inline-size">
       <p style="font-family:var(--mono);font-size:13.5px;color:var(--mut);margin:0 0 18px;text-wrap:balance"><span style="white-space:nowrap">free, open-source</span> <span style="white-space:nowrap">CLI + GUI</span> · Apache-2.0</p>
       <h1 style="font-family:var(--disp);font-size:min(max(46px,7.2vw),92px,15cqi);line-height:0.94;letter-spacing:-0.03em;font-weight:800;margin:0 0 22px;text-wrap:balance"><span style="display:block">Get&nbsp;off your&nbsp;PaaS.</span> <span style="display:block;color:var(--acc-ink);margin-top:0.06em">Keep&nbsp;the&nbsp;app, lose&nbsp;the&nbsp;bill.</span></h1>
-      <p style="font-size:clamp(18px,2vw,21px);color:var(--mut);margin:0 0 26px;max-width:32em;text-wrap:pretty">PaaSOut moves your app off Heroku, Render, Railway, Fly.io, Vercel, Netlify or DigitalOcean App Platform onto a cheap server you control. Heroku apps often save 70% or more.</p>
+      <p style="font-size:clamp(18px,2vw,21px);color:var(--mut);margin:0 0 26px;max-width:32em;text-wrap:pretty">PaaSOut moves your app (workers, cron jobs and database included) off Heroku, Render, Railway, Fly.io, Vercel, Netlify or DigitalOcean App Platform onto a cheap server you control. Heroku apps often save 70% or more.</p>
       <div style="display:flex;gap:12px;flex-wrap:wrap;margin-bottom:22px">
         <button type="button" onClick="{{ goCalc }}" style="font:inherit;font-weight:700;min-height:50px;padding:12px 24px;border:0;border-radius:8px;background:var(--ink);color:var(--bg);cursor:pointer;flex:1 1 200px" style-hover="opacity:0.88">See your savings</button>
         <a href="https://github.com/hillelcoren/paasout" style="display:inline-flex;align-items:center;justify-content:center;flex:1 1 200px;font-weight:700;min-height:50px;padding:0 24px;border:1.5px solid var(--ink);border-radius:8px;color:var(--ink);text-decoration:none;box-sizing:border-box" style-hover="background:var(--bg2)">Read the code on GitHub</a>
@@ -169,7 +169,7 @@ a.wk-t:focus-visible{outline-offset:-3px}
   <ul style="list-style:none;max-width:1200px;margin:clamp(24px,3.5vw,36px) auto 0;padding:18px 0 0;border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:10px clamp(20px,3vw,40px);font-size:15px;line-height:1.45;color:var(--mut)">
     <li style="display:flex;gap:10px"><span aria-hidden="true" style="color:var(--acc-ink);font-weight:700">✓</span><span><strong style="color:var(--ink)">Open source.</strong> Read every line.</span></li>
     <li style="display:flex;gap:10px"><span aria-hidden="true" style="color:var(--acc-ink);font-weight:700">✓</span><span><strong style="color:var(--ink)">Runs on your machine.</strong> Tokens stay with you.</span></li>
-    <li style="display:flex;gap:10px"><span aria-hidden="true" style="color:var(--acc-ink);font-weight:700">✓</span><span><strong style="color:var(--ink)">You approve every change.</strong> Nothing changes until you say so.</span></li>
+    <li style="display:flex;gap:10px"><span aria-hidden="true" style="color:var(--acc-ink);font-weight:700">✓</span><span><strong style="color:var(--ink)">You approve every change.</strong> See the plan and its cost first.</span></li>
     <li style="display:flex;gap:10px"><span aria-hidden="true" style="color:var(--acc-ink);font-weight:700">✓</span><span><strong style="color:var(--ink)">Old platform untouched.</strong> Switch DNS when you're ready.</span></li>
   </ul>
 </section>
@@ -331,19 +331,19 @@ a.wk-t:focus-visible{outline-offset:-3px}
         </button></li>
         <li><button type="button" class="how-step" aria-controls="cli-term" aria-current="{{ cliCur2 }}" onClick="{{ cliGo2 }}">
           <span class="how-n">03</span>
-          <span><code class="how-c">paasout approve</code><span class="how-p">You read the plan and sign off. Nothing has changed anywhere until you do, and if anything changes after, the plan is refused.</span></span>
+          <span><code class="how-c">paasout approve</code><span class="how-p">You read the plan and sign off. Nothing has changed anywhere until you do. If anything changes afterwards, the plan goes stale and you approve again.</span></span>
         </button></li>
         <li><button type="button" class="how-step" aria-controls="cli-term" aria-current="{{ cliCur3 }}" onClick="{{ cliGo3 }}">
           <span class="how-n">04</span>
-          <span><code class="how-c">paasout apply</code><span class="how-p">Sets up the server and deploys the app with a test copy of your data. The old app keeps running.</span></span>
+          <span><code class="how-c">paasout apply</code><span class="how-p">Sets up the server and deploys the app, with a test copy of the database if it moves. The old app keeps running.</span></span>
         </button></li>
         <li><button type="button" class="how-step" aria-controls="cli-term" aria-current="{{ cliCur4 }}" onClick="{{ cliGo4 }}">
           <span class="how-n">05</span>
-          <span><code class="how-c">paasout verify</code><span class="how-p">Gives you a preview URL to click around with real data, and checks the containers, HTTP and DNS.</span></span>
+          <span><code class="how-c">paasout verify</code><span class="how-p">Checks the containers, HTTP and DNS, and gives you a preview URL to click around before anyone else sees it.</span></span>
         </button></li>
         <li><button type="button" class="how-step" aria-controls="cli-term" aria-current="{{ cliCur5 }}" onClick="{{ cliGo5 }}">
           <span class="how-n">06</span>
-          <span><code class="how-c">paasout cutover</code><span class="how-p">When the preview looks right, you approve the cutover. PaaS<b>Out</b> makes the final data copy, checks every table's row count, and lists the DNS records to change, plus what you're saving when it knows your bill. Then it steps away.</span></span>
+          <span><code class="how-c">paasout cutover</code><span class="how-p">When the preview looks right, you approve the cutover. It makes the final data copy, checks every table's row count and lists the DNS records to change (and, if it knows your bill, what you're saving). Then it gets out of the way.</span></span>
         </button></li>
       </ol>
       <figure class="term-wrap">
@@ -374,7 +374,7 @@ a.wk-t:focus-visible{outline-offset:-3px}
       <div>
         <p style="font-family:var(--mono);font-size:12.5px;text-transform:uppercase;letter-spacing:.14em;color:var(--mut);margin:0 0 14px">paasout ui</p>
         <h2 id="ui-h" style="font-family:var(--disp);font-size:clamp(30px,4vw,48px);line-height:1;letter-spacing:-0.03em;margin:0 0 14px;text-wrap:balance">Prefer a browser? Click through it.</h2>
-        <p style="color:var(--mut);margin:0 0 22px;max-width:30em;text-wrap:pretty">The same six commands, as nine steps on a page that runs on your machine, from Source to Cutover. Same plan, same approvals. It only answers on 127.0.0.1 and loads nothing from the internet.</p>
+        <p style="color:var(--mut);margin:0 0 22px;max-width:30em;text-wrap:pretty">The same six commands as nine steps in your browser, from Source to Cutover. Same plan, same approvals. It runs on your machine, answers only on 127.0.0.1 and loads nothing from the internet.</p>
         <div style="display:flex;align-items:stretch;background:var(--band);border-radius:8px;overflow:hidden;max-width:420px">
           <code style="flex:1;min-width:0;white-space:nowrap;padding:14px 16px;font-family:var(--mono);font-size:13px;color:var(--band-ink)"><span style="color:var(--band-mut);user-select:none" aria-hidden="true">$ </span>paasout ui</code>
           <button type="button" onClick="{{ copyUi }}" aria-label="Copy the paasout ui command" style="font:inherit;font-size:14px;font-weight:700;min-width:76px;padding:0 14px;border:0;border-left:1px solid var(--band-line);background:transparent;color:var(--band-ink);cursor:pointer">{{ uiCopyLabel }}</button>
@@ -401,8 +401,8 @@ a.wk-t:focus-visible{outline-offset:-3px}
       <div>
         <p style="font-family:var(--mono);font-size:12.5px;text-transform:uppercase;letter-spacing:.14em;color:var(--mut);margin:0 0 14px">What you get at the end</p>
         <h2 id="result-h" style="font-family:var(--disp);font-size:clamp(30px,4vw,48px);line-height:1;letter-spacing:-0.03em;margin:0 0 14px;text-wrap:balance">Your app, on tools you trust.</h2>
-        <p style="color:var(--mut);margin:0 0 16px;max-width:30em;text-wrap:pretty">This is acme-shop after the move: one project in Coolify, with the web service, the worker, Postgres and Redis running, and a preview address to try before you change DNS. PaaSOut set it up and stepped away. From here on it's Coolify's dashboard, not ours.</p>
-        <p style="color:var(--mut);margin:0 0 16px;max-width:30em;text-wrap:pretty">It can equally be Dokploy, Kamal, Dokku or plain Docker Compose. <a href="/docs/runtimes/">Compare the runtimes</a>.</p>
+        <p style="color:var(--mut);margin:0 0 16px;max-width:30em;text-wrap:pretty">This is acme-shop after the move: one project in Coolify, with the web service, the worker, Postgres and Redis running, and a preview URL to try before you change DNS. PaaSOut set it up and stepped away. From here on it's Coolify's dashboard, not ours.</p>
+        <p style="color:var(--mut);margin:0 0 16px;max-width:30em;text-wrap:pretty">Rather have Dokploy, Kamal, Dokku or plain Docker Compose with Caddy? Same move, your pick. <a href="/docs/runtimes/">Compare the runtimes</a>.</p>
         <p style="margin:0;font-size:13.5px;color:var(--mut);max-width:30em">Coolify is a separate open-source project; PaaSOut isn't affiliated with it.</p>
       </div>
       <figure style="margin:0">
@@ -414,7 +414,7 @@ a.wk-t:focus-visible{outline-offset:-3px}
       </figure>
     </div>
     <ul class="ui-strip">
-      <li><figure class="ui-thumb"><img class="ui-light" src="/brand/coolify/app-thumb-light.png" width="1216" height="760" loading="lazy" decoding="async" alt="Coolify's page for acme-shop-web: running, with its preview address https://acme-shop.203.0.113.24.sslip.io and its network alias"><img class="ui-dark" src="/brand/coolify/app-thumb-dark.png" width="1216" height="760" loading="lazy" decoding="async" alt="Coolify's page for acme-shop-web: running, with its preview address https://acme-shop.203.0.113.24.sslip.io and its network alias"></figure><p style="margin:0;font-size:15.5px;color:var(--mut)"><strong style="color:var(--ink)">The web service.</strong> Running, with its preview address and the same name inside the network.</p></li>
+      <li><figure class="ui-thumb"><img class="ui-light" src="/brand/coolify/app-thumb-light.png" width="1216" height="760" loading="lazy" decoding="async" alt="Coolify's page for acme-shop-web: running, with its preview URL https://acme-shop.203.0.113.24.sslip.io and its network alias"><img class="ui-dark" src="/brand/coolify/app-thumb-dark.png" width="1216" height="760" loading="lazy" decoding="async" alt="Coolify's page for acme-shop-web: running, with its preview URL https://acme-shop.203.0.113.24.sslip.io and its network alias"></figure><p style="margin:0;font-size:15.5px;color:var(--mut)"><strong style="color:var(--ink)">The web service.</strong> Running, with its preview URL and the same name inside the network.</p></li>
       <li><figure class="ui-thumb"><img class="ui-light" src="/brand/coolify/deploy-thumb-light.png" width="1216" height="760" loading="lazy" decoding="async" alt="Coolify's deployment log for acme-shop-web: healthy on the second check, rolling update completed"><img class="ui-dark" src="/brand/coolify/deploy-thumb-dark.png" width="1216" height="760" loading="lazy" decoding="async" alt="Coolify's deployment log for acme-shop-web: healthy on the second check, rolling update completed"></figure><p style="margin:0;font-size:15.5px;color:var(--mut)"><strong style="color:var(--ink)">Its deployment log.</strong> Health checked, then swapped in with a rolling update.</p></li>
     </ul>
   </div>
@@ -610,7 +610,7 @@ a.wk-t:focus-visible{outline-offset:-3px}
     <div>
       <h2 id="sponsor-h" style="font-family:var(--disp);font-size:clamp(34px,5vw,64px);line-height:0.98;letter-spacing:-0.032em;margin:0 0 14px;text-wrap:balance">Sponsor PaaSOut.</h2>
       <p style="font-size:clamp(18px,2vw,21px);color:var(--ink);margin:0 0 16px;max-width:30em;text-wrap:pretty">PaaSOut is free and open source. <span style="display:block">Sponsors help keep it that way.</span></p>
-      <p style="color:var(--mut);margin:0;max-width:32em;text-wrap:pretty">Its users are developers moving apps off Heroku, Render, Railway, Fly.io, Vercel, Netlify and App&nbsp;Platform onto servers of their own. If your company hosts those servers or builds tools for running them, sponsoring puts your name in front of the people choosing them.</p>
+      <p style="color:var(--mut);margin:0;max-width:32em;text-wrap:pretty">It's for developers moving apps off Heroku, Render, Railway, Fly.io, Vercel, Netlify and App&nbsp;Platform onto servers of their own. If your company hosts those servers or builds tools for running them, sponsoring puts your name in front of the people choosing them.</p>
     </div>
     <div style="background:var(--bg);border-radius:10px;padding:clamp(20px,3vw,32px);box-shadow:8px 8px 0 var(--acc);margin-right:8px">
       <h3 class="wk-h" style="margin-bottom:14px">A good fit for</h3>
