@@ -97,7 +97,7 @@ After changing a command, a flag or a gotcha rule, regenerate them and commit:
 ## Sponsors
 
 The landing page's `#sponsor` section (just before the footer, linked from the footer's Project
-column) asks companies to email contact@paasout.com, subject "Sponsoring PaaSOut". It lists no
+column) asks companies to email contact@PaaSOut.com, subject "Sponsoring PaaSOut". It lists no
 sponsors, tiers or prices yet; don't add placeholder logos or names. When a real sponsor is added:
 
 - Its link uses `rel="sponsored nofollow noopener"` and sits under a "Sponsors" label, so it reads
