@@ -23,14 +23,17 @@
 <link rel="canonical" href="https://paasout.com/">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&family=Geist:wght@400;500;700&family=Geist+Mono:wght@400;600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400..800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
 <style>
-:root{color-scheme:light;--bg:oklch(0.985 0.006 100);--bg2:oklch(0.95 0.008 100);--ink:oklch(0.19 0.012 120);--mut:oklch(0.43 0.012 110);--line:oklch(0.85 0.01 100);--acc:oklch(0.86 0.21 142);--acc-ink:oklch(0.44 0.14 148);--on-acc:oklch(0.17 0.03 150);--band:oklch(0.19 0.012 120);--band-ink:oklch(0.95 0.006 100);--band-mut:oklch(0.75 0.01 100);--band-line:oklch(0.36 0.01 110);--paper:oklch(0.985 0.006 100);--p-ink:oklch(0.19 0.012 120);--p-mut:oklch(0.43 0.012 110);--p-line:oklch(0.8 0.01 100);--disp:'Bricolage Grotesque',system-ui,sans-serif;--mono:'Geist Mono',ui-monospace,monospace}
+:root{color-scheme:light;--bg:oklch(0.985 0.006 100);--bg2:oklch(0.95 0.008 100);--ink:oklch(0.19 0.012 120);--mut:oklch(0.43 0.012 110);--line:oklch(0.85 0.01 100);--acc:oklch(0.86 0.21 142);--acc-ink:oklch(0.44 0.14 148);--on-acc:oklch(0.17 0.03 150);--band:oklch(0.19 0.012 120);--band-ink:oklch(0.95 0.006 100);--band-mut:oklch(0.75 0.01 100);--band-line:oklch(0.36 0.01 110);--paper:oklch(0.985 0.006 100);--p-ink:oklch(0.19 0.012 120);--p-mut:oklch(0.43 0.012 110);--p-line:oklch(0.8 0.01 100);--disp:'Bricolage Grotesque',system-ui,sans-serif;--mono:'JetBrains Mono',ui-monospace,SFMono-Regular,Menlo,monospace}
 @media (prefers-color-scheme:dark){:root:not([data-theme=light]){color-scheme:dark;--bg:oklch(0.16 0.008 120);--bg2:oklch(0.205 0.01 120);--ink:oklch(0.95 0.006 100);--mut:oklch(0.75 0.01 100);--line:oklch(0.32 0.01 110);--acc-ink:oklch(0.86 0.21 142);--band:oklch(0.115 0.008 120)}}
 :root[data-theme=dark]{color-scheme:dark;--bg:oklch(0.16 0.008 120);--bg2:oklch(0.205 0.01 120);--ink:oklch(0.95 0.006 100);--mut:oklch(0.75 0.01 100);--line:oklch(0.32 0.01 110);--acc-ink:oklch(0.86 0.21 142);--band:oklch(0.115 0.008 120)}
 html{scroll-behavior:smooth}
-body{margin:0;background:var(--bg);color:var(--ink);font-family:'Geist',system-ui,sans-serif;font-size:17px;line-height:1.55;-webkit-font-smoothing:antialiased}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--disp);font-size:17px;line-height:1.55;-webkit-font-smoothing:antialiased}
 a{color:var(--acc-ink)}a:hover{color:var(--ink)}
+/* Display type: no ff/fi ligatures at tight tracking, and h2 at the same 800 as the h1. The hero h1's tracking is set here (overriding its inline -0.045em, which made letters touch). */
+h1,h2{font-weight:800;font-variant-ligatures:no-common-ligatures}
+h1{letter-spacing:-0.03em!important}
 :focus-visible{outline:2px solid var(--acc-ink);outline-offset:2px}
 summary{cursor:pointer}
 @media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
@@ -88,7 +91,7 @@ summary{cursor:pointer}
 
 <section ref="{{ calcRef }}" id="calculator" aria-labelledby="calc-h" style="background:var(--band);color:var(--band-ink);padding:clamp(48px,7vw,96px) clamp(20px,5vw,48px)">
   <div style="max-width:1200px;margin:0 auto">
-    <h2 id="calc-h" style="font-family:var(--disp);font-size:clamp(32px,4.6vw,56px);line-height:1;letter-spacing:-0.035em;margin:0 0 10px">Itemize your bill.</h2>
+    <h2 id="calc-h" style="font-family:var(--disp);font-size:clamp(32px,4.6vw,56px);line-height:1;letter-spacing:-0.03em;margin:0 0 10px">Itemize your bill.</h2>
     <p style="color:var(--band-mut);margin:0 0 28px;max-width:38em">Pick your platform and put in what you run today. The right-hand receipt is the same app on one server, at real list prices.</p>
     <sc-if value="{{ loadError }}" hint-placeholder-val="{{ false }}">
       <p role="alert" style="margin:0">Couldn't load prices.json. Serve this page over http(s) so the price file can be fetched.</p>
@@ -232,7 +235,7 @@ summary{cursor:pointer}
 
 <section id="how" aria-labelledby="how-h" style="padding:clamp(56px,9vw,120px) clamp(20px,5vw,48px)">
   <div style="max-width:1200px;margin:0 auto">
-    <h2 id="how-h" style="font-family:var(--disp);font-size:clamp(34px,5vw,64px);line-height:0.98;letter-spacing:-0.04em;margin:0 0 14px;max-width:14em;text-wrap:balance">Five commands. You approve the ones that matter.</h2>
+    <h2 id="how-h" style="font-family:var(--disp);font-size:clamp(34px,5vw,64px);line-height:0.98;letter-spacing:-0.032em;margin:0 0 14px;max-width:14em;text-wrap:balance">Five commands. You approve the ones that matter.</h2>
     <p style="color:var(--mut);margin:0 0 clamp(28px,4vw,48px);max-width:40em;text-wrap:pretty">Every step tells you what it will do, and what it will cost per month, before it does it. The old platform is never touched: you test on a preview URL and switch DNS when you're ready.</p>
     <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,360px),1fr));gap:clamp(24px,4vw,56px);align-items:start">
       <ol style="list-style:none;padding:0;margin:0;border-top:1.5px solid var(--ink)">
@@ -276,7 +279,7 @@ Next: a person approves it, then <span style="color:var(--acc)">paasout apply</s
 
 <section aria-labelledby="any-h" style="padding:clamp(56px,9vw,120px) clamp(20px,5vw,48px);background:var(--bg2)">
   <div style="max-width:1200px;margin:0 auto">
-    <h2 id="any-h" style="font-family:var(--disp);font-size:clamp(34px,5vw,64px);line-height:0.98;letter-spacing:-0.04em;margin:0 0 14px">Will it work for my app?</h2>
+    <h2 id="any-h" style="font-family:var(--disp);font-size:clamp(34px,5vw,64px);line-height:0.98;letter-spacing:-0.032em;margin:0 0 14px">Will it work for my app?</h2>
     <p style="color:var(--mut);margin:0 0 clamp(28px,4vw,48px);max-width:40em;text-wrap:pretty">Here's what it reads and where it can put it. For your exact app, <code style="font-family:var(--mono)">paasout analyze</code> tells you before anything moves. PaaSOut does the move, installs the runtime if it's missing, then hands your app to tools people already trust. Nothing on the server depends on PaaSOut.</p>
     <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:clamp(28px,4vw,56px)">
       <div>
@@ -303,7 +306,7 @@ Next: a person approves it, then <span style="color:var(--acc)">paasout apply</s
 
 <section id="gotchas" aria-labelledby="got-h" style="padding:clamp(56px,9vw,120px) clamp(20px,5vw,48px)">
   <div style="max-width:1200px;margin:0 auto">
-    <h2 id="got-h" style="font-family:var(--disp);font-size:clamp(34px,5vw,64px);line-height:0.98;letter-spacing:-0.04em;margin:0 0 14px">The gotchas it catches.</h2>
+    <h2 id="got-h" style="font-family:var(--disp);font-size:clamp(34px,5vw,64px);line-height:0.98;letter-spacing:-0.032em;margin:0 0 14px">The gotchas it catches.</h2>
     <p style="color:var(--mut);margin:0 0 clamp(28px,4vw,48px);max-width:40em;text-wrap:pretty">Your platform was quietly doing a lot for you. These are the things that usually break a do-it-yourself move, and <code style="font-family:var(--mono)">paasout analyze</code> finds them first.</p>
     <dl style="margin:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr));gap:clamp(12px,1.5vw,20px)">
       <div style="background:var(--bg2);border-radius:10px;padding:20px"><dt style="font-weight:700;font-size:18px"><span style="display:block;font-family:var(--mono);font-size:13px;font-weight:400;color:var(--acc-ink);margin-bottom:8px">01</span>Pre-deploy migrations</dt><dd style="margin:6px 0 0;color:var(--mut);font-size:15.5px">The command that ran before each release (Heroku's release phase, App Platform's pre-deploy job) still runs with each release.</dd></div>
@@ -321,7 +324,7 @@ Next: a person approves it, then <span style="color:var(--acc)">paasout apply</s
 
 <section id="safe" aria-labelledby="trust-h" style="padding:clamp(56px,9vw,120px) clamp(20px,5vw,48px);background:var(--band);color:var(--band-ink)">
   <div style="max-width:1200px;margin:0 auto">
-    <h2 id="trust-h" style="font-family:var(--disp);font-size:clamp(34px,5vw,64px);line-height:0.98;letter-spacing:-0.04em;margin:0 0 14px">Is it safe?</h2>
+    <h2 id="trust-h" style="font-family:var(--disp);font-size:clamp(34px,5vw,64px);line-height:0.98;letter-spacing:-0.032em;margin:0 0 14px">Is it safe?</h2>
     <p style="color:var(--band-mut);margin:0 0 clamp(28px,4vw,48px);max-width:40em;text-wrap:pretty">It touches production and needs your tokens, so here's exactly what it does and doesn't do. The code is public: check any of this yourself.</p>
     <ul style="list-style:none;padding:0;margin:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr));gap:clamp(20px,3vw,36px)">
       <li style="border-top:2px solid var(--acc);padding-top:14px"><strong style="display:block;font-family:var(--disp);font-size:21px;letter-spacing:-0.02em;line-height:1.15;margin-bottom:6px">Open source, Apache-2.0</strong><span style="color:var(--band-mut);font-size:15.5px">Read it, fork it, audit it.</span></li>
@@ -338,7 +341,7 @@ Next: a person approves it, then <span style="color:var(--acc)">paasout apply</s
 <section aria-labelledby="agent-h" style="padding:clamp(56px,9vw,120px) clamp(20px,5vw,48px)">
   <div style="max-width:1200px;margin:0 auto;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,360px),1fr));gap:clamp(28px,5vw,72px);align-items:start">
     <div>
-      <h2 id="agent-h" style="font-family:var(--disp);font-size:clamp(34px,5vw,64px);line-height:0.98;letter-spacing:-0.04em;margin:0 0 14px;text-wrap:balance">Ask Claude to move your app.</h2>
+      <h2 id="agent-h" style="font-family:var(--disp);font-size:clamp(34px,5vw,64px);line-height:0.98;letter-spacing:-0.032em;margin:0 0 14px;text-wrap:balance">Ask Claude to move your app.</h2>
       <p style="color:var(--mut);margin:0 0 22px;max-width:30em;text-wrap:pretty">PaaSOut is also an MCP server. An agent can analyze, plan and apply. Only a person can approve, and secret values never reach the agent.</p>
       <div style="display:flex;align-items:stretch;background:var(--band);border-radius:8px;overflow:hidden">
         <code style="flex:1;min-width:0;overflow-x:auto;scrollbar-width:none;white-space:nowrap;padding:14px 16px;font-family:var(--mono);font-size:13px;color:var(--band-ink)"><span style="color:var(--band-mut)" aria-hidden="true">$ </span>claude mcp add paasout -- paasout mcp</code>
@@ -357,7 +360,7 @@ Next: a person approves it, then <span style="color:var(--acc)">paasout apply</s
 
 <section aria-labelledby="many-h" style="padding:clamp(56px,9vw,120px) clamp(20px,5vw,48px);background:var(--bg2)">
   <div style="max-width:1200px;margin:0 auto">
-    <h2 id="many-h" style="font-family:var(--disp);font-size:clamp(34px,5vw,64px);line-height:0.98;letter-spacing:-0.04em;margin:0 0 14px">Many apps, one server.</h2>
+    <h2 id="many-h" style="font-family:var(--disp);font-size:clamp(34px,5vw,64px);line-height:0.98;letter-spacing:-0.032em;margin:0 0 14px">Many apps, one server.</h2>
     <p style="color:var(--mut);margin:0 0 clamp(28px,4vw,48px);max-width:40em;text-wrap:pretty">Move the next app onto the same server and four bills become one. Each plan checks the new app fits in RAM and that no domains clash.</p>
     <div role="img" aria-label="Four apps, each with its own PaaS bill, move onto one server with one bill" style="display:flex;flex-wrap:wrap;align-items:center;gap:clamp(16px,3vw,36px)">
       <div style="flex:1 1 280px;display:grid;grid-template-columns:1fr 1fr;gap:12px">
@@ -382,7 +385,7 @@ Next: a person approves it, then <span style="color:var(--acc)">paasout apply</s
 
 <section id="faq" aria-labelledby="faq-h" style="padding:clamp(56px,9vw,120px) clamp(20px,5vw,48px)">
   <div style="max-width:1200px;margin:0 auto;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:clamp(20px,4vw,56px)">
-    <h2 id="faq-h" style="font-family:var(--disp);font-size:clamp(34px,5vw,64px);line-height:0.98;letter-spacing:-0.04em;margin:0">Questions</h2>
+    <h2 id="faq-h" style="font-family:var(--disp);font-size:clamp(34px,5vw,64px);line-height:0.98;letter-spacing:-0.032em;margin:0">Questions</h2>
     <div style="grid-column:span 2;min-width:0">
       <details open style="border-top:1.5px solid var(--ink);padding:16px 0"><summary style="font-weight:700;font-size:19px;min-height:32px">Will there be downtime?</summary><p style="margin:10px 0 0;color:var(--mut);max-width:38em">PaaSOut never touches the old platform. Your app keeps running there while you test the new one on a preview URL, and you switch DNS when you choose. If you also move your database, put the old app in maintenance mode while the final copy runs; how long that takes depends on how much data you have.</p></details>
       <details style="border-top:1px solid var(--line);padding:16px 0"><summary style="font-weight:700;font-size:19px;min-height:32px">Is it worth it for a small app?</summary><p style="margin:10px 0 0;color:var(--mut);max-width:38em">Usually, if the database moves too. A typical small App Platform app (web service, queue worker, scheduler, managed Postgres and Spaces, about $40 a month) costs about $25 a month on a Hetzner 4 GB server, with Spaces left as it is: about $181 a year saved. Keep the managed database attached and one small app saves close to nothing, and the calculator will say so. Heroku apps, and several apps sharing one server, save the most.</p></details>
@@ -401,7 +404,7 @@ Next: a person approves it, then <span style="color:var(--acc)">paasout apply</s
 
 <section aria-labelledby="cta-h" style="padding:clamp(56px,9vw,120px) clamp(20px,5vw,48px);background:var(--acc);color:var(--on-acc)">
   <div style="max-width:1200px;margin:0 auto">
-    <h2 id="cta-h" style="font-family:var(--disp);font-size:clamp(44px,8vw,112px);line-height:0.92;letter-spacing:-0.05em;margin:0 0 16px;text-wrap:balance">Keep the app. Lose the bill.</h2>
+    <h2 id="cta-h" style="font-family:var(--disp);font-size:clamp(44px,8vw,112px);line-height:0.92;letter-spacing:-0.04em;margin:0 0 16px;text-wrap:balance">Keep the app. Lose the bill.</h2>
     <p style="margin:0 0 28px;font-size:clamp(17px,1.8vw,20px);max-width:36em;text-wrap:pretty">Start with <code style="font-family:var(--mono)">paasout analyze</code>. It's read-only, so the worst that can happen is you learn what your PaaS was doing for you.</p>
     <div style="display:flex;flex-wrap:wrap;gap:12px;align-items:stretch">
       <div style="display:flex;align-items:stretch;background:var(--on-acc);border-radius:8px;overflow:hidden;flex:1 1 320px;max-width:640px;min-width:0">
