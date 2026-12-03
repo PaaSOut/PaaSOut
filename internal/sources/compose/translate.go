@@ -478,6 +478,13 @@ func credentialKey(k string) bool {
 			return true
 		}
 	}
+	// Abbreviations, as whole words or word endings (DB_PASS, PGPASS, BASIC_AUTH, HTTPAUTH),
+	// so PASSENGER_APP_ENV or AUTHOR don't count.
+	for _, word := range strings.FieldsFunc(u, func(r rune) bool { return r == '_' || r == '-' || r == '.' }) {
+		if strings.HasSuffix(word, "PASS") || (strings.HasSuffix(word, "AUTH") && word != "OAUTH") {
+			return true
+		}
+	}
 	return false
 }
 

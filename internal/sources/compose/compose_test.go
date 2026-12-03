@@ -166,6 +166,50 @@ func TestImagesOnly(t *testing.T) {
 	}
 }
 
+// Abbreviated credential names (PASS, AUTH) are secrets, and a database password repeated in
+// one binds to the database's.
+func TestCredentialKeyAbbreviations(t *testing.T) {
+	yml := `services:
+  app:
+    image: ghcr.io/acme/app:1
+    ports: ["8000:8000"]
+    environment:
+      DB_PASS: acme-db-pass-123
+      PGPASS: acme-db-pass-123
+      SMTP_PASS: mail-pass-456
+      BASIC_AUTH: "admin:acme-session-s3cret"
+      PASSENGER_APP_ENV: production
+      AUTHOR: acme
+  db:
+    image: postgres:16
+    environment:
+      POSTGRES_PASSWORD: acme-db-pass-123
+`
+	app, err := Parse([]byte(yml), filepath.Join(t.TempDir(), "compose.yaml"), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	env := map[string]model.EnvVar{}
+	for _, e := range app.Component("app").Env {
+		env[e.Key] = e
+	}
+	for _, k := range []string{"DB_PASS", "PGPASS"} {
+		if e := env[k]; e.Value != "${db.PASSWORD}" {
+			t.Errorf("%s must bind to the database's password: %+v", k, e)
+		}
+	}
+	for _, k := range []string{"SMTP_PASS", "BASIC_AUTH"} {
+		if e := env[k]; !e.Secret || e.Value != "" {
+			t.Errorf("%s must be a secret: %+v", k, e)
+		}
+	}
+	for _, k := range []string{"PASSENGER_APP_ENV", "AUTHOR"} {
+		if e := env[k]; e.Secret {
+			t.Errorf("%s isn't a credential: %+v", k, e)
+		}
+	}
+}
+
 func TestBuildNeedsRemote(t *testing.T) {
 	p := filepath.Join("..", "..", "..", "testdata", "compose", "acme-shop", "compose.yaml")
 	data, _ := os.ReadFile(p)
