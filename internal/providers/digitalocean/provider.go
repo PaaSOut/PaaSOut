@@ -82,7 +82,7 @@ func (c *client) EnsureSSHKey(ctx context.Context, name, pub string) (string, er
 	return strconv.Itoa(id), err
 }
 
-func (c *client) FindServer(ctx context.Context, name string) (*providers.Server, error) {
+func (c *client) FindServer(ctx context.Context, name, _ string) (*providers.Server, error) {
 	d, err := c.c.FindDroplet(ctx, name)
 	if err != nil || d == nil {
 		return nil, err

@@ -299,7 +299,7 @@ func createServer(ctx context.Context, e *commands.Env, p *Plan) (host, addr str
 	if err != nil {
 		return "", "", err
 	}
-	s, err := c.FindServer(ctx, t.Server)
+	s, err := c.FindServer(ctx, t.Server, t.Region)
 	if err != nil {
 		return "", "", err
 	}

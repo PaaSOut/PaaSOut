@@ -225,11 +225,17 @@ func (c *client) ensureKeyPair(ctx context.Context, region, name, pub string, fp
 	return name, c.c.ImportKeyPair(ctx, region, name, pub)
 }
 
-// searchRegions is where FindServer looks: the home region first, then every region PaaSOut
-// picks by default.
-func (c *client) searchRegions() []string {
-	out := []string{c.home}
-	seen := map[string]bool{c.home: true}
+// searchRegions is where FindServer looks: the planned region (where the server would be
+// created) if given, the home region, then every region PaaSOut picks by default.
+func (c *client) searchRegions(planned string) []string {
+	var out []string
+	seen := map[string]bool{}
+	for _, r := range []string{regionOf(planned), c.home} {
+		if r != "" && !seen[r] {
+			seen[r] = true
+			out = append(out, r)
+		}
+	}
 	for _, a := range []providers.Area{providers.USEast, providers.USCentral, providers.USWest, providers.Canada, providers.EUWest,
 		providers.EUCentral, providers.EUNorth, providers.India, providers.AsiaSE, providers.AsiaNE, providers.Australia} {
 		if r := regionOf(regions[a]); !seen[r] {
@@ -240,10 +246,11 @@ func (c *client) searchRegions() []string {
 	return out
 }
 
-// FindServer looks for a PaaSOut-tagged instance by name in the home region and the regions
-// PaaSOut creates in. Regions the credentials may not use are skipped.
-func (c *client) FindServer(ctx context.Context, name string) (*providers.Server, error) {
-	for i, region := range c.searchRegions() {
+// FindServer looks for a PaaSOut-tagged instance by name in the planned region, the home
+// region and the regions PaaSOut creates in by default. Default regions the credentials may
+// not use are skipped.
+func (c *client) FindServer(ctx context.Context, name, planned string) (*providers.Server, error) {
+	for i, region := range c.searchRegions(planned) {
 		list, err := c.c.Instances(ctx, region)
 		var apiErr *APIError
 		if err != nil && i > 0 && errors.As(err, &apiErr) && (apiErr.Type == "AccessDeniedException" || apiErr.Type == "UnrecognizedClientException") {

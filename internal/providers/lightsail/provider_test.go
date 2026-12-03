@@ -176,6 +176,8 @@ func newFake(t *testing.T) (*fake, *httptest.Server) {
 				return
 			case "eu-west-2":
 				out["instances"] = []any{instance("apps-1", "running", "203.0.113.8", true), instance("apps-2", "running", "203.0.113.9", true)}
+			case "ap-northeast-2": // not a region PaaSOut picks by default
+				out["instances"] = []any{instance("apps-7", "running", "203.0.113.10", true)}
 			default:
 				out["instances"] = []any{}
 			}
@@ -285,15 +287,25 @@ func TestEnsureSSHKey(t *testing.T) {
 
 func TestFindServer(t *testing.T) {
 	f, c := testClient(t)
-	s, err := c.FindServer(context.Background(), "apps-1")
+	s, err := c.FindServer(context.Background(), "apps-1", "")
 	if err != nil || s == nil || s.ID != "eu-west-2/apps-1" || s.PublicIP != "203.0.113.8" || s.Region != "eu-west-2a" {
 		t.Errorf("want the tagged apps-1 in eu-west-2 (skipping the untagged one and the denied region): %+v %v", s, err)
 	}
 	if calls := f.ops("GetInstances"); calls[0].region != "us-east-1" {
 		t.Errorf("the home region is searched first: %+v", calls[0])
 	}
-	if s, err := c.FindServer(context.Background(), "apps-9"); s != nil || err != nil {
+	if s, err := c.FindServer(context.Background(), "apps-9", ""); s != nil || err != nil {
 		t.Errorf("apps-9: %+v %v", s, err)
+	}
+}
+
+// An apply interrupted after creating an instance in a region the person chose (not one of
+// PaaSOut's defaults) must find it on the retry, or the retry fails on the duplicate name.
+func TestFindServerInPlannedRegion(t *testing.T) {
+	_, c := testClient(t)
+	s, err := c.FindServer(context.Background(), "apps-7", "ap-northeast-2a")
+	if err != nil || s == nil || s.ID != "ap-northeast-2/apps-7" {
+		t.Errorf("want apps-7 in the planned region ap-northeast-2: %+v %v", s, err)
 	}
 }
 

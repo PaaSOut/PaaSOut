@@ -187,11 +187,11 @@ func TestEnsureSSHKey(t *testing.T) {
 
 func TestFindServer(t *testing.T) {
 	_, c := testClient(t)
-	s, err := c.FindServer(context.Background(), "apps-1")
+	s, err := c.FindServer(context.Background(), "apps-1", "")
 	if err != nil || s == nil || s.ID != "22222222-2222-2222-2222-222222222222" || s.PublicIP != "203.0.113.8" {
 		t.Errorf("want the tagged apps-1: %+v %v", s, err)
 	}
-	if s, err := c.FindServer(context.Background(), "apps-9"); s != nil || err != nil {
+	if s, err := c.FindServer(context.Background(), "apps-9", ""); s != nil || err != nil {
 		t.Errorf("apps-9: %+v %v", s, err)
 	}
 }

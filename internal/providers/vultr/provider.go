@@ -72,7 +72,7 @@ func (c *client) EnsureSSHKey(ctx context.Context, name, pub string) (string, er
 	return c.c.EnsureKey(ctx, name, pub)
 }
 
-func (c *client) FindServer(ctx context.Context, name string) (*providers.Server, error) {
+func (c *client) FindServer(ctx context.Context, name, _ string) (*providers.Server, error) {
 	in, err := c.c.FindInstance(ctx, name)
 	if err != nil || in == nil {
 		return nil, err

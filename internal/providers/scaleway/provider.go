@@ -118,8 +118,9 @@ func (c *client) EnsureSSHKey(ctx context.Context, name, pub string) (string, er
 	return c.c.EnsureKey(ctx, name, pub)
 }
 
-// FindServer looks for a PaaSOut-tagged Instance by name in every zone.
-func (c *client) FindServer(ctx context.Context, name string) (*providers.Server, error) {
+// FindServer looks for a PaaSOut-tagged Instance by name in every zone (a plan's zone is
+// always one of them: sizes are only listed there).
+func (c *client) FindServer(ctx context.Context, name, _ string) (*providers.Server, error) {
 	for _, zone := range Zones {
 		s, err := c.c.FindServer(ctx, zone, name)
 		if err != nil {

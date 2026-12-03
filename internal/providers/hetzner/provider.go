@@ -103,7 +103,7 @@ func (c *client) EnsureSSHKey(ctx context.Context, name, pub string) (string, er
 	return strconv.FormatInt(id, 10), err
 }
 
-func (c *client) FindServer(ctx context.Context, name string) (*providers.Server, error) {
+func (c *client) FindServer(ctx context.Context, name, _ string) (*providers.Server, error) {
 	s, err := c.c.FindServer(ctx, name)
 	if err != nil || s == nil {
 		return nil, err

@@ -86,8 +86,9 @@ type Client interface {
 	// EnsureSSHKey adds the public key to the account unless it's there; returns its id.
 	EnsureSSHKey(ctx context.Context, name, publicKey string) (string, error)
 	// FindServer returns a PaaSOut-created server by name (nil if none), so an interrupted
-	// apply reuses it instead of creating a second one.
-	FindServer(ctx context.Context, name string) (*Server, error)
+	// apply reuses it instead of creating a second one. region is where the plan creates it:
+	// a provider that lists servers per region must search it too.
+	FindServer(ctx context.Context, name, region string) (*Server, error)
 	CreateServer(ctx context.Context, r CreateRequest) (*Server, error)
 	// WaitReady polls until the server is running with a public IPv4.
 	WaitReady(ctx context.Context, id string) (*Server, error)
