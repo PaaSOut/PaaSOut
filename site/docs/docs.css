@@ -81,6 +81,7 @@ kbd{font-size:11.5px;line-height:1;padding:3px 5px;border:1px solid var(--hair);
 .doc li>p{margin:0 0 10px}
 .doc strong{font-weight:650}
 .doc :not(pre)>code{font-size:.86em;padding:.12em .36em;border:1px solid var(--hair);border-radius:5px;background:var(--soft);overflow-wrap:anywhere}
+.doc :not(pre)>code.nw{white-space:nowrap;overflow-wrap:normal}
 .doc a code{color:inherit}
 .doc a.ref{text-decoration:none}
 .doc a.ref code{border-color:color-mix(in oklch,var(--acc-ink) 35%,var(--hair));color:var(--acc-ink)}

@@ -60,7 +60,7 @@ BLURBS = {
     "approvals": "Plans, plan ids, and what a person's approval covers.",
     "secrets": "Values go from your env file to the server and nowhere else.",
     "gotchas": "What a platform did for you silently, checked before you move.",
-    "agents": "Every command as an MCP tool, with the same approvals.",
+    "agents": "Every step as an MCP tool, with the same approvals, and the Claude Code plugin.",
     "commands": "Every command with its flags, effect and examples.",
     "writing-an-adapter": "Add a source, runtime or provider.",
 }
@@ -164,7 +164,10 @@ class Converter:
 
         def code(m):
             body = m.group(1).strip() if m.group(1).strip() else m.group(1)
-            h = "<code>%s</code>" % esc(body)
+            # A short span such as `--events` stays on one line (a browser would break it after
+            # the dashes); longer ones may wrap so they never overflow a phone screen.
+            nw = ' class="nw"' if len(body) <= 24 and " " not in body else ""
+            h = "<code%s>%s</code>" % (nw, esc(body))
             target = self.ref(body) if link else None
             if target and target.startswith("/docs/") and "#" not in target:
                 # `paasout docs X` is how the CLI reader opens a topic; on the web it reads as
@@ -733,7 +736,7 @@ def install_tabs():
     panels = "".join('<div class="panel p-%s">%s</div>' % (k, terminal([c], "inst-" + k)) for k, _l, c in tabs)
     bar = ('<div class="term-bar"><span class="dots" aria-hidden="true"><i></i><i></i><i></i></span>%s'
            '<button type="button" class="copy" data-copy-tab hidden>Copy</button></div>') % labels
-    return ('<div class="tabs" role="group" aria-label="Install PaaSOut">%s%s%s<pre class="after"><code><span class="ln cm"># then, in your app\'s repo: a read-only look</span><span class="ln pr">paasout analyze .</span><span class="ln cm"># or every screen of the browser UI, on an example app</span><span class="ln pr">paasout ui --demo</span></code></pre></div>'
+    return ('<div class="tabs" role="group" aria-label="Install PaaSOut">%s%s%s<pre class="after"><code><span class="ln cm"># then, in your app\'s repo: a read-only look</span><span class="ln pr">paasout analyze .</span><span class="ln cm"># or the browser UI, on an example app</span><span class="ln pr">paasout ui --demo</span></code></pre></div>'
             % (radios, bar, panels))
 
 
