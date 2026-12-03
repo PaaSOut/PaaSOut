@@ -231,6 +231,7 @@ func buildPlan(ctx context.Context, in Inputs, progress func(string), forceNew b
 			Title:  fmt.Sprintf("Copy the data of %s (%s) onto the server", c.Database, c.From),
 			Detail: "A test copy, then a row-count check of every table. The old app keeps running and writing to the old database; `paasout cutover` makes the final copy when you switch. Needs the old database to accept connections from the server (trusted sources / firewall)."})
 	}
+	planBackups(p, app, rt, settings)
 	p.Gotchas = append(sp.Findings, p.Gotchas...)
 	sortFindings(p.Gotchas)
 	for _, g := range p.Gotchas {

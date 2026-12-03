@@ -204,6 +204,9 @@ func Apply(ctx context.Context, e *commands.Env, built *Built) (*Outcome, error)
 			return nil, err
 		}
 	}
+	if err := applyBackups(ctx, e, srv, built, dep.DBEndpoints, settings); err != nil {
+		return nil, err
+	}
 	out.LogTail = tail.lines(e.Redactor)
 	if t.Address != "" {
 		out.PreviewURL = "https://" + p.App + "." + t.Address + ".sslip.io"

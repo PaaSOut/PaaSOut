@@ -415,7 +415,7 @@ func TestNewServerThenAddApp(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if b2.Plan.Target.New || actionIDs(b2.Plan) != "upload,deploy" || b2.Plan.Capacity.OtherApps[0] != "acme-shop" || b2.Plan.Blockers != 0 {
+	if b2.Plan.Target.New || actionIDs(b2.Plan) != "upload,deploy,backups" || b2.Plan.Capacity.OtherApps[0] != "acme-shop" || b2.Plan.Blockers != 0 {
 		t.Errorf("second plan: new=%v actions=%s cap=%+v blockers=%d", b2.Plan.Target.New, actionIDs(b2.Plan), b2.Plan.Capacity, b2.Plan.Blockers)
 	}
 	// --new again on the server PaaSOut created plans it as the existing server it is.
