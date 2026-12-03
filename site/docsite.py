@@ -626,10 +626,12 @@ def gotcha_rules(rules, conv):
         for s in srcs:
             groups.setdefault(s, []).append(r)
     order = [k for k in GOTCHA_SOURCES if k in groups] + sorted(k for k in groups if k not in GOTCHA_SOURCES)
-    hid = slugify("Every rule", conv.seen_ids)
-    conv.headings.append((2, hid, "Every rule"))
-    out = ['<h2 id="%s"><a class="anchor" href="#%s" aria-label="Link to this section">#</a>Every rule</h2>' % (hid, hid),
-           '<p>The %d rules PaaSOut checks, generated from its gotcha catalog (<code>paasout gotchas</code> prints the same list).</p>' % len(rules)]
+    out = []
+    if "every-rule" not in conv.seen_ids:  # the topic usually ends with its own "Every rule" section
+        conv.seen_ids.add("every-rule")
+        conv.headings.append((2, "every-rule", "Every rule"))
+        out.append('<h2 id="every-rule"><a class="anchor" href="#every-rule" aria-label="Link to this section">#</a>Every rule</h2>')
+    out.append('<p>The %d rules, generated from the gotcha catalog (<code>paasout gotchas</code> prints the same list):</p>' % len(rules))
     for k in order:
         name = GOTCHA_SOURCES.get(k, k)
         sid = slugify(name, conv.seen_ids)
