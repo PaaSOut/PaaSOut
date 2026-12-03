@@ -56,10 +56,18 @@ First public release.
   it: a cron job checks the branch every minute and runs deploy.sh when it moves, one deploy at a
   time, without retrying a commit that failed (`--skip deploy-on-push` leaves it out). Coolify
   and Dokploy get their own auto-deploy turned on.
+- **Sizing:** new servers are sized from the app's services and workers plus an allowance for each
+  database that runs on the server (Postgres 512 MB, MySQL 768 MB, MongoDB 512 MB, Redis or
+  Valkey 128 MB), about 1 GB for the system, at least 2 GB. `paasout targets sizes` lists a
+  provider's sizes and which fit.
 - **Safety:** secrets never shown or logged; failed deploys roll back (compose); the old platform
-  is never touched.
-- **Agents:** every command is an MCP tool (`paasout mcp`), with JSON results, next steps and
-  structured errors. A Claude Code plugin (`/plugin install paasout --marketplace
+  is never touched; one apply, cutover or removal at a time per plan and per server; approvals
+  are records only a person creates, bound to the plan they approve.
+- **Agents:** every command except `approve`, `migrate` and `ui` (which a person runs) is an MCP
+  tool (`paasout mcp`), with JSON results, next steps and structured errors. An agent can do
+  everything but approve. A Claude Code plugin (`/plugin install paasout --marketplace
   hillelcoren/paasout`) adds the MCP server and a skill that walks an agent through the move,
   from analyze to cutover.
+- **Docs:** PaaSOut.com/docs, the same topics `paasout docs` prints offline, with a commands
+  reference, every gotcha, and a troubleshooting page for every error code.
 - **Install:** the install script, `brew install hillelcoren/tap/paasout`, or `go install`.
