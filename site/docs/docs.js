@@ -27,11 +27,14 @@
         : btn.getAttribute('data-copy');
       var el = document.getElementById(id);
       var text = el.innerText.replace(/\n+$/, '');
+      var live = document.getElementById('live');
+      var say = function (msg) { if (live) { live.textContent = ''; setTimeout(function () { live.textContent = msg; }, 50); } };
       var done = function () {
         btn.textContent = 'Copied'; btn.classList.add('done');
+        say('Copied to the clipboard');
         setTimeout(function () { btn.textContent = 'Copy'; btn.classList.remove('done'); }, 1600);
       };
-      if (navigator.clipboard) navigator.clipboard.writeText(text).then(done, function () {});
+      if (navigator.clipboard) navigator.clipboard.writeText(text).then(done, function () { say('Copy failed: select the text and copy it'); });
     });
   });
 
