@@ -174,14 +174,14 @@ func init() {
 			}
 			srv := ssh.Server{Target: s.Host}
 			dir := compose.AppDir(compose.Slug(in.App))
-			out, err := srv.Output(ctx, fmt.Sprintf("cat %s/paasout.json && echo '---' && cd %s && docker compose ps --format '{{.Service}} {{.State}} {{.Status}}'", dir, dir))
+			out, err := srv.Output(ctx, verifyScript(dir))
 			if err != nil {
 				return nil, commands.Errorf("APP_NOT_FOUND", commands.ExitUsage, "`paasout servers inspect "+in.Server+"` lists its apps", "%s isn't deployed on %s: %v", in.App, in.Server, err)
 			}
 			manifestJSON, ps, _ := strings.Cut(out, "---")
 			var m runtimes.Manifest
 			_ = json.Unmarshal([]byte(manifestJSON), &m)
-			res := verifyResult{App: m.App, Server: s.Name, Address: s.Address}
+			res := verifyResult{App: m.App, Server: s.Name, Address: s.Address, Runtime: m.Runtime}
 			for _, line := range strings.Split(strings.TrimSpace(ps), "\n") {
 				if line != "" {
 					res.Containers = append(res.Containers, line)
@@ -220,6 +220,7 @@ type dnsResult struct {
 
 type verifyResult struct {
 	App        string      `json:"app"`
+	Runtime    string      `json:"runtime,omitempty"`
 	Server     string      `json:"server"`
 	Address    string      `json:"address"`
 	Containers []string    `json:"containers"`
@@ -238,7 +239,12 @@ func (r verifyResult) healthy() bool {
 
 func (r verifyResult) text() string {
 	var b strings.Builder
-	fmt.Fprintf(&b, "%s on %s: containers: %s.\n", r.App, r.Server, orNone(r.Containers))
+	if r.Runtime != "" && r.Runtime != "compose" {
+		// Coolify, Dokploy, Kamal and Dokku run the containers: their own tools list them.
+		fmt.Fprintf(&b, "%s on %s: containers run by %s (see its dashboard or CLI).\n", r.App, r.Server, r.Runtime)
+	} else {
+		fmt.Fprintf(&b, "%s on %s: containers: %s.\n", r.App, r.Server, orNone(r.Containers))
+	}
 	for _, c := range r.Checks {
 		if c.Error != "" {
 			fmt.Fprintf(&b, "  FAIL %s: %s\n", c.URL, c.Error)
@@ -316,4 +322,10 @@ func nonEmpty(s string) []string {
 		return nil
 	}
 	return []string{s}
+}
+
+// verifyScript reads the app's manifest (every runtime writes one) and, for an app that is a
+// Docker Compose project, its containers. Other runtimes' apps have no compose.yml there.
+func verifyScript(dir string) string {
+	return fmt.Sprintf("cat %s/paasout.json && echo '---' && if [ -f %s/compose.yml ]; then cd %s && docker compose ps --format '{{.Service}} {{.State}} {{.Status}}'; fi", dir, dir, dir)
 }
