@@ -34,9 +34,9 @@ Approve it in one of these ways:
 - `paasout apply plan.json --yes` (a person scripting it, e.g. CI),
 - `paasout mcp --approve=auto` (explicit opt-in: the agent may apply without asking).
 
-`apply` recomputes the plan from its inputs (source, env file keys, server state) and refuses
-with [PLAN_STALE](/docs/troubleshooting/#plan-stale) if the `plan_id` changed. It also refuses a plan with blockers ([BLOCKED](/docs/troubleshooting/#blocked)) or with
-secrets still missing ([MISSING_SECRETS](/docs/troubleshooting/#missing-secrets)).
+`apply` recomputes the plan from its inputs (source, env file keys, server state) and refuses with
+`PLAN_STALE` if the `plan_id` changed. It also refuses a plan with blockers (`BLOCKED`) or with
+secrets still missing (`MISSING_SECRETS`).
 
 ## What an approval covers, and for how long
 
@@ -47,9 +47,9 @@ secrets still missing ([MISSING_SECRETS](/docs/troubleshooting/#missing-secrets)
   values of PaaSOut's own settings** (COOLIFY_URL, DOKPLOY_URL, PAASOUT_GIT_TOKEN, registry
   credentials, ...), without storing them. Change one and the plan is stale. A new PaaSOut
   version also makes older plans stale (the generated files record it).
-- A **cutover approval** (`paasout approve <plan-file> --cutover`) is bound to the server (its host and
-  address), the databases being copied and where they come from, and the env file. If any of them
-  changes, cutover refuses and asks for a new approval. It's used up when the cutover succeeds.
+- A **cutover approval** (`paasout approve <plan-file> --cutover`) is bound to the server (its host
+  and address), the databases being copied and where they come from, and the env file. If any of
+  them changes, cutover refuses and asks for a new approval. It's used up when the cutover succeeds.
 - A **removal** (`paasout approve --remove <app> --server <name> [--delete-data]`) is bound to the
   server (its host and address), the app and whether its data goes too. Approving one that keeps
   the data doesn't cover `--delete-data`. It's used up when `paasout remove` succeeds; a failed
@@ -69,13 +69,13 @@ secrets still missing ([MISSING_SECRETS](/docs/troubleshooting/#missing-secrets)
 | `plan-file` | MCP default | Only what a person approved with `paasout approve` runs |
 | `auto` | opt-in | No approval step; for CI you control, or `paasout mcp --approve=auto` |
 
-`--yes` on `apply`, `cutover` and `remove` is CLI only: over MCP it's ignored, and a person
-approves with `paasout approve`. `approve` is never offered over MCP: approving is the step a
-person keeps. Nor is `migrate`, which records the same approval as `approve` before it applies. Off a terminal, `approve` refuses ([NEEDS_TERMINAL](/docs/troubleshooting/#needs-terminal)) unless you pass `--yes` as the
-person approving.
+`--yes` on `apply`, `cutover` and `remove` is CLI only: over MCP it's ignored, and a person approves
+with `paasout approve`. `approve` is never offered over MCP: approving is the step a person keeps.
+Nor are `migrate` and `ui`, which record the same approval as `approve` before they apply. Off a
+terminal, `approve` refuses (`NEEDS_TERMINAL`) unless you pass `--yes` as the person approving.
 
 ## When a command refuses
 
-`apply`, `cutover` and `remove` refuse with an error code and exit code when an approval is
-missing ([NEEDS_APPROVAL](/docs/troubleshooting/#needs-approval), exit 3), the plan changed ([PLAN_STALE](/docs/troubleshooting/#plan-stale), exit 4) or the plan is blocked
-([BLOCKED](/docs/troubleshooting/#blocked) or [MISSING_SECRETS](/docs/troubleshooting/#missing-secrets), exit 5). Every code and its fix: `paasout docs troubleshooting`.
+`apply`, `cutover` and `remove` refuse with an error code and exit code when an approval is missing
+(`NEEDS_APPROVAL`, exit 3), the plan changed (`PLAN_STALE`, exit 4) or the plan is blocked
+(`BLOCKED` or `MISSING_SECRETS`, exit 5). Every code and its fix: `paasout docs troubleshooting`.

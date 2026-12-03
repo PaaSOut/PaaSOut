@@ -30,23 +30,23 @@ It never changes DNS or the old platform for you. With databases that stayed whe
 ## Approve the cutover
 
 Cutover replaces the server's data, so it needs a person's approval each time: answer yes when
-`paasout cutover` asks in a terminal, pass `--yes` on the CLI, or run
-`paasout approve <plan-file> --cutover` (in a terminal) so an agent can run it. The approval is bound
-to the server (its host and address), the databases being copied and where they come from, and
-the env file. If any of them changes, cutover refuses and asks for a new approval. It's used up
-when the cutover succeeds.
+`paasout cutover` asks in a terminal, pass `--yes` on the CLI, approve it in the Cutover step of
+`paasout ui`, or run `paasout approve <plan-file> --cutover` (in a terminal) so an agent can run it.
+The approval is bound to the server (its host and address), the databases being copied and where
+they come from, and the env file. If any of them changes, cutover refuses and asks for a new
+approval. It's used up when the cutover succeeds.
 
 ## If cutover fails
 
-- **A table's row count differs** after the final copy ([DATA_MISMATCH](/docs/troubleshooting/#data-mismatch)): the old app is probably
+- **A table's row count differs** after the final copy (`DATA_MISMATCH`): the old app is probably
   still writing. Cutover starts the app on the server again and stops; DNS hasn't been touched.
   Stop the old app's writes, then run cutover again.
-- **The app doesn't start** after a good copy ([RESTART_FAILED](/docs/troubleshooting/#restart-failed)): the server's database is now the
+- **The app doesn't start** after a good copy (`RESTART_FAILED`): the server's database is now the
   live one. Run `paasout apply` on the plan to start the app (it won't copy data over it), then
   change DNS.
-- **Cutover again** after a successful one is refused ([ALREADY_CUT_OVER](/docs/troubleshooting/#already-cut-over)): the server's database is
-  the live one, and a second cutover would replace it with the old platform's data. Only if
-  that's really what you want: approve again with `--cutover` and run `cutover --repeat`.
+- **Cutover again** after a successful one is refused (`ALREADY_CUT_OVER`): the server's database is
+  the live one, and a second cutover would replace it with the old platform's data. Only if that's
+  really what you want: approve again with `--cutover` and run `cutover --repeat`.
 
 After cutover, applying the same plan again (a redeploy) never copies data over the server's
 database.

@@ -42,8 +42,9 @@ there.
 
 The UI can approve because the person at the browser is the person at the terminal: only the
 address printed in your terminal signs the page in. That's why `ui` is CLI only, like `approve`
-and `migrate`, and never an MCP tool: an agent can't start it or approve through it. An agent
-uses the MCP tools, and you approve with `paasout approve` or here.
+and `migrate`, and never an MCP tool: an agent can't start it or approve through it. The page
+approves the plans it makes; an agent uses the MCP tools, and you approve its plans with
+`paasout approve`.
 
 ![The Approve step: what the plan does, a checkbox to confirm you've read it, and Approve and apply](../../../docs/screenshots/06-approve.png)
 

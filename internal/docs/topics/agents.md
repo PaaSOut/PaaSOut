@@ -23,9 +23,9 @@ DNS and rollback. In a Claude Code session:
 
 Or from your shell: `claude plugin install paasout --marketplace hillelcoren/paasout`.
 
-The skill starts when someone asks to move an app off App Platform, Heroku, Render, Railway, Fly
-or Vercel, or to cut their hosting bill; `/paasout:migrate` starts it by hand. The plugin runs
-`paasout mcp`, so the `paasout` binary must be on your `PATH` (`paasout docs install`). Use the
+The skill starts when someone asks to move an app off App Platform, Heroku, Render, Railway, Fly,
+Vercel or Netlify, or to cut their hosting bill; `/paasout:migrate` starts it by hand. The plugin
+runs `paasout mcp`, so the `paasout` binary must be on your `PATH` (`paasout docs install`). Use the
 plugin or `claude mcp add`, not both.
 
 ## Inputs and results
@@ -53,11 +53,12 @@ plugin or `claude mcp add`, not both.
 
 - `approve` is never an MCP tool. An agent can't approve, and `--yes` is ignored over MCP.
   Neither is `migrate` (a person's guided run that includes the approval): an agent calls
-  `analyze`, `plan`, `apply` and `verify` one by one. Nor is `ui`, the browser UI, which can
-  approve too: a person may approve your plan there instead of with `paasout approve`.
-- If `apply`, `cutover` or `remove` returns [NEEDS_APPROVAL](/docs/troubleshooting/#needs-approval), show the person the plan summary and
+  `analyze`, `plan`, `apply` and `verify` one by one. Nor is `ui`, the browser UI, where a person
+  moves an app and approves the plans the page makes. The plans you make, a person approves with
+  `paasout approve`.
+- If `apply`, `cutover` or `remove` returns `NEEDS_APPROVAL`, show the person the plan summary and
   the `approve` command from the hint. When they've run it, call the tool again.
-- A plan has a `plan_id`, a hash of its inputs. `apply` recomputes it and refuses with PLAN_STALE
+- A plan has a `plan_id`, a hash of its inputs. `apply` recomputes it and refuses with `PLAN_STALE`
   if anything changed: run `plan` again, and the person approves the new plan.
 - `servers_add` with `replace` is refused over MCP: re-pointing a server name is a person's step.
 
