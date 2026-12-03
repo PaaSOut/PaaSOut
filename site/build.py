@@ -97,6 +97,7 @@ def guide(template, src, tgt):
     desc = re.search(r'<meta name="description" content="([^"]*)"', out).group(1)
     url = "%s/migrate/%s-to-%s/" % (ORIGIN, SOURCE_SLUGS[src["id"]], TARGET_SLUGS[tgt["id"]])
     out = with_social(out, "Migrate from %s to %s, step by step" % (src["name"], tgt["name"]), html.unescape(desc), url, "article")
+    out = out.replace('src="./support.js"', 'src="/support.js"')  # guides live two levels down
     return hoist(links(out))
 
 
