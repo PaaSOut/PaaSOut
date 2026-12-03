@@ -98,6 +98,8 @@ type Capacity struct {
 	ThisAppMB   int      `json:"this_app_memory_mb"`
 	OverheadMB  int      `json:"overhead_mb"`
 	Fits        bool     `json:"fits"`
+	// DiskFreeGB is the server's free disk (a new server's whole disk), when known.
+	DiskFreeGB int `json:"disk_free_gb,omitempty"`
 }
 
 // Plan is a reviewable, approvable description of a migration.
@@ -188,7 +190,11 @@ func buildPlan(ctx context.Context, in Inputs, progress func(string), forceNew b
 	// for the server's size and for the savings.
 	kept := split(app, keep)
 	app = kept.App
-	bundle, err := rt.Generate(app, runtimes.Options{AppName: in.Name})
+	mounted := app // what the runtime mounts: no volumes with --skip volumes
+	if in.Skipped("volumes") {
+		mounted = withoutVolumes(app)
+	}
+	bundle, err := rt.Generate(mounted, runtimes.Options{AppName: in.Name})
 	if err != nil {
 		return nil, err
 	}
@@ -196,7 +202,7 @@ func buildPlan(ctx context.Context, in Inputs, progress func(string), forceNew b
 	if err != nil {
 		return nil, commands.Errorf("ENV_FILE", commands.ExitUsage, "check the path and KEY=VALUE format", "cannot read the env file: %v", err)
 	}
-	report := Analyze(app, in.Runtime, in.Repo, envKeys, bundle.SecretKeys)
+	report := Analyze(app, in.Runtime, in.Repo, envKeys, bundle.SecretKeys, in.Skip)
 	report.Place(kept)
 
 	p := &Plan{
@@ -226,6 +232,12 @@ func buildPlan(ctx context.Context, in Inputs, progress func(string), forceNew b
 	}
 	sp := rt.PlanServer(runtimes.ServerState{New: p.Target.New, Facts: p.ServerFacts, Bundle: bundle, Settings: settings})
 	p.Actions = append(p.Actions, sp.Actions...)
+	if a, sizeGB := volumeAction(mounted); a != nil {
+		p.Actions = append(p.Actions, *a)
+		if p.Capacity != nil {
+			p.Gotchas = append(p.Gotchas, volumeDiskFinding(sizeGB, p.Capacity.DiskFreeGB)...)
+		}
+	}
 	for _, c := range copies {
 		p.Actions = append(p.Actions, Action{ID: "copy-data-" + c.Database, Effect: commands.EffectCreate,
 			Title:  fmt.Sprintf("Copy the data of %s (%s) onto the server", c.Database, c.From),
@@ -413,7 +425,7 @@ func planNewServer(ctx context.Context, p *Plan, app *model.App, r *Report, prog
 			Title:  fmt.Sprintf("Create %s server %s: %s in %s, %s", info.Title, name, size.Slug, region, price),
 			Detail: fmt.Sprintf("Ubuntu 24.04, %d MB RAM, %d vCPU, %d GB disk. First boot installs Docker, a firewall (ssh, 80, 443) and 2 GB swap%s. Reuses a PaaSOut server named %s if one exists.%s", size.MemoryMB, size.VCPUs, size.DiskGB, securityNote(in), name, vpcNote(vpc))},
 	)
-	p.Capacity = &Capacity{ServerMB: size.MemoryMB, ThisAppMB: app.TotalMemoryMB(), OverheadMB: ServerOverheadMB}
+	p.Capacity = &Capacity{ServerMB: size.MemoryMB, ThisAppMB: app.TotalMemoryMB(), OverheadMB: ServerOverheadMB, DiskFreeGB: size.DiskGB}
 	p.Capacity.Fits = p.Capacity.ThisAppMB+ServerOverheadMB <= size.MemoryMB
 	p.PreviewURL = "https://" + p.App + ".<new-server-ip>.sslip.io"
 	return nil
@@ -440,7 +452,7 @@ func planExistingServer(ctx context.Context, p *Plan, app *model.App, b *runtime
 		p.Actions = append(p.Actions, Action{ID: "install-tools", Effect: commands.EffectCreate, Title: "Install " + strings.Join(missing, ", ")})
 	}
 	// Other apps on the server: capacity and clashes, whatever runtime deployed them.
-	capa := &Capacity{ServerMB: facts.MemoryMB, ThisAppMB: app.TotalMemoryMB(), OverheadMB: ServerOverheadMB}
+	capa := &Capacity{ServerMB: facts.MemoryMB, ThisAppMB: app.TotalMemoryMB(), OverheadMB: ServerOverheadMB, DiskFreeGB: facts.DiskFreeGB}
 	mine := map[string]bool{}
 	for _, d := range b.Manifest.Domains {
 		mine[d] = true

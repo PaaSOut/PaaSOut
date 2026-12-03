@@ -1,6 +1,17 @@
 package migrate
 
-import "testing"
+import (
+	"context"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/hillelcoren/paasout/internal/gotchas"
+	"github.com/hillelcoren/paasout/internal/runtimes"
+
+	_ "github.com/hillelcoren/paasout/internal/sources/render"
+)
 
 func TestSkipNames(t *testing.T) {
 	Features["acme-feature"] = "a test feature"
@@ -14,5 +25,68 @@ func TestSkipNames(t *testing.T) {
 	}
 	if !(Inputs{Skip: got}).Skipped("acme-feature") || (Inputs{}).Skipped("acme-feature") {
 		t.Fatal("Skipped")
+	}
+}
+
+// A Render disk becomes a volume on the server, in the plan's actions and the compose file;
+// --skip volumes leaves it out, and the gotcha says files written there are lost.
+func TestVolumesAndSkip(t *testing.T) {
+	_, facts := setup(t)
+	f := readyFacts(8192)
+	f.DiskFreeGB = 20
+	facts["root@203.0.113.5"] = f
+	src := filepath.Join(t.TempDir(), "acme-web", "render.yaml") // the app is named after its directory
+	os.MkdirAll(filepath.Dir(src), 0o755)
+	os.WriteFile(src, []byte("services:\n  - type: web\n    name: acme-web\n    runtime: image\n    image:\n      url: docker.io/acme/web:1\n"+
+		"    disk:\n      name: uploads\n      mountPath: /var/data\n      sizeGB: 50\n"), 0o644)
+	finding := func(p *Plan, rule string) *gotchas.Finding {
+		for i, g := range p.Gotchas {
+			if g.Rule == rule {
+				return &p.Gotchas[i]
+			}
+		}
+		return nil
+	}
+	composeYML := func(b *Built) string {
+		for _, f := range b.Bundle.Files {
+			if f.Path == "compose.yml" {
+				return string(f.Content)
+			}
+		}
+		return ""
+	}
+
+	b, err := BuildPlan(context.Background(), Inputs{Source: src, Host: "root@203.0.113.5"}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var vol *runtimes.Action
+	for i, a := range b.Plan.Actions {
+		if a.ID == "volumes" {
+			vol = &b.Plan.Actions[i]
+		}
+	}
+	if vol == nil || !strings.Contains(vol.Title, "uploads at /var/data (acme-web)") {
+		t.Errorf("no volumes action: %s", actionIDs(b.Plan))
+	}
+	if !strings.Contains(composeYML(b), "name: acme-web-uploads") || !hasRule(b.Plan, "volume-disk") {
+		t.Errorf("volume or disk note missing:\n%s", composeYML(b))
+	}
+	if g := finding(b.Plan, "render-persistent-disks"); g == nil || !strings.Contains(g.Detail+g.Fix, "acme-web-uploads") {
+		t.Errorf("render-persistent-disks: %+v", g)
+	}
+
+	s, err := BuildPlan(context.Background(), Inputs{Source: src, Host: "root@203.0.113.5", Skip: []string{"volumes"}}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(actionIDs(s.Plan), "volumes") || strings.Contains(composeYML(s), "uploads") || hasRule(s.Plan, "volume-disk") {
+		t.Errorf("--skip volumes still mounts: %s\n%s", actionIDs(s.Plan), composeYML(s))
+	}
+	if g := finding(s.Plan, "render-persistent-disks"); g == nil || g.Severity != gotchas.Warning || !strings.Contains(g.Detail, "lost on every redeploy") {
+		t.Errorf("skipped: %+v", g)
+	}
+	if s.Plan.PlanID == b.Plan.PlanID {
+		t.Error("--skip volumes must change the plan id")
 	}
 }
