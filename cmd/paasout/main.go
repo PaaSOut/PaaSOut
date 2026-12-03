@@ -8,6 +8,7 @@ import (
 	"os"
 	"os/signal"
 	"strings"
+	"syscall"
 
 	"github.com/hillelcoren/paasout/internal/cli"
 	_ "github.com/hillelcoren/paasout/internal/cmds"
@@ -16,7 +17,9 @@ import (
 )
 
 func main() {
-	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
+	// Ctrl-C, kill (SIGTERM) and a closed terminal (SIGHUP) all end the context, so a command
+	// stops the way it does on Ctrl-C and cleans up (ui --demo removes its temporary folder).
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM, syscall.SIGHUP)
 	defer stop()
 	args := os.Args[1:]
 	if len(args) > 0 && args[0] == "mcp" {
