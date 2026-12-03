@@ -138,6 +138,7 @@ func (s service) components(app *model.App) []model.Component {
 			c.HealthCheck = &model.HealthCheck{Path: s.HealthCheckPath}
 		}
 		if s.Type == "pserv" {
+			c.Private = true
 			app.Extra["private_services"] = appendList(app.Extra["private_services"], s.Name)
 		}
 		if strings.EqualFold(s.Plan, "free") && s.Type == "web" {
@@ -237,15 +238,13 @@ func ParseImage(u string) *model.ImageRef {
 // service the edge must not catch: each component answers on its own custom domains, and the
 // first one without custom domains takes every other host (the preview URL included).
 // Components with only domain routes are moved ahead of the catch-all so their handlers win.
+// Private services get no routes and are marked Private, so a runtime never makes one the
+// default site of an app whose only HTTP services are private.
 func routeServices(app *model.App, domains map[string][]string) {
-	private := map[string]bool{}
-	for _, n := range strings.Split(app.Extra["private_services"], ",") {
-		private[n] = true
-	}
 	var http []*model.Component
 	for i := range app.Components {
 		c := &app.Components[i]
-		if (c.Kind == model.KindService && !private[c.Name]) || c.Kind == model.KindStaticSite {
+		if (c.Kind == model.KindService && !c.Private) || c.Kind == model.KindStaticSite {
 			http = append(http, c)
 		}
 	}

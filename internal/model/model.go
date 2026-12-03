@@ -63,8 +63,12 @@ type Component struct {
 	Env     []EnvVar `json:"env,omitempty"`
 
 	// HTTP (services and static sites).
-	HTTPPort    int          `json:"http_port,omitempty"`
-	Routes      []Route      `json:"routes,omitempty"`
+	HTTPPort int     `json:"http_port,omitempty"`
+	Routes   []Route `json:"routes,omitempty"`
+	// Private is true for a service only other components reach (e.g. a Render private
+	// service): it must never be published, not even as the default site of an app without
+	// routes.
+	Private     bool         `json:"private,omitempty"`
 	HealthCheck *HealthCheck `json:"health_check,omitempty"`
 
 	// Scale.

@@ -311,6 +311,29 @@ func TestBlueprintRepoFromGit(t *testing.T) {
 	}
 }
 
+// An app whose only HTTP services are private ones must not publish any of them: they're
+// marked Private, which runtimes respect instead of making the first one the site.
+func TestBlueprintOnlyPrivateServices(t *testing.T) {
+	app, err := ParseBlueprint([]byte("services:\n  - type: pserv\n    name: api\n    runtime: node\n    startCommand: node a.js\n  - type: pserv\n    name: auth\n    runtime: node\n    startCommand: node b.js\n  - type: worker\n    name: jobs\n    runtime: node\n    startCommand: node c.js\n"), "render.yaml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, n := range []string{"api", "auth"} {
+		c := app.Component(n)
+		if c == nil || !c.Private || len(c.Routes) != 0 {
+			t.Errorf("%s must be private and unrouted: %+v", n, c)
+		}
+	}
+	if app.Component("jobs").Private {
+		t.Error("a worker isn't a private service")
+	}
+	p := copyBlueprint(t, "acme-shop")
+	shop := adaptertest.Source(t, Blueprint{}, p)
+	if !shop.Component("api").Private || shop.Component("shop").Private {
+		t.Errorf("only the pserv is private: api=%v shop=%v", shop.Component("api").Private, shop.Component("shop").Private)
+	}
+}
+
 func TestBlueprintMatch(t *testing.T) {
 	dir := t.TempDir()
 	write := func(name, content string) string {
