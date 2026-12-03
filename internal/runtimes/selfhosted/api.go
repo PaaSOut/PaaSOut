@@ -96,6 +96,9 @@ func (a *API) Raw(ctx context.Context, method, path string, body any) (int, []by
 	var s strings.Builder
 	s.WriteString("# paasout-api\nset -u\n")
 	s.WriteString(`d=$(mktemp -d) || exit 1; trap 'rm -rf "$d"' EXIT` + "\n")
+	if a.CookieJar != "" {
+		fmt.Fprintf(&s, "(umask 077; mkdir -p \"$(dirname %s)\")\n", shq(a.CookieJar))
+	}
 	fmt.Fprintf(&s, "printf '%%s' '%s' | base64 -d > \"$d/c\"\n", base64.StdEncoding.EncodeToString([]byte(cfg.String())))
 	data := ""
 	if payload != nil {
