@@ -24,7 +24,7 @@ Everything the calculator knows about money is in `prices.json`. The UI holds no
 
 The file is plain JSON so a scheduled job can rewrite it. Keep the shape and ids the same; ids appear in shared URLs (`?from=heroku&to=hetzner`).
 
-A platform with an empty `sizes` list (Vercel) is treated as usage-billed and only offers "my monthly bill" mode. Server sizing rules are under `sizing`.
+A platform with an empty `sizes` list (Vercel, Netlify) is treated as usage-billed and only offers "my monthly bill" mode. Server sizing rules are under `sizing`.
 
 ## Updating copy
 

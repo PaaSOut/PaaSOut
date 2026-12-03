@@ -71,7 +71,7 @@ main li{min-width:0}
       <h3 style="font-size:18px;margin:0 0 6px">2. Analyze your {{ from }} app</h3>
       <p style="margin:0 0 10px;color:var(--mut)">Read-only, so it can't break anything. It reports what the app runs (web services, workers, cron, pre-deploy commands), which secrets it needs, what {{ from }} was quietly doing for you, and what the app costs today.</p>
       <pre style="margin:0;background:var(--term);color:var(--term-ink);border-radius:10px;padding:14px 16px;overflow-x:auto;font-family:var(--mono);font-size:13.5px;line-height:1.7"><span style="color:var(--term-mut)"># &lt;source&gt;: a config file in your repo, or do:, heroku:, render:,
-# railway:, fly: or vercel: and the app's name, e.g. heroku:shop</span>
+# railway:, fly:, vercel: or netlify: and the app's name, e.g. heroku:shop</span>
 $ paasout analyze &lt;source&gt;</pre>
     </li>
     <li>
@@ -118,6 +118,7 @@ $ paasout cutover paasout-plan-shop.json</pre>
     <div><dt style="font-weight:700">Railway</dt><dd style="margin:2px 0 0;color:var(--mut)"><code>*.railway.internal</code> hostnames, <code>RAILWAY_*</code> variables, volumes, Nixpacks and Railpack builds, databases that are private by default, and services that slept.</dd></div>
     <div><dt style="font-weight:700">Fly.io</dt><dd style="margin:2px 0 0;color:var(--mut)">Volumes, Machines that stop when idle, apps in several regions, <code>.internal</code> and <code>.flycast</code> private networking, <code>FLY_*</code> variables, images in Fly's registry, and custom domain certificates.</dd></div>
     <div><dt style="font-weight:700">Vercel</dt><dd style="margin:2px 0 0;color:var(--mut)">Static and Node apps only: Vercel Functions and Edge Middleware are flagged, not converted. Also Next.js image optimization, the ISR cache, Vercel Cron Jobs, <code>VERCEL_*</code> variables, and rewrites, redirects and headers.</dd></div>
+    <div><dt style="font-weight:700">Netlify</dt><dd style="margin:2px 0 0;color:var(--mut)">Static and Node apps only: Netlify Functions, Edge Functions and scheduled functions are flagged, not converted. Also Netlify Forms, Identity, Blobs, Image CDN, split tests, build plugins, redirects with conditions and proxy rewrites, Deploy Previews, and variables limited to a scope or deploy context.</dd></div>
   </dl>
 
   <h2 style="font-size:clamp(24px,3vw,32px);letter-spacing:-0.02em;margin:0 0 8px">Your database</h2>

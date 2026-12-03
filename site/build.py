@@ -20,7 +20,7 @@ ORIGIN = "https://paasout.com"
 
 # URL slugs for each calculator id (the footer links use these).
 SOURCE_SLUGS = {"app-platform": "digitalocean-app-platform", "heroku": "heroku", "render": "render",
-                "railway": "railway", "fly": "fly", "vercel": "vercel"}
+                "railway": "railway", "fly": "fly", "vercel": "vercel", "netlify": "netlify"}
 TARGET_SLUGS = {"hetzner": "hetzner", "digitalocean": "digitalocean", "vultr": "vultr", "linode": "linode",
                 "lightsail": "lightsail", "scaleway": "scaleway", "own": "your-own-server"}
 

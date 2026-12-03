@@ -37,7 +37,7 @@ BLURBS = {
     "install": "One command on macOS or Linux: the install script, Homebrew or go install.",
     "getting-started": "Move one app from start to finish: analyze, plan, approve, apply, verify, cut over.",
     "troubleshooting": "Every error code, what it means and what to do next.",
-    "sources": "Heroku, Render, Railway, Fly.io, Vercel, App Platform or Compose: how PaaSOut reads the app, and the tokens.",
+    "sources": "Heroku, Render, Railway, Fly.io, Vercel, Netlify, App Platform or Compose: how PaaSOut reads the app, and the tokens.",
     "servers": "Create a server at a cloud provider or use your own. Many apps per server.",
     "runtimes": "Compose, Coolify, Dokploy, Dokku or Kamal: what each one sets up, and how to pick.",
     "keep-and-skip": "Leave a component or database where it is. Leave out backups or deploy on push.",
@@ -73,7 +73,7 @@ COMMAND_GROUPS = [
 ]
 GOTCHA_SOURCES = {"": "Every platform", "digitalocean-app-platform": "DigitalOcean App Platform",
                   "heroku": "Heroku", "render": "Render", "railway": "Railway", "fly-io": "Fly.io",
-                  "vercel": "Vercel", "docker-compose": "Docker Compose"}
+                  "vercel": "Vercel", "netlify": "Netlify", "docker-compose": "Docker Compose"}
 
 WORDMARK = ('<span style="font-family:\'IBM Plex Sans\',var(--disp);font-weight:700;letter-spacing:-0.01em;display:inline-flex;align-items:center;line-height:1">'
             '<svg viewBox="0 0 64 64" aria-hidden="true" style="width:1em;height:1em;margin-right:.28em;flex:none"><rect width="64" height="64" rx="14" fill="#75F269"/>'
@@ -704,13 +704,13 @@ def home_page(order, flat, topics_meta):
     return """<div class="hero">
   <div class="kicker">PaaSOut documentation</div>
   <h1>Move the app. <span>Keep every detail.</span></h1>
-  <p>PaaSOut is a free, open-source CLI that moves an app off Heroku, Render, Railway, Fly.io, Vercel or DigitalOcean App Platform onto a server you control. These pages explain every command and every file it puts on the server. The same text ships inside the CLI: <code>paasout docs &lt;topic&gt;</code> reads it offline.</p>
+  <p>PaaSOut is a free, open-source CLI that moves an app off Heroku, Render, Railway, Fly.io, Vercel, Netlify or DigitalOcean App Platform onto a server you control. These pages explain every command and every file it puts on the server. The same text ships inside the CLI: <code>paasout docs &lt;topic&gt;</code> reads it offline.</p>
   <div class="hero-grid">
     <a class="start" href="/docs/getting-started/"><span class="kicker">Start here</span><strong>Getting started</strong><span class="t">Move one app from start to finish, from <code>analyze</code> to <code>cutover</code>. Nothing changes until a person approves a plan.</span><span class="go">Read the walkthrough →</span></a>
     %s
   </div>
   <dl class="facts">
-    <div><dt>Moves from</dt><dd>Heroku, Render, Railway, Fly.io, Vercel, DigitalOcean App Platform or Docker Compose. <a href="/docs/sources/">Sources</a></dd></div>
+    <div><dt>Moves from</dt><dd>Heroku, Render, Railway, Fly.io, Vercel, Netlify, DigitalOcean App Platform or Docker Compose. <a href="/docs/sources/">Sources</a></dd></div>
     <div><dt>Moves to</dt><dd>A new server at DigitalOcean, Hetzner, Vultr, Linode, Lightsail or Scaleway, or any server you reach over SSH. <a href="/docs/servers/">Servers</a></dd></div>
     <div><dt>Runs on</dt><dd>Docker Compose with Caddy (the default), Coolify, Dokploy, Dokku or Kamal. <a href="/docs/runtimes/">Runtimes</a></dd></div>
     <div><dt>Costs</dt><dd>PaaSOut is free. You pay your provider for the server, and the plan shows its price first. <a href="/docs/cutover/">Savings</a></dd></div>
@@ -859,7 +859,7 @@ def build(write, origin, social):
     urls = ["/docs/"]
     home = home_page(order, flat, {s: rendered[s][3] for s in rendered})
     write("docs/index.html", page("PaaSOut docs: move an app off its PaaS, step by step",
-                                  "How PaaSOut moves an app off Heroku, Render, Railway, Fly.io, Vercel or App Platform onto your own server: install, the flow, every command and every topic.",
+                                  "How PaaSOut moves an app off Heroku, Render, Railway, Fly.io, Vercel, Netlify or App Platform onto your own server: install, the flow, every command and every topic.",
                                   origin + "/docs/", None, order, home, "", social, assets, home=True))
     for s in flat:
         title, body, headings, desc, edit, offline = rendered[s]

@@ -150,6 +150,14 @@
       "managed_db_price": 0,
       "_note": "Usage-billed: no sizes, so the calculator switches to 'my monthly bill' mode.",
       "sizes": []
+    },
+    {
+      "id": "netlify",
+      "name": "Netlify",
+      "short": "Netlify",
+      "managed_db_price": 0,
+      "_note": "Credit-billed: no sizes, so the calculator switches to 'my monthly bill' mode.",
+      "sizes": []
     }
   ],
   "providers": [
@@ -418,6 +426,12 @@
         "https://vercel.com/docs/postgres"
       ],
       "notes": "Usage-billed, so no sizes. Vercel Postgres no longer exists (moved to Neon, Dec 2024); Postgres comes from Marketplace providers billed separately, so there is no Vercel price to use. managed_db_price stays 0; it is unused in bill-only mode."
+    },
+    "netlify": {
+      "urls": [
+        "https://www.netlify.com/pricing/"
+      ],
+      "notes": "Credit-based plans (Free $0 with 300 credits, Personal $9/month with 1,000, Pro $20/month with 3,000; production deploys, compute per GB-hour, bandwidth per GB and web requests draw credits), so there are no instance sizes. Netlify Database has no separate price on the page, so managed_db_price stays 0; it is unused in bill-only mode."
     },
     "hetzner": {
       "urls": [
