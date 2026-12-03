@@ -138,12 +138,12 @@ func TestBackupNow(t *testing.T) {
 	}
 	// Every Run answers with this: the installed marker and env values (the secrets check), a
 	// line of backup output that repeats a password, and a dump listing.
-	srv.say = "PAASOUT_INSTALLED=1\nDB_PASSWORD=pg-secret-pw\n2026-12-03 10:00:00 db: dumped with pg-secret-pw\ndb/db-20261203-100000.sql.gz\t2097152\t2026-12-03 10:00"
+	srv.say = "PAASOUT_INSTALLED=1\nDB_PASSWORD=pg-secret-pw\n2026-12-03 10:00:00 db: dumped with pg-secret-pw\ndb/db-20261203-100000.sql.gz\t2097152\t1796292000"
 	out, err := Backup(context.Background(), e, "apps-1", "notes")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(out.Dumps) != 1 || !strings.Contains(out.Text(), "2026-12-03 10:00     2.0 MB  dumps/db/db-20261203-100000.sql.gz") {
+	if len(out.Dumps) != 1 || !strings.Contains(out.Text(), "2026-12-03 10:00 UTC     2.0 MB  dumps/db/db-20261203-100000.sql.gz") {
 		t.Errorf("%s", out.Text())
 	}
 	if !strings.Contains(servers["root@203.0.113.5"].scripts[2], "/opt/paasout/backups/notes/backup.sh 2>&1 | tee -a /opt/paasout/backups/notes/backup.log") {

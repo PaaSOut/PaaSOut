@@ -5,6 +5,9 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"os"
+	"os/exec"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -32,8 +35,8 @@ func (f *removeServer) Run(_ context.Context, script string, out io.Writer) erro
 		return errors.New("exit status 1")
 	case strings.HasPrefix(script, "docker volume ls"):
 		fmt.Fprintln(out, "paasout-shop_db_data")
-	case strings.Contains(script, "find dumps"):
-		fmt.Fprintln(out, "db/db-20261203-030000.sql.gz\t2048\t2026-12-03 03:00")
+	case strings.Contains(script, "dumps/*/*.sql.gz"):
+		fmt.Fprintln(out, "db/db-20261203-030000.sql.gz\t2048\t1796266800")
 	}
 	return nil
 }
@@ -162,5 +165,33 @@ func TestRemove(t *testing.T) {
 	}
 	if s, _ := state.FindServer("apps-1"); !strings.Contains(strings.Join(s.Apps, ","), "shop,") {
 		t.Errorf("inventory %v", s.Apps)
+	}
+}
+
+// An app without databases has an empty generated.env: remove takes its whole directory. One
+// with generated database passwords keeps only that file.
+func TestRemoveKeepsOnlyAGeneratedEnvWithValues(t *testing.T) {
+	for _, tc := range []struct {
+		env     string
+		dirLeft bool
+	}{{"", false}, {"DB_PASSWORD=x\n", true}} {
+		dir := filepath.Join(t.TempDir(), "app")
+		os.MkdirAll(filepath.Join(dir, "src"), 0o755)
+		os.WriteFile(filepath.Join(dir, "compose.yml"), []byte("x"), 0o644)
+		os.WriteFile(filepath.Join(dir, "generated.env"), []byte(tc.env), 0o600)
+		out, err := exec.Command("bash", "-c", "set -e\n"+keepGeneratedEnv(dir)).CombinedOutput()
+		if err != nil {
+			t.Fatalf("%v: %s", err, out)
+		}
+		left, _ := os.ReadDir(dir)
+		if !tc.dirLeft {
+			if _, err := os.Stat(dir); !os.IsNotExist(err) {
+				t.Errorf("an empty generated.env kept the directory: %v", left)
+			}
+			continue
+		}
+		if len(left) != 1 || left[0].Name() != "generated.env" || !strings.Contains(string(out), "PAASOUT_KEPT_ENV=1") {
+			t.Errorf("left %v, output %q", left, out)
+		}
 	}
 }

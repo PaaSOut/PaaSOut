@@ -45,6 +45,8 @@ type RemoveOutcome struct {
 	DataDeleted bool   `json:"data_deleted"`
 	// Kept says where each piece of data that stayed is, and how to delete it.
 	Kept []string `json:"kept,omitempty"`
+	// DirKept: the app's directory stays, holding only generated.env (database passwords).
+	DirKept bool `json:"dir_kept,omitempty"`
 }
 
 // Remove takes an app PaaSOut deployed off a server from the inventory: the runtime removes
@@ -113,8 +115,7 @@ func Remove(ctx context.Context, e *commands.Env, server, app string, deleteData
 	} else {
 		// generated.env holds the database passwords the kept volumes were created with: a later
 		// deploy of the app reuses them.
-		script += fmt.Sprintf("cd %s && find . -mindepth 1 -maxdepth 1 ! -name generated.env -exec rm -rf {} +\n", dir) +
-			"if [ -f generated.env ]; then echo PAASOUT_KEPT_ENV=1; else cd / && rmdir " + dir + "; fi\n"
+		script += keepGeneratedEnv(dir)
 	}
 	left, err := srv.Output(ctx, script)
 	if err != nil {
@@ -122,6 +123,7 @@ func Remove(ctx context.Context, e *commands.Env, server, app string, deleteData
 	}
 	if !deleteData {
 		if strings.Contains(left, "PAASOUT_KEPT_ENV=1") {
+			res.DirKept = true
 			res.Kept = append(res.Kept, fmt.Sprintf("Generated database passwords in %s/generated.env, which a later deploy of %s reuses (delete with: rm -rf %s)", dir, app, dir))
 		}
 		if dumps, err := backup.List(ctx, srv, app); err == nil && len(dumps) > 0 {
@@ -143,7 +145,11 @@ func Remove(ctx context.Context, e *commands.Env, server, app string, deleteData
 // Text says what went and where the kept data is.
 func (o *RemoveOutcome) Text() string {
 	var b strings.Builder
-	fmt.Fprintf(&b, "Removed %s from %s (%s): its containers, routes, cron jobs and %s.", o.App, o.Server, o.Runtime, runtimes.AppDir(o.App))
+	files := runtimes.AppDir(o.App)
+	if o.DirKept {
+		files = "its files in " + files + " (except generated.env, below)"
+	}
+	fmt.Fprintf(&b, "Removed %s from %s (%s): its containers, routes, cron jobs and %s.", o.App, o.Server, o.Runtime, files)
 	switch {
 	case o.DataDeleted:
 		b.WriteString(" Its data was deleted too.")
@@ -156,4 +162,12 @@ func (o *RemoveOutcome) Text() string {
 		}
 	}
 	return b.String()
+}
+
+// keepGeneratedEnv empties an app's directory except generated.env, and removes the directory
+// too when generated.env holds nothing (every deploy creates it, empty for an app without
+// databases). It prints PAASOUT_KEPT_ENV=1 when the file stays.
+func keepGeneratedEnv(dir string) string {
+	return fmt.Sprintf("cd %s && find . -mindepth 1 -maxdepth 1 ! -name generated.env -exec rm -rf {} +\n", dir) +
+		"if [ -s generated.env ]; then echo PAASOUT_KEPT_ENV=1; else cd / && rm -rf " + dir + "; fi\n"
 }
