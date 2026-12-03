@@ -1,0 +1,158 @@
+package migrate
+
+import (
+	"context"
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
+	"fmt"
+	"strings"
+
+	"github.com/hillelcoren/paasout/internal/backup"
+	"github.com/hillelcoren/paasout/internal/commands"
+	"github.com/hillelcoren/paasout/internal/runtimes"
+	"github.com/hillelcoren/paasout/internal/state"
+)
+
+// Binding is what a one-shot approval (cutover, remove) is for: a digest of what decides what
+// the step does, and a summary for the person approving.
+type Binding = CutoverBinding
+
+// RemoveKey is the approval key for taking an app off a server.
+func RemoveKey(server, app string) string { return "remove:" + server + ":" + app }
+
+// BindRemove returns what approving the removal of app from s approves: that server (its host
+// and address), that app, and whether its data goes too.
+func BindRemove(s *state.Server, app string, deleteData bool) Binding {
+	data, _ := json.Marshal(struct {
+		Server, Host, Address, App string
+		DeleteData                 bool
+	}{s.Name, s.Host, s.Address, app, deleteData})
+	sum := sha256.Sum256(data)
+	what := "keeping its data (databases, volumes, backup dumps)"
+	if deleteData {
+		what = "deleting its data too (databases, volumes, backup dumps)"
+	}
+	return Binding{Digest: hex.EncodeToString(sum[:]), Summary: fmt.Sprintf("Remove %s from %s (%s), %s.", app, s.Name, s.Host, what)}
+}
+
+// RemoveOutcome is what `paasout remove` did.
+type RemoveOutcome struct {
+	App         string `json:"app"`
+	Server      string `json:"server"`
+	Runtime     string `json:"runtime"`
+	DataDeleted bool   `json:"data_deleted"`
+	// Kept says where each piece of data that stayed is, and how to delete it.
+	Kept []string `json:"kept,omitempty"`
+}
+
+// Remove takes an app PaaSOut deployed off a server from the inventory: the runtime removes
+// its containers, routes and platform resources, then its cron files, backup job and directory
+// go and the inventory forgets it. Its data stays unless deleteData. approve is called once the
+// app is known to be there, before anything changes; an error stops it. settings are PaaSOut's
+// and the runtime's settings (COOLIFY_API_TOKEN, ...).
+func Remove(ctx context.Context, e *commands.Env, server, app string, deleteData bool, settings map[string]string, approve func(Binding) error) (*RemoveOutcome, error) {
+	if app == "" || strings.ContainsAny(app, "/. ") {
+		return nil, commands.Errorf("BAD_APP", commands.ExitUsage, "", "%q isn't an app name", app)
+	}
+	s, err := state.FindServer(server)
+	if err != nil {
+		return nil, err
+	}
+	if s == nil {
+		return nil, commands.Errorf("UNKNOWN_SERVER", commands.ExitUsage, "`paasout servers list` shows known servers", "no server named %q", server)
+	}
+	srv := connect(s.Host)
+	path := runtimes.ManifestPath(app)
+	out, err := srv.Output(ctx, fmt.Sprintf("if [ -f %s ]; then cat %s; else echo PAASOUT_NO_APP; fi\n", path, path))
+	if err != nil {
+		return nil, err
+	}
+	var m runtimes.Manifest
+	if strings.TrimSpace(out) == "PAASOUT_NO_APP" || json.Unmarshal([]byte(out), &m) != nil || m.App != app {
+		msg := fmt.Sprintf("PaaSOut didn't deploy an app named %s on %s (no %s there)", app, s.Name, path)
+		if forgot, _ := state.RemoveApp(s.Name, app); forgot {
+			msg += "; it was in your inventory, which no longer lists it"
+		}
+		return nil, commands.Errorf("APP_NOT_FOUND", commands.ExitUsage, "`paasout servers inspect "+s.Name+"` lists the apps PaaSOut deployed there", "%s", msg)
+	}
+	rt, ok := runtimes.Get(m.Runtime)
+	remover, _ := rt.(runtimes.Remover)
+	if !ok || remover == nil {
+		return nil, commands.Errorf("CANT_REMOVE", commands.ExitUsage, "", "%s runs on the %s runtime, which PaaSOut can't remove apps from", app, m.Runtime)
+	}
+	if err := approve(BindRemove(s, app, deleteData)); err != nil {
+		return nil, err
+	}
+	for _, v := range settings {
+		e.Redactor.Add(v)
+	}
+	tail := &tailWriter{max: 30, emit: func(l string) { e.Output("remove", l) }}
+	dep := &runtimes.Deployment{Server: srv, Bundle: &runtimes.Bundle{Runtime: m.Runtime, App: app, Dir: runtimes.AppDir(app)},
+		Settings: settings, Address: s.Address, Output: tail, AddSecret: e.Redactor.Add,
+		Progress: func(step, msg string) { e.Progress(step, "%s", msg) }}
+	e.Progress("remove", "removing %s from %s (%s)", app, s.Name, m.Runtime)
+	kept, err := remover.Remove(ctx, dep, deleteData)
+	if err != nil {
+		return nil, commands.Errorf("REMOVE_FAILED", commands.ExitRemote,
+			"fix the cause, then run remove again: it's safe to repeat, and the approval holds until it succeeds",
+			"removing %s from %s failed: %v\n%s", app, s.Name, err, strings.Join(tail.lines(e.Redactor), "\n"))
+	}
+	res := &RemoveOutcome{App: app, Server: s.Name, Runtime: m.Runtime, DataDeleted: deleteData, Kept: kept}
+
+	// What PaaSOut itself set up beside the runtime: cron files (scheduled jobs, deploy on push,
+	// the nightly backup) and the app's directory. Exact names only: never another app's.
+	if err := backup.Remove(ctx, srv, app); err != nil {
+		return nil, err
+	}
+	dir := runtimes.AppDir(app)
+	script := fmt.Sprintf("set -e\nrm -f /etc/cron.d/paasout-%s /etc/cron.d/paasout-%s-autodeploy\n", app, app)
+	if deleteData {
+		script += fmt.Sprintf("rm -rf %s %s\n", dir, backup.Dir(app))
+	} else {
+		// generated.env holds the database passwords the kept volumes were created with: a later
+		// deploy of the app reuses them.
+		script += fmt.Sprintf("cd %s && find . -mindepth 1 -maxdepth 1 ! -name generated.env -exec rm -rf {} +\n", dir) +
+			"if [ -f generated.env ]; then echo PAASOUT_KEPT_ENV=1; else cd / && rmdir " + dir + "; fi\n"
+	}
+	left, err := srv.Output(ctx, script)
+	if err != nil {
+		return nil, commands.Errorf("REMOVE_FAILED", commands.ExitRemote, "run remove again (it's safe to repeat)", "removing %s's files on %s failed: %v", app, s.Name, err)
+	}
+	if !deleteData {
+		if strings.Contains(left, "PAASOUT_KEPT_ENV=1") {
+			res.Kept = append(res.Kept, fmt.Sprintf("Generated database passwords in %s/generated.env, which a later deploy of %s reuses (delete with: rm -rf %s)", dir, app, dir))
+		}
+		if dumps, err := backup.List(ctx, srv, app); err == nil && len(dumps) > 0 {
+			res.Kept = append(res.Kept, fmt.Sprintf("%d backup dump(s) in %s/dumps (delete with: rm -rf %s)", len(dumps), backup.Dir(app), backup.Dir(app)))
+		}
+	}
+	if _, err := state.RemoveApp(s.Name, app); err != nil {
+		return nil, err
+	}
+	// The approval was for this one removal.
+	_ = state.Unapprove(RemoveKey(s.Name, app))
+	if deleteData {
+		// The server's data is gone: a later apply copies data onto the server again.
+		_ = state.Unmark(CutoverKey(s.Name, app))
+	}
+	return res, nil
+}
+
+// Text says what went and where the kept data is.
+func (o *RemoveOutcome) Text() string {
+	var b strings.Builder
+	fmt.Fprintf(&b, "Removed %s from %s (%s): its containers, routes, cron jobs and %s.", o.App, o.Server, o.Runtime, runtimes.AppDir(o.App))
+	switch {
+	case o.DataDeleted:
+		b.WriteString(" Its data was deleted too.")
+	case len(o.Kept) == 0:
+		b.WriteString(" It had no data on the server.")
+	default:
+		b.WriteString(" Its data was kept:")
+		for _, k := range o.Kept {
+			b.WriteString("\n  " + k)
+		}
+	}
+	return b.String()
+}

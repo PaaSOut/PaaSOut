@@ -62,9 +62,10 @@ type applyIn struct {
 }
 
 type approveIn struct {
-	Plan    string `json:"plan" cli:"arg" jsonschema:"path to the plan file to approve"`
+	Plan    string `json:"plan,omitempty" cli:"arg" jsonschema:"path to the plan file to approve (not with --remove)"`
 	Cutover bool   `json:"cutover,omitempty" jsonschema:"approve the plan's cutover (the final data copy) instead of the plan itself"`
-	Yes     bool   `json:"yes,omitempty" jsonschema:"approve without the interactive prompt"`
+	approveRemoveIn
+	Yes bool `json:"yes,omitempty" jsonschema:"approve without the interactive prompt"`
 }
 
 type cutoverIn struct {
@@ -198,11 +199,17 @@ func init() {
 	commands.Register(&commands.Command{
 		Name: "approve", Effect: commands.EffectApprove, CLIOnly: true,
 		Summary:     "Approve a plan as a person, so an agent (or a later apply) may run it",
-		Description: "Shows the plan and records your approval of its plan_id in ~/.paasout/approvals. Not offered over MCP: approval is the step a person keeps. If anything changes, the plan_id changes and needs a new approval. An approval is used up by a successful apply (or cutover).",
-		Examples:    []commands.Example{{Description: "Approve a plan an agent prepared", CLI: "paasout approve paasout-plan-shop.json"}},
-		Input:       &approveIn{},
+		Description: "Shows the plan and records your approval of its plan_id in ~/.paasout/approvals. Not offered over MCP: approval is the step a person keeps. If anything changes, the plan_id changes and needs a new approval. An approval is used up by a successful apply (or cutover, or remove). With --remove it approves taking an app off a server (paasout remove).",
+		Examples: []commands.Example{
+			{Description: "Approve a plan an agent prepared", CLI: "paasout approve paasout-plan-shop.json"},
+			{Description: "Approve taking an app off a server (its data stays)", CLI: "paasout approve --remove shop --server apps-1"},
+		},
+		Input: &approveIn{},
 		Run: func(ctx context.Context, e *commands.Env, raw any) (*commands.Result, error) {
 			in := raw.(*approveIn)
+			if in.Remove != "" || in.Plan == "" {
+				return approveRemove(e, in)
+			}
 			p, err := migrate.ReadPlan(in.Plan)
 			if err != nil {
 				return nil, err
@@ -402,27 +409,47 @@ const cutoverQuestion = "Has the old app stopped writing to its database (mainte
 // approvedStep enforces approval for a later step of an applied plan (cutover). An approval
 // counts only if it was given for the same binding (server, data sources, env file).
 func approvedStep(e *commands.Env, id string, b migrate.CutoverBinding, question string, p *migrate.Plan, cliYes bool, approveCmd, retry string) error {
+	return approvedOnce(e, oneShot{ID: id, Binding: b, Question: question,
+		Need:    fmt.Sprintf("the cutover of %s needs a person's approval: it replaces the server's data with a final copy", p.App),
+		Changed: fmt.Sprintf("the cutover of %s was approved for something else: the server, the data sources or the env file changed since (now: %s)", p.App, b.Summary),
+		Hint:    "ask the person to stop the old app's writes and run `" + approveCmd + "` in their terminal, then call cutover again",
+		Retry:   retry}, cliYes)
+}
+
+// oneShot is a step that needs a person's approval each time (cutover, remove), bound to what
+// it acts on, and what to say when it has none (Need) or one for something else (Changed).
+type oneShot struct {
+	ID       string
+	Binding  migrate.Binding
+	Question string
+	Need     string
+	Changed  string
+	Hint     string
+	Retry    string
+}
+
+// approvedOnce enforces a one-shot step's approval: an approval counts only if it was given
+// for the same binding. In a terminal, a person may confirm there instead.
+func approvedOnce(e *commands.Env, s oneShot, cliYes bool) error {
 	if e.Approve == commands.ApproveAuto || cliYes {
 		return nil
 	}
-	exists, matches := state.ApprovedFor(id, b.Digest)
+	exists, matches := state.ApprovedFor(s.ID, s.Binding.Digest)
 	if matches {
 		return nil
 	}
 	if e.Via == commands.ViaCLI && e.Interactive && e.Confirm != nil && e.Approve == commands.ApproveTerminal {
-		fmt.Fprintln(os.Stderr, b.Summary)
-		if e.Confirm(question) {
-			return state.ApproveBound(id, os.Getenv("USER"), b.Digest)
+		fmt.Fprintln(os.Stderr, s.Binding.Summary)
+		if e.Confirm(s.Question) {
+			return state.ApproveBound(s.ID, os.Getenv("USER"), s.Binding.Digest)
 		}
 		return commands.Errorf("DECLINED", commands.ExitNeedsApproval, "", "not done")
 	}
-	msg := fmt.Sprintf("the cutover of %s needs a person's approval: it replaces the server's data with a final copy", p.App)
+	msg := s.Need
 	if exists {
-		msg = fmt.Sprintf("the cutover of %s was approved for something else: the server, the data sources or the env file changed since (now: %s)", p.App, b.Summary)
+		msg = s.Changed
 	}
-	return &commands.Error{Code: "NEEDS_APPROVAL", Exit: commands.ExitNeedsApproval, Message: msg,
-		Hint:         "ask the person to stop the old app's writes and run `" + approveCmd + "` in their terminal, then call cutover again",
-		RetryCommand: retry}
+	return &commands.Error{Code: "NEEDS_APPROVAL", Exit: commands.ExitNeedsApproval, Message: msg, Hint: s.Hint, RetryCommand: s.Retry}
 }
 
 // approved enforces the approval rule for create/costs-money/destructive steps.
