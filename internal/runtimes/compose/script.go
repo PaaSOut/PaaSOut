@@ -102,12 +102,41 @@ func (g *gen) deployScript() string {
 		w(`docker compose run --rm %s || on_failure "pre-deploy job %s failed; the running version was left as it was"`, j, j)
 	}
 	if long := g.longRunning(); len(long) > 0 {
+		svcs := strings.Join(long, " ")
+		w("# The release that's running now, to go back to if the new one doesn't stay up.")
+		w(`PREV_TAG=""; [ -f release/compose.yml ] && PREV_TAG=$(sed -n 's/^PAASOUT_TAG=//p' .env 2>/dev/null || true)`)
+		w(`rollback() { # message`)
+		w(`  if [ -n "$PREV_TAG" ]; then`)
+		w(`    log "rolling back to the previous release ($PREV_TAG)"`)
+		w(`    PAASOUT_TAG=$PREV_TAG docker compose -f release/compose.yml --project-directory . up -d --remove-orphans %s >/dev/null 2>&1 || true`, svcs)
+		w(`    on_failure "$1; rolled back to the previous release"`)
+		w(`  fi`)
+		w(`  on_failure "$1"`)
+		w(`}`)
 		w(`log "starting %s"`, strings.Join(long, ", "))
-		w(`docker compose up -d --remove-orphans --wait --wait-timeout 300 %s || on_failure "the new containers didn't start; see: docker compose logs (run ./deploy.sh again after fixing)"`, strings.Join(long, " "))
+		w(`docker compose up -d --remove-orphans --wait --wait-timeout 300 %s || rollback "the new containers didn't start; see: docker compose logs"`, svcs)
+		w("# Compose counts a crash-looping container as running between crashes: make sure every")
+		w("# container stays up, and every web service answers HTTP (any status: it's up).")
+		w("sleep 8")
+		w(`for c in $(docker compose ps -q %s); do`, svcs)
+		w(`  st=$(docker inspect -f '{{.State.Status}} {{.RestartCount}}' "$c")`)
+		w(`  case "$st" in "running 0") ;; *) docker compose logs --tail=30 %s || true; rollback "a container isn't staying up ($(docker inspect -f '{{.Name}}' "$c"): $st)";; esac`, svcs)
+		w(`done`)
+		for _, c := range g.app.ComponentsOf(model.KindService) {
+			path := "/"
+			if c.HealthCheck != nil && c.HealthCheck.Path != "" {
+				path = c.HealthCheck.Path
+			}
+			url := fmt.Sprintf("http://%s:%d%s", g.hostname(c.Name), c.HTTPPort, path)
+			w(`ok=""; for i in $(seq 1 30); do if docker run --rm --network %s busybox:1.36 wget -q -T 5 -S -O /dev/null %s 2>&1 | grep -q "HTTP/"; then ok=1; break; fi; sleep 2; done`, Network, shq(url))
+			w(`[ -n "$ok" ] || { docker compose logs --tail=30 %s || true; rollback "%s doesn't answer HTTP on port %d"; }`, Slug(c.Name), c.Name, c.HTTPPort)
+		}
 	}
 	w("# Promote the release: later `docker compose` commands and cron jobs use it from now on.")
 	w(`{ cat generated.env; echo "PAASOUT_TAG=$TAG"; echo "PAASOUT_COMMIT=$PAASOUT_COMMIT"; echo "PAASOUT_PREVIEW_URL=$PAASOUT_PREVIEW_URL"; echo "PAASOUT_PREVIEW_DOMAIN=$PAASOUT_PREVIEW_DOMAIN"; } > .env`)
 	w("chmod 600 .env")
+	w("# Keep this release's compose file: a later failed deploy rolls back to it, with its image.")
+	w("mkdir -p release && cp compose.yml release/compose.yml")
 	for _, grp := range g.groups {
 		w(`docker tag %s:$TAG %s:current`, grp.Image, grp.Image)
 	}

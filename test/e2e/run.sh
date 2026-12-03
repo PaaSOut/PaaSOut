@@ -122,6 +122,13 @@ grep -q "pre-deploy job migrate failed" "$WORK/broken.out" || { cat "$WORK/broke
 [ "$(S 'grep PAASOUT_TAG= /opt/paasout/apps/e2e-shop/.env')" = "$before" ] || fail "the failed release was promoted"
 S 'docker exec paasout-edge-caddy-1 wget -qO- http://e2e-shop-web:8080/' | grep -q "hello" || fail "the app went down"
 
+step "a release that crash-loops is rolled back automatically"
+sed 's/^    http_port: 8080/    http_port: 8080\n    run_command: sh -c "echo crashing; exit 1"/' "$WORK/shop.yaml" > "$WORK/shop-crash.yaml"
+$P plan "$WORK/shop-crash.yaml" --server e2e --env-file "$WORK/app.env" -o "$WORK/crash-plan.json" > /dev/null
+if $P apply "$WORK/crash-plan.json" --yes > "$WORK/crash.out" 2>&1; then cat "$WORK/crash.out"; fail "a crash-looping release must fail the deploy"; fi
+grep -q "rolled back to the previous release" "$WORK/crash.out" || { tail -20 "$WORK/crash.out"; fail "no rollback"; }
+S 'docker exec paasout-edge-caddy-1 wget -qO- http://e2e-shop-web:8080/' | grep -q "hello" || fail "the previous release isn't serving after the rollback"
+
 step "inventory"
 $P servers list
 printf '\nE2E PASSED\n'
