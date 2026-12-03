@@ -13,6 +13,7 @@ import (
 	_ "github.com/hillelcoren/paasout/internal/runtimes/coolify"
 	_ "github.com/hillelcoren/paasout/internal/runtimes/dokku"
 	_ "github.com/hillelcoren/paasout/internal/runtimes/dokploy"
+	_ "github.com/hillelcoren/paasout/internal/runtimes/kamal"
 	_ "github.com/hillelcoren/paasout/internal/sources/compose"
 	_ "github.com/hillelcoren/paasout/internal/sources/digitalocean"
 	_ "github.com/hillelcoren/paasout/internal/sources/fly"
