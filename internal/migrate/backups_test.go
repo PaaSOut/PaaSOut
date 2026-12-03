@@ -3,6 +3,8 @@ package migrate
 import (
 	"context"
 	"encoding/json"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -165,4 +167,42 @@ func keysOf(m map[string]string) []string {
 		out = append(out, k)
 	}
 	return out
+}
+
+// An app that no longer runs a database on the server (its dev database was dropped from the
+// spec) gets no backup action: apply must remove the nightly job an earlier apply installed,
+// which would otherwise dump a database that's gone, and fail, every night.
+func TestApplyRemovesBackupsNoLongerPlanned(t *testing.T) {
+	servers, facts := setup(t)
+	facts["root@203.0.113.5"] = readyFacts(8192)
+	env := envFile(t, "MYSTERY=acme-mystery-value\n")
+	b, err := BuildPlan(context.Background(), Inputs{Source: node, Host: "root@203.0.113.5", Server: "apps-1", EnvFile: env}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	e, _ := testEnv()
+	if _, err := Apply(context.Background(), e, b); err != nil {
+		t.Fatal(err)
+	}
+	f := servers["root@203.0.113.5"]
+	if f.files["/etc/cron.d/paasout-backup-notes"] == "" {
+		t.Fatal("no backup installed")
+	}
+	spec, _ := os.ReadFile(node)
+	noDB := filepath.Join(t.TempDir(), "notes.yaml")
+	os.WriteFile(noDB, []byte(strings.Replace(strings.Replace(string(spec), "databases:\n  - { name: db, engine: PG, version: '16', production: false }\n", "", 1),
+		"      - { key: DATABASE_URL, scope: RUN_TIME, value: '${db.DATABASE_URL}' }\n", "", 1)), 0o644)
+	b, err = BuildPlan(context.Background(), Inputs{Source: noDB, Host: "root@203.0.113.5", Server: "apps-1", EnvFile: env}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if b.Plan.App != "notes" || backupAction(b.Plan) != nil {
+		t.Fatalf("app %s, backup action %+v", b.Plan.App, backupAction(b.Plan))
+	}
+	if _, err := Apply(context.Background(), e, b); err != nil {
+		t.Fatal(err)
+	}
+	if last := f.scripts[len(f.scripts)-1]; !strings.Contains(last, "rm -rf /etc/cron.d/paasout-backup-notes") || strings.Contains(last, "dumps") {
+		t.Errorf("the stale nightly backup stays; last script %q", last)
+	}
 }

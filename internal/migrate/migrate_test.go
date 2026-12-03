@@ -295,8 +295,10 @@ func TestApplyExisting(t *testing.T) {
 			t.Errorf("not uploaded: %s", p)
 		}
 	}
-	if last := f.scripts[len(f.scripts)-1]; !strings.Contains(last, "/opt/paasout/apps/acme-shop/deploy.sh") {
-		t.Errorf("last script %q", last)
+	// deploy.sh runs; after it, only the removal of a nightly backup an earlier apply installed
+	// (the app runs no database on the server).
+	if n := len(f.scripts); n < 2 || !strings.Contains(f.scripts[n-2], "/opt/paasout/apps/acme-shop/deploy.sh") || !strings.HasPrefix(f.scripts[n-1], "rm -rf /etc/cron.d/paasout-backup-acme-shop ") {
+		t.Errorf("scripts %q", f.scripts)
 	}
 	for _, e := range *evs {
 		if strings.Contains(e.Message, "hunter2hunter2") {

@@ -66,7 +66,7 @@ func planBackups(p *Plan, app *model.App, rt runtimes.Runtime, settings map[stri
 }
 
 // applyBackups installs the nightly backup the plan lists, or removes one an earlier apply
-// installed when the plan skips backups. eps are the databases the runtime reported.
+// installed when the plan skips backups or lists none. eps are the databases the runtime reported.
 func applyBackups(ctx context.Context, e *commands.Env, srv runtimes.Server, built *Built, eps map[string]runtimes.DBEndpoint, settings map[string]string) error {
 	p := built.Plan
 	if p.Inputs.Skipped("backups") {
@@ -78,7 +78,9 @@ func applyBackups(ctx context.Context, e *commands.Env, srv runtimes.Server, bui
 		planned = planned || a.ID == "backups"
 	}
 	if !planned {
-		return nil
+		// No database of the app's on the server any more: a job an earlier apply installed
+		// would dump one that's gone. It goes; its dumps stay.
+		return backup.Remove(ctx, srv, p.App)
 	}
 	dbs := map[string]runtimes.DBEndpoint{}
 	for _, name := range backup.Databases(built.App) {
