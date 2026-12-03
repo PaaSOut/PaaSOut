@@ -143,7 +143,9 @@ class Converter:
             text, url = m.group(1), html.unescape(m.group(2))
             if not re.match(r"^(https?://|/|#|mailto:)", url):
                 return text
-            return '<a href="%s">%s</a>' % (esc(url), text)
+            ours = not re.match(r"^https?://", url) or re.match(r"^https?://(www\.)?(paasout\.com|github\.com/hillelcoren/paasout)([/?#]|$)", url, re.I)
+            rel = "" if ours else ' rel="nofollow noopener noreferrer"'  # not ours: see site/README.md
+            return '<a href="%s"%s>%s</a>' % (esc(url), rel, text)
 
         s = re.sub(r"\[([^\]]+)\]\(([^)\s]+)\)", a, s) if link else re.sub(r"\[([^\]]+)\]\(([^)\s]+)\)", r"\1", s)
         s = re.sub(r"\*\*(.+?)\*\*", r"<strong>\1</strong>", s)
