@@ -76,6 +76,7 @@ EFFECTS = {
 NEEDS_APPROVAL = {"create", "costs-money", "destructive"}
 COMMAND_GROUPS = [
     ("The migration flow", ["analyze", "plan", "approve", "apply", "verify", "cutover", "savings"]),
+    ("Guided runs, in the terminal or the browser", ["migrate", "ui"]),
     ("Servers and apps", ["servers list", "servers add", "servers inspect", "servers remove", "backup", "remove"]),
     ("Discover and export", ["sources", "sources apps", "targets", "gotchas", "export"]),
     ("Help and machine-readable output", ["docs", "commands", "schema", "version"]),
@@ -627,14 +628,17 @@ def commands_page(cmds, conv):
     if rest:
         groups[-1][1].extend(rest)
     seen = conv.seen_ids
+    cli_only = [c["name"] for c in cmds if c.get("cli_only")]
+    cli_only_html = ", ".join("<code>%s</code>" % esc(n) for n in cli_only[:-1]) + (" and " if len(cli_only) > 1 else "") + \
+        ("<code>%s</code>" % esc(cli_only[-1]) if cli_only else "")
     parts = ['<p class="lede">Every command PaaSOut has, generated from its command registry. '
              'Each one is a CLI command (add <code>--json</code> for one machine-readable result) and, '
-             'except <code>approve</code>, an MCP tool with the same inputs.</p>']
+             'except %s (a person\'s steps, which record an approval), an MCP tool with the same inputs.</p>' % cli_only_html]
     parts.append('<div class="legend">%s</div>' % "".join(
         '<span>%s %s</span>' % (badges(e).split("</span>")[0] + "</span>", esc(d)) for e, (_, d) in EFFECTS.items()))
     parts.append('<div class="note"><p><span class="badge b-needs">needs approval</span> Commands that create, cost money or '
                  'destroy run only from a plan a person approved: <code>paasout approve</code> in a terminal, a yes at the prompt, '
-                 'or <code>--yes</code>. An agent can never approve. See <a href="/docs/approvals/">Approvals</a>.</p></div>')
+                 'the Approve step of <code>paasout ui</code>, or <code>--yes</code>. An agent can never approve. See <a href="/docs/approvals/">Approvals</a>.</p></div>')
     # Index table.
     rows = []
     for _, names in groups:
@@ -729,7 +733,7 @@ def install_tabs():
     panels = "".join('<div class="panel p-%s">%s</div>' % (k, terminal([c], "inst-" + k)) for k, _l, c in tabs)
     bar = ('<div class="term-bar"><span class="dots" aria-hidden="true"><i></i><i></i><i></i></span>%s'
            '<button type="button" class="copy" data-copy-tab hidden>Copy</button></div>') % labels
-    return ('<div class="tabs" role="group" aria-label="Install PaaSOut">%s%s%s<pre class="after"><code><span class="ln cm"># then, in your app\'s repo: a read-only look</span><span class="ln pr">paasout analyze .</span><span class="ln cm"># or by API (do:&lt;app&gt;, heroku:&lt;app&gt;): every form</span><span class="ln pr">paasout sources</span></code></pre></div>'
+    return ('<div class="tabs" role="group" aria-label="Install PaaSOut">%s%s%s<pre class="after"><code><span class="ln cm"># then, in your app\'s repo: a read-only look</span><span class="ln pr">paasout analyze .</span><span class="ln cm"># or every screen of the browser UI, on an example app</span><span class="ln pr">paasout ui --demo</span></code></pre></div>'
             % (radios, bar, panels))
 
 
@@ -751,9 +755,9 @@ def home_page(order, flat, topics_meta):
     return """<div class="hero">
   <div class="kicker">PaaSOut documentation</div>
   <h1>Move the app. <span>Keep every detail.</span></h1>
-  <p>PaaSOut is a free, open-source CLI that moves an app off Heroku, Render, Railway, Fly.io, Vercel, Netlify or DigitalOcean App Platform onto a server you control. These pages explain every command and every file it puts on the server. The same text ships inside the CLI: <code>paasout docs &lt;topic&gt;</code> reads it offline.</p>
+  <p>PaaSOut is a free, open-source CLI, with a local browser UI, that moves an app off Heroku, Render, Railway, Fly.io, Vercel, Netlify or DigitalOcean App Platform onto a server you control. These pages explain every command and every file it puts on the server. The same text ships inside the CLI: <code>paasout docs &lt;topic&gt;</code> reads it offline.</p>
   <div class="hero-grid">
-    <a class="start" href="/docs/getting-started/"><span class="kicker">Start here</span><strong>Getting started</strong><span class="t">Move one app from start to finish, from <code>analyze</code> to <code>cutover</code>. Nothing changes until a person approves a plan.</span><span class="go">Read the walkthrough →</span></a>
+    <a class="start" href="/docs/getting-started/"><span class="kicker">Start here</span><strong>Getting started</strong><span class="t">Try it read-only first, then move one app from start to finish, from <code>analyze</code> to <code>cutover</code>. Nothing changes until a person approves a plan.</span><span class="go">Read the walkthrough →</span></a>
     %s
   </div>
   <dl class="facts">
@@ -766,7 +770,7 @@ def home_page(order, flat, topics_meta):
 </div>
 <section aria-labelledby="flow-h">
   <h2 id="flow-h">The flow</h2>
-  <p class="sec-intro">Six steps. The first two only read. Nothing changes on a server until a person approves the plan, and the old platform is never touched. Prefer a browser? <a href="/docs/ui/"><code>paasout ui</code></a> runs the same steps.</p>
+  <p class="sec-intro">Six steps. The first two only read. Nothing changes on a server until a person approves the plan, and the old platform is never touched. <a href="/docs/getting-started/#the-quick-way-paasout-migrate"><code>paasout migrate</code></a> runs the first five in one guided run in your terminal; <a href="/docs/ui/"><code>paasout ui</code></a> runs all six in your browser.</p>
   <ol class="flow">%s</ol>
 </section>
 <section aria-labelledby="topics-h">
