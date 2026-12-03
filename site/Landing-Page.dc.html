@@ -53,7 +53,7 @@ summary{cursor:pointer}
     <div style="display:flex;flex-direction:column;justify-content:center">
       <p style="font-family:var(--mono);font-size:13.5px;color:var(--mut);margin:0 0 18px">free · open source · Apache-2.0</p>
       <h1 style="font-family:var(--disp);font-size:clamp(46px,7.2vw,92px);line-height:0.94;letter-spacing:-0.045em;font-weight:800;margin:0 0 22px;text-wrap:balance">Get off your PaaS. Keep the app, lose the bill.</h1>
-      <p style="font-size:clamp(18px,2vw,21px);color:var(--mut);margin:0 0 26px;max-width:32em;text-wrap:pretty">PaaSOut moves your app from a PaaS onto a server you control, in one step. A server typically costs 50–80% less.</p>
+      <p style="font-size:clamp(18px,2vw,21px);color:var(--mut);margin:0 0 26px;max-width:32em;text-wrap:pretty">PaaSOut moves your app from a PaaS onto a server you control, in one step. Move your database too and a typical app costs 30–40% less. Several apps on one server save more.</p>
       <div style="display:flex;gap:12px;flex-wrap:wrap;margin-bottom:22px">
         <button type="button" onClick="{{ goCalc }}" style="font:inherit;font-weight:700;min-height:50px;padding:12px 24px;border:0;border-radius:8px;background:var(--ink);color:var(--bg);cursor:pointer" style-hover="opacity:0.88">See your savings</button>
         <a href="https://github.com/hillelcoren/paasout" style="display:inline-flex;align-items:center;font-weight:700;min-height:50px;padding:0 24px;border:1.5px solid var(--ink);border-radius:8px;color:var(--ink);text-decoration:none;box-sizing:border-box" style-hover="background:var(--bg2)">View on GitHub</a>
@@ -152,6 +152,10 @@ summary{cursor:pointer}
               </div>
               <div style="flex:1 0 56px;text-align:right;font-family:var(--mono);font-weight:600">{{ dbLine }}</div>
             </div>
+            <div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;padding:12px 0;border-bottom:1px dashed var(--p-line)">
+              <label style="flex:1 1 110px;font-weight:600;display:flex;align-items:center;gap:8px;min-height:44px"><input type="checkbox" checked="{{ storage }}" onChange="{{ setStorage }}" style="width:18px;height:18px;accent-color:var(--p-ink)">File storage (Spaces, S3)</label>
+              <div style="flex:1 0 56px;text-align:right;font-family:var(--mono);font-weight:600">{{ storageLine }}</div>
+            </div>
           </sc-if>
 
           <sc-if value="{{ isBill }}" hint-placeholder-val="{{ false }}">
@@ -192,6 +196,12 @@ summary{cursor:pointer}
                 <label style="display:flex;align-items:center;gap:8px;font-size:14px;color:var(--p-mut);min-height:32px"><input type="checkbox" checked="{{ moveDb }}" onChange="{{ setMoveDb }}" style="width:18px;height:18px;accent-color:var(--p-ink)">Move them onto the server</label>
               </div>
               <div style="font-family:var(--mono);font-weight:600">{{ dbAfterText }}</div>
+            </div>
+          </sc-if>
+          <sc-if value="{{ showStorageAfter }}" hint-placeholder-val="{{ true }}">
+            <div style="display:flex;justify-content:space-between;gap:12px;padding:14px 0;border-bottom:1px dashed var(--p-line)">
+              <div><div style="font-weight:600">File storage</div><div style="color:var(--p-mut);font-size:14px">Stays where it is</div></div>
+              <div style="font-family:var(--mono);font-weight:600">{{ storageLine }}</div>
             </div>
           </sc-if>
           <div style="display:flex;justify-content:space-between;gap:12px;padding:14px 0;border-bottom:1px dashed var(--p-line)">
@@ -424,7 +434,7 @@ Run `paasout approve` to accept this plan.</pre>
 </x-dc>
 <script type="text/x-dc" data-dc-script>
 class Component extends DCLogic {
-  state = { prices: null, err: false, from: 'app-platform', mode: 'services', web: 1, webSize: 1024, workers: 1, workerSize: 512, dbs: 1, moveDb: false, bill: '', ram: 2048, to: 'hetzner', copied: '', theme: null };
+  state = { prices: null, err: false, from: 'app-platform', mode: 'services', web: 1, webSize: 1024, workers: 2, workerSize: 512, dbs: 1, moveDb: true, storage: true, bill: '', ram: 2048, to: 'hetzner', copied: '', theme: null };
   calcRef = React.createRef();
 
   componentDidMount() {
@@ -435,7 +445,7 @@ class Component extends DCLogic {
     if (q.has('bill')) { s.mode = 'bill'; s.bill = q.get('bill'); s.ram = int('ram', 2048); }
     else if (q.has('web') || q.has('wk')) {
       s.web = int('web', 1); s.webSize = int('ws', 1024); s.workers = int('wk', 0); s.workerSize = int('wks', 512);
-      s.dbs = int('db', 0); s.moveDb = q.get('mv') === '1';
+      s.dbs = int('db', 0); s.moveDb = q.get('mv') !== '0'; s.storage = q.get('st') !== '0';
     }
     requestAnimationFrame(() => this.forceUpdate());
     this.setState(s);
@@ -455,7 +465,7 @@ class Component extends DCLogic {
   query() {
     const s = this.state, q = new URLSearchParams({ from: s.from, to: s.to });
     if (this.calc().mode === 'bill') { q.set('bill', s.bill || '0'); q.set('ram', s.ram); }
-    else { q.set('web', s.web); q.set('ws', s.webSize); q.set('wk', s.workers); q.set('wks', s.workerSize); q.set('db', s.dbs); if (s.moveDb) q.set('mv', '1'); }
+    else { q.set('web', s.web); q.set('ws', s.webSize); q.set('wk', s.workers); q.set('wks', s.workerSize); q.set('db', s.dbs); q.set('mv', s.moveDb ? '1' : '0'); q.set('st', s.storage ? '1' : '0'); }
     return q.toString();
   }
 
@@ -466,13 +476,15 @@ class Component extends DCLogic {
     const billOnly = !plat.sizes.length, mode = billOnly ? 'bill' : s.mode;
     // A size the platform doesn't offer costs what its next size up costs (you'd have to buy that).
     const priceOf = ram => { const up = [...plat.sizes].sort((a, b) => a.ram_mb - b.ram_mb).find(x => x.ram_mb >= ram); return (up || plat.sizes[plat.sizes.length - 1] || { price: 0 }).price; };
-    let current, need, keptDb = 0, webCost = 0, workerCost = 0, dbCost = 0;
+    let current, need, keptDb = 0, webCost = 0, workerCost = 0, dbCost = 0, storageCost = 0;
     if (mode === 'bill') {
       current = parseFloat(s.bill) || 0;
       need = s.ram * p.sizing.headroom + p.sizing.overhead_mb;
     } else {
       webCost = s.web * priceOf(s.webSize); workerCost = s.workers * priceOf(s.workerSize); dbCost = s.dbs * plat.managed_db_price;
-      current = webCost + workerCost + dbCost;
+      // File storage (Spaces, S3, R2) stays where it is: the same on both sides of the receipt.
+      storageCost = s.storage ? (p.storage_price || 0) : 0;
+      current = webCost + workerCost + dbCost + storageCost;
       need = (s.web * s.webSize + s.workers * s.workerSize) * p.sizing.headroom + p.sizing.overhead_mb + (s.moveDb ? s.dbs * p.sizing.db_ram_mb : 0);
       keptDb = s.moveDb ? 0 : dbCost;
     }
@@ -486,8 +498,8 @@ class Component extends DCLogic {
       serverCost = sv.price * n;
       serverName = (n > 1 ? n + ' × ' : '') + prov.name + ' ' + sv.name + ' · ' + gb(sv.ram_mb) + ', ' + sv.vcpu + ' vCPU';
     }
-    const after = serverCost + keptDb, saving = current - after;
-    return { plat, prov, billOnly, mode, current, after, saving, keptDb, webCost, workerCost, dbCost, serverCost, serverName, pct: current > 0 ? Math.round(saving / current * 100) : 0 };
+    const after = serverCost + keptDb + storageCost, saving = current - after;
+    return { plat, prov, billOnly, mode, current, after, saving, keptDb, webCost, workerCost, dbCost, storageCost, serverCost, serverName, pct: current > 0 ? Math.round(saving / current * 100) : 0 };
   }
 
   isDark() { try { return getComputedStyle(document.documentElement).colorScheme.includes('dark'); } catch (e) { return false; } }
@@ -519,10 +531,11 @@ class Component extends DCLogic {
       mcpCopyLabel: s.copied === 'mcp' ? 'Copied' : 'Copy',
       shareLabel: s.copied === 'share' ? 'Link copied' : 'Copy link to this result',
       copyShare: () => this.copy('share', location.origin + location.pathname + '?' + this.query()),
-      web: s.web, workers: s.workers, dbs: s.dbs, moveDb: s.moveDb, bill: s.bill, ram: s.ram, to: s.to, webSize: s.webSize, workerSize: s.workerSize,
+      web: s.web, workers: s.workers, dbs: s.dbs, moveDb: s.moveDb, storage: s.storage, bill: s.bill, ram: s.ram, to: s.to, webSize: s.webSize, workerSize: s.workerSize,
       webDec: step('web', -1, 50), webInc: step('web', 1, 50), workersDec: step('workers', -1, 50), workersInc: step('workers', 1, 50), dbsDec: step('dbs', -1, 20), dbsInc: step('dbs', 1, 20),
       setWebSize: sel('webSize'), setWorkerSize: sel('workerSize'), setRam: sel('ram'),
       setMoveDb: e => this.setState({ moveDb: e.target.checked }),
+      setStorage: e => this.setState({ storage: e.target.checked }),
       setBill: e => this.setState({ bill: e.target.value }),
       setTo: e => this.setState({ to: e.target.value }),
       modeServices: () => this.setState({ mode: 'services' }), modeBill: () => this.setState({ mode: 'bill' }),
@@ -541,7 +554,7 @@ class Component extends DCLogic {
       billOnly: c.billOnly, showModeToggle: !c.billOnly, isServices: svc, isBill: !svc,
       svcBg: svc ? on : 'transparent', svcFg: svc ? onFg : on, billBg: svc ? 'transparent' : on, billFg: svc ? on : onFg,
       fromName: c.plat.short,
-      webLine: this.money(c.webCost), workerLine: this.money(c.workerCost), dbLine: this.money(c.dbCost),
+      webLine: this.money(c.webCost), workerLine: this.money(c.workerCost), dbLine: this.money(c.dbCost), storageLine: this.money(c.storageCost), showStorageAfter: c.mode === 'services' && s.storage,
       currentText: this.money(c.current), afterText: this.money(c.after),
       serverName: c.serverName, serverPrice: this.money(c.serverCost),
       showDbAfter: svc && s.dbs > 0,
