@@ -1,5 +1,5 @@
 #!/bin/sh
-# Install the latest PaaSOut release: curl -fsSL https://paasout.com/install.sh | sh
+# Install the latest PaaSOut release: curl -fsSL https://PaaSOut.com/install.sh | sh
 # Puts the binary in /usr/local/bin (or ~/.local/bin when that isn't writable). Reads only
 # GitHub's public release API; set PAASOUT_VERSION=v0.1.0 to pin a version.
 set -eu

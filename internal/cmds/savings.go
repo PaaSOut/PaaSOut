@@ -43,7 +43,7 @@ func init() {
 			if name, ok := platformNames[p.Source.Kind]; ok {
 				from = "off " + name
 			}
-			share := fmt.Sprintf("Moved %s %s with PaaSOut: %s → %s a month. https://paasout.com",
+			share := fmt.Sprintf("Moved %s %s with PaaSOut: %s → %s a month. https://PaaSOut.com",
 				p.App, from, pricing.USD(s.Current.MonthlyUSD), pricing.USD(s.NewMonthlyUSD))
 			return &commands.Result{OK: true, Summary: share, Data: map[string]any{"app": p.App, "share": share, "savings": s}}, nil
 		},

@@ -27,7 +27,7 @@ homebrew_casks:
       owner: hillelcoren
       name: homebrew-tap
       token: "{{ .Env.HOMEBREW_TAP_GITHUB_TOKEN }}"
-    homepage: https://paasout.com
+    homepage: https://PaaSOut.com
     description: Move apps off a PaaS onto a server you control
     license: Apache-2.0
     skip_upload: auto # prereleases (v0.2.0-rc.1) don't publish

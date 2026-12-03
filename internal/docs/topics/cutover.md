@@ -15,7 +15,7 @@ When the plan knew what the app costs today (App Platform prices, or `--current-
 bill), cutover ends with the saving, e.g. `acme-shop: $40 → $25/mo, about $180/yr saved (38%)`.
 `paasout savings <plan>` prints a short text to share:
 
-    Moved acme-shop off App Platform with PaaSOut: $40 → $25 a month. https://paasout.com
+    Moved acme-shop off App Platform with PaaSOut: $40 → $25 a month. https://PaaSOut.com
 
 Without a known current cost, or when the move doesn't lower it, neither shows a number.
 

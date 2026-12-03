@@ -41,7 +41,7 @@ pre-rendered guide per pair at `/migrate/<source>-to-<target>/` (names baked int
 engines), `sitemap.xml`, `robots.txt`, `_headers` (cache rules) and `_redirects`.
 
 Cloudflare Pages settings: build command `python3 site/build.py`, build output directory `site/dist`,
-production branch `main`. Add `paasout.com` as a custom domain (its DNS must be on Cloudflare to
+production branch `main`. Add `PaaSOut.com` as a custom domain (its DNS must be on Cloudflare to
 serve the bare domain).
 
 ## Brand

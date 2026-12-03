@@ -110,7 +110,7 @@ the server with `--approve=auto`.
 ## Install
 
 ```sh
-curl -fsSL https://paasout.com/install.sh | sh
+curl -fsSL https://PaaSOut.com/install.sh | sh
 # or: brew install hillelcoren/tap/paasout
 # or: go install github.com/hillelcoren/paasout/cmd/paasout@latest
 ```

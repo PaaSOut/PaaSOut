@@ -32,10 +32,10 @@ Pre-deploy and release commands, workers and cron, secrets held by the platform,
 - With the Compose runtime, a release that crash-loops is rolled back automatically.
 
 ## Install
-- CLI: `curl -fsSL https://paasout.com/install.sh | sh` (or `go install github.com/hillelcoren/paasout/cmd/paasout@latest`
+- CLI: `curl -fsSL https://PaaSOut.com/install.sh | sh` (or `go install github.com/hillelcoren/paasout/cmd/paasout@latest`
 - MCP (Claude Code): `claude mcp add paasout -- paasout mcp`
 
 ## Links
 - Source and docs: https://github.com/hillelcoren/paasout
-- Site and savings calculator: https://paasout.com
-- Migration guides: https://paasout.com/migrate/{source}-to-{provider}/, e.g. /migrate/heroku-to-hetzner/ or /migrate/digitalocean-app-platform-to-your-own-server/
+- Site and savings calculator: https://PaaSOut.com
+- Migration guides: https://PaaSOut.com/migrate/{source}-to-{provider}/, e.g. /migrate/heroku-to-hetzner/ or /migrate/digitalocean-app-platform-to-your-own-server/

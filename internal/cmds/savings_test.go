@@ -25,7 +25,7 @@ func TestSavingsShareText(t *testing.T) {
 		}
 		return res.Summary
 	}
-	if got := share(); got != "Moved acme-shop off App Platform with PaaSOut: $40 → $25 a month. https://paasout.com" {
+	if got := share(); got != "Moved acme-shop off App Platform with PaaSOut: $40 → $25 a month. https://PaaSOut.com" {
 		t.Errorf("share: %q", got)
 	}
 	// Never claim a saving that wasn't computed, or that isn't one.
