@@ -89,8 +89,8 @@ func TestIngressFixture(t *testing.T) {
 
 func TestCoolifyHandlesDeployOnPush(t *testing.T) {
 	got := byRule(Check(Input{App: fixture(t, "laravel-multi.yaml"), Runtime: "coolify"}))
-	if got["deploy-on-push"] != Info {
-		t.Errorf("deploy-on-push on coolify: %q", got["deploy-on-push"])
+	if _, ok := got["deploy-on-push"]; ok {
+		t.Errorf("deploy-on-push on coolify must be left to the runtime's own plan finding")
 	}
 }
 

@@ -19,14 +19,14 @@ import (
 
 type analyzeIn struct {
 	Source  string `json:"source" cli:"arg" jsonschema:"the app to read: an App Platform spec file (.do/app.yaml) or a repo directory containing one"`
-	Runtime string `json:"runtime,omitempty" jsonschema:"target runtime, to tailor the gotchas (default compose)"`
+	Runtime string `json:"runtime,omitempty" jsonschema:"target runtime, to tailor the gotchas: compose (default), coolify, dokploy, kamal or dokku"`
 	EnvFile string `json:"env_file,omitempty" jsonschema:"path to a .env file with secret values; only its keys are read, to report which secrets are missing"`
 	Repo    string `json:"repo,omitempty" jsonschema:"path to a local checkout of the app's code, for code-level gotcha checks"`
 	Detail  bool   `json:"detail,omitempty" jsonschema:"include handled/info gotchas and full component data in the summary"`
 }
 
 type targetFlags struct {
-	Runtime  string `json:"runtime,omitempty" jsonschema:"what the app runs on afterwards: compose (default)"`
+	Runtime  string `json:"runtime,omitempty" jsonschema:"what the app runs on afterwards: compose (default: plain Docker Compose + Caddy), coolify, dokploy, kamal or dokku; see paasout targets"`
 	Server   string `json:"server,omitempty" jsonschema:"a server from your inventory (paasout servers list); with --new, the name for the new server; with --host, the name to save it under"`
 	Host     string `json:"host,omitempty" jsonschema:"an existing server as user@address (ssh with your own keys)"`
 	New      bool   `json:"new,omitempty" jsonschema:"create a new server for the app (a DigitalOcean droplet; needs DIGITALOCEAN_TOKEN)"`
@@ -58,7 +58,7 @@ type approveIn struct {
 
 type exportIn struct {
 	Source  string `json:"source" cli:"arg" jsonschema:"the app: an App Platform spec file or a repo directory containing .do/app.yaml"`
-	Runtime string `json:"runtime,omitempty" jsonschema:"runtime to generate files for: compose (default)"`
+	Runtime string `json:"runtime,omitempty" jsonschema:"runtime to generate files for: compose (default), coolify, dokploy, kamal or dokku"`
 	Out     string `json:"out,omitempty" jsonschema:"directory to write into (default ./paasout-<app>)"`
 	Name    string `json:"name,omitempty" jsonschema:"the app's name on the server"`
 	Force   bool   `json:"force,omitempty" jsonschema:"overwrite files in a non-empty directory"`

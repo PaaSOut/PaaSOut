@@ -138,8 +138,7 @@ func checkDeployOnPush(in Input) []Finding {
 		Detail: "On the platform, every push to the branch deployed automatically. Plain Docker Compose has no git watcher."}
 	switch in.Runtime {
 	case "coolify", "dokploy":
-		f.Severity, f.Handled = Info, true
-		f.Detail = "On the platform, every push deployed automatically. PaaSOut connects the repo to " + in.Runtime + " so pushes keep deploying."
+		return nil // the runtime's own plan says exactly how to connect its webhook
 	default:
 		f.Fix = "Redeploy with `ssh <server> /opt/paasout/apps/<app>/deploy.sh`, add the generated GitHub Action (extras/github-actions-deploy.yml in the app's files; `paasout export` writes it), or choose the coolify runtime."
 	}
