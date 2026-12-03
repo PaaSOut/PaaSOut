@@ -8,7 +8,13 @@
 
 The Markdown converter handles exactly what the topics use: # headings, paragraphs, - and 1.
 lists (nested, with indented continuation), 4-space indented code blocks, pipe tables, `code`,
-**bold** and [links](https://...). Everything else is escaped text.
+**bold**, [links](https://...) and images on a line of their own, ![alt](path). Everything else is
+escaped text.
+
+Images: a topic points at the repo's screenshots with a path relative to the .md file
+(../../../docs/screenshots/05-plan.png), so it shows on GitHub and reads as text offline. On the
+site, docs/screenshots/NN-<step>.png becomes the light and dark pair site/brand/ui/<step>-light.png
+and -dark.png, and docs.css shows the one that matches the page's theme.
 """
 import hashlib, html, json, os, re
 
@@ -96,6 +102,7 @@ def slugify(text, seen):
 
 def plain(md):
     """Markdown inline text as plain text (for titles, ids, descriptions)."""
+    md = IMAGE_RE.sub("", md)
     md = re.sub(r"\[([^\]]+)\]\([^)]+\)", r"\1", md)
     return md.replace("`", "").replace("**", "")
 
@@ -104,6 +111,22 @@ def plain(md):
 
 LIST_RE = re.compile(r"^( {0,3})([-*]|\d{1,3}[.)])( +)(.*)$")
 HEAD_RE = re.compile(r"^ {0,3}(#{1,6})\s+(.*?)\s*#*\s*$")
+IMAGE_RE = re.compile(r"!\[([^\]]*)\]\(([^)\s]+)\)")
+IMAGE_LINE = re.compile(r"^ {0,3}!\[([^\]]*)\]\(([^)\s]+)\)\s*$")
+SCREENSHOT = re.compile(r"^(?:\.\./)*docs/screenshots/(?:\d+-)?([a-z0-9-]+)\.png$")
+
+
+def image(alt, src):
+    """An image on a line of its own. A screenshot from docs/screenshots becomes the site's light
+    and dark pair; docs.css shows the one that matches the theme (and the Light/Dark button)."""
+    m = SCREENSHOT.match(src)
+    if m:
+        base = "/brand/ui/%s" % m.group(1)
+        img = '<img class="shot-%s" src="%s-%s.png" alt="%s" width="1440" height="900" loading="lazy" decoding="async">'
+        return '<figure class="shot">%s%s</figure>' % (img % ("light", base, "light", esc(alt)), img % ("dark", base, "dark", esc(alt)))
+    if not re.match(r"^(https://|/)", src):
+        raise ValueError("image %s: use a docs/screenshots path, a /site path or an https URL" % src)
+    return '<figure class="shot"><img src="%s" alt="%s" loading="lazy" decoding="async"></figure>' % (esc(src), esc(alt))
 
 
 def indent(line):
@@ -244,6 +267,11 @@ class Converter:
                 out.append(self.heading(len(m.group(1)), m.group(2)))
                 i += 1
                 continue
+            m = IMAGE_LINE.match(line)
+            if m:
+                out.append(("figure", image(m.group(1), m.group(2))))
+                i += 1
+                continue
             if line.lstrip().startswith("|"):
                 j = i
                 while j < n and lines[j].lstrip().startswith("|"):
@@ -259,7 +287,7 @@ class Converter:
             buf = [line.strip()]
             i += 1
             while i < n and lines[i].strip() and not HEAD_RE.match(lines[i]) and not LIST_RE.match(lines[i]) \
-                    and not lines[i].lstrip().startswith("|"):
+                    and not lines[i].lstrip().startswith("|") and not IMAGE_LINE.match(lines[i]):
                 buf.append(lines[i].strip())
                 i += 1
             out.append(("p", "<p>%s</p>" % self.inline(" ".join(buf))))
@@ -526,7 +554,7 @@ def describe(md_body):
             if para:
                 break
             continue
-        if line.startswith("    ") or line.lstrip().startswith(("|", "- ")):
+        if line.startswith("    ") or line.lstrip().startswith(("|", "- ")) or IMAGE_LINE.match(line):
             if para:
                 break
             continue

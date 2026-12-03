@@ -11,6 +11,8 @@ the same commands, the same approvals. It runs on your machine only.
 It prints an address such as `http://127.0.0.1:52144/?t=...` and keeps running until you press
 Ctrl-C. Closing the terminal stops it too.
 
+![The Plan step: acme-shop moves from App Platform to a new Hetzner server, $35.15 a month down to $20.09, with every action listed before anything changes](../../../docs/screenshots/05-plan.png)
+
 ## The steps
 
 The page walks through nine steps, each one a command you could run yourself:
@@ -43,6 +45,8 @@ address printed in your terminal signs the page in. That's why `ui` is CLI only,
 and `migrate`, and never an MCP tool: an agent can't start it or approve through it. An agent
 uses the MCP tools, and you approve with `paasout approve` or here.
 
+![The Approve step: what the plan does, a checkbox to confirm you've read it, and Approve and apply](../../../docs/screenshots/06-approve.png)
+
 ## Security
 
 - **This machine only.** The server listens on 127.0.0.1 and answers only requests addressed to
@@ -66,6 +70,8 @@ The page shows secret names, never values. Values reach PaaSOut in two ways only
 
 No result, progress event, error or log line carries a value: they are redacted like every other
 PaaSOut output (`paasout docs secrets`).
+
+![The Secrets step: the three values acme-shop needs, by name only, all found in acme-shop.env](../../../docs/screenshots/04-secrets.png)
 
 ## Demo mode
 

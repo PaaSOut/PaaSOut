@@ -38,6 +38,14 @@ verifies the preview URL. It stops at the first thing that needs you: a blocker,
 - It's a person's command: it records your approval, so it isn't an MCP tool. An agent runs the
   steps one by one (`paasout docs agents`).
 
+## Or in your browser: paasout ui
+
+    paasout ui
+
+`paasout ui` runs the same steps as a page in your browser, on this machine only: pick the app,
+read the analysis, choose the server, approve the plan, watch the deploy, try the preview and cut
+over. The screenshots on this page are from it (`paasout docs ui`).
+
 The rest of this page walks through each step on its own.
 
 ## The six steps
@@ -70,6 +78,8 @@ secrets you must supply (names only) and the gotchas. A gotcha is something the 
 silently that a server won't do until someone sets it up (`paasout docs gotchas`). Read every
 warning. A blocker must be fixed before you can apply.
 
+![The Analyze step in paasout ui: acme-shop's web service, two workers and Postgres database all move, with 3 secrets to supply and 2 warnings](../../../docs/screenshots/02-analyze.png)
+
 Other platforms, and spec files instead of a token: `paasout docs sources`.
 
 ### 2. Write the env file
@@ -92,6 +102,8 @@ This writes the plan file `paasout-plan-acme-shop.json` and prints it: what move
 every action (create the droplet, deploy, copy the data, nightly backups), the droplet's size,
 region and monthly price, whether the apps fit in its memory, today's cost next to the new one,
 the preview URL and the gotchas. Nothing has changed anywhere yet.
+
+![The Plan step in paasout ui: $35.15 a month today, $20.09 on the new server, and every action in order](../../../docs/screenshots/05-plan.png)
 
 The choices you make here:
 
@@ -135,6 +147,8 @@ Verify checks the containers, the preview URL `https://acme-shop.<server-ip>.ssl
 health check over HTTPS, and whether `shop.acme.example` points at the server yet. Try the app on
 the preview URL, with real data.
 
+![The Preview step in paasout ui: the preview URL, HTTP checks passing, four containers running, and DNS still on the old platform](../../../docs/screenshots/08-preview.png)
+
 If the app had persistent volumes, copy their files now (`paasout docs volumes`). If it deployed
 on every push, that keeps working on the server (`paasout docs deploy-on-push`).
 
@@ -149,6 +163,8 @@ on every push, that keeps working on the server (`paasout docs deploy-on-push`).
    the DNS records to change next to their current values.
 5. Change those DNS records at your DNS provider.
 6. Run `paasout verify acme-shop --server apps-1` until the domain points at the server.
+
+![The Cutover step in paasout ui: the final copy matched table by table, and the DNS record to change next to its old value](../../../docs/screenshots/09-cutover.png)
 
 Then `paasout savings paasout-plan-acme-shop.json` prints a short text to share what the move
 saved. If the cutover fails, or you want to roll back: `paasout docs cutover`.
