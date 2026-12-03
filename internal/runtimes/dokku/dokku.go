@@ -65,7 +65,7 @@ type Runtime struct{}
 
 func (Runtime) Info() runtimes.Info {
 	return runtimes.Info{
-		Name: "dokku", Title: "Dokku",
+		Name: "dokku", Title: "Dokku", DataMove: true,
 		Notes: "Hands the app to Dokku (installed if missing, " + Version + "): one Dokku app with a process type per component, " +
 			"dev databases through the official plugins, Let's Encrypt with DOKKU_LETSENCRYPT_EMAIL. Redeploy with deploy.sh or `dokku ps:rebuild`.",
 		Needs: []string{"PAASOUT_GIT_TOKEN (private repos)", "DOKKU_LETSENCRYPT_EMAIL (HTTPS certificates)",
@@ -196,6 +196,16 @@ func (Runtime) Generate(app *model.App, opts runtimes.Options) (*runtimes.Bundle
 	add("paasout.json", append(manifest, '\n'), 0o644)
 	add("README.md", []byte(g.readme(b)), 0o644)
 	b.Summary = g.summary()
+	for _, s := range g.dbs {
+		if s.Plugin == "postgres" || s.Plugin == "mysql" {
+			if b.DBEndpoints == nil {
+				b.DBEndpoints = map[string]runtimes.DBEndpoint{}
+			}
+			// Only the engine and the plugin's service name are known here: FindDatabases asks
+			// the plugin for the container, credentials and version on the server.
+			b.DBEndpoints[s.DB.Name] = runtimes.DBEndpoint{Engine: s.DB.Engine, Host: s.Service}
+		}
+	}
 	return b, nil
 }
 

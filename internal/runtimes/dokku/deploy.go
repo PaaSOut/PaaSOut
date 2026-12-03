@@ -1,13 +1,18 @@
 package dokku
 
 import (
+	"bytes"
 	"context"
 	"fmt"
+	"net/url"
+	"sort"
 	"strings"
 
 	"github.com/hillelcoren/paasout/internal/commands"
 	"github.com/hillelcoren/paasout/internal/gotchas"
+	"github.com/hillelcoren/paasout/internal/model"
 	"github.com/hillelcoren/paasout/internal/runtimes"
+	"github.com/hillelcoren/paasout/internal/runtimes/selfhosted"
 	"github.com/hillelcoren/paasout/internal/secrets"
 )
 
@@ -103,5 +108,91 @@ func (Runtime) Deploy(ctx context.Context, d *runtimes.Deployment) error {
 		}
 	}
 	d.Progress("deploy", "deploying "+b.App+" with Dokku (installs Dokku first if needed; the first build takes a few minutes)")
-	return srv.Run(ctx, b.Dir+"/deploy.sh\n", d.Output)
+	if err := srv.Run(ctx, b.Dir+"/deploy.sh\n", d.Output); err != nil {
+		return err
+	}
+	return findDatabases(ctx, d)
+}
+
+// FindDatabases reports the deployed app's plugin databases (runtimes.DataRuntime).
+func (Runtime) FindDatabases(ctx context.Context, d *runtimes.Deployment) error {
+	return findDatabases(ctx, d)
+}
+
+// Restart restarts the app's processes; the plugin databases keep running (runtimes.DataRuntime).
+func (Runtime) Restart(ctx context.Context, d *runtimes.Deployment) error {
+	return d.Server.Run(ctx, "dokku ps:restart "+shq(d.Bundle.App)+"\n", d.Output)
+}
+
+// findDatabases asks the datastore plugins where each Postgres and MySQL service is. A copy
+// joins the service container's own network namespace (--network container:<id>) and connects
+// to 127.0.0.1: that works whatever networks the plugin links apps over (a docker link in the
+// 1.x plugins, a network per link in 2.x). Postgres connects as the DSN's user, the image's
+// superuser (postgres); MySQL as root, whose password the plugin keeps in ROOTPASSWORD in the
+// service's directory (`info` only shows its fingerprint).
+func findDatabases(ctx context.Context, d *runtimes.Deployment) error {
+	b := d.Bundle
+	if len(b.DBEndpoints) == 0 {
+		return nil
+	}
+	names := make([]string, 0, len(b.DBEndpoints))
+	for n := range b.DBEndpoints {
+		names = append(names, n)
+	}
+	sort.Strings(names)
+	var s strings.Builder
+	for i, n := range names {
+		ep := b.DBEndpoints[n]
+		plugin, svc := pluginFor(ep.Engine), shq(ep.Host)
+		for _, f := range []struct{ key, flag string }{{"ID", "--id"}, {"DSN", "--dsn"}, {"VERSION", "--version"}} {
+			fmt.Fprintf(&s, "echo \"PAASOUT_DB%d_%s=$(dokku %s:info %s %s 2>/dev/null)\"\n", i, f.key, plugin, svc, f.flag)
+		}
+		if ep.Engine == model.EngineMySQL {
+			fmt.Fprintf(&s, "root=$(dokku mysql:info %s --service-root 2>/dev/null); [ -n \"$root\" ] || root=/var/lib/dokku/services/mysql/%s\n", svc, svc)
+			fmt.Fprintf(&s, "echo \"PAASOUT_DB%d_ROOT=$(cat \"$root/ROOTPASSWORD\" 2>/dev/null)\"\n", i)
+		}
+	}
+	s.WriteString("true\n")
+	var buf bytes.Buffer
+	if err := d.Server.Run(ctx, s.String(), &buf); err != nil {
+		return fmt.Errorf("asking Dokku's plugins about %s's databases failed: %w", b.App, err) // the output holds passwords
+	}
+	out := buf.String()
+	field := func(i int, k string) string { return selfhosted.Field(out, fmt.Sprintf("PAASOUT_DB%d_%s", i, k)) }
+	if d.DBEndpoints == nil {
+		d.DBEndpoints = map[string]runtimes.DBEndpoint{}
+	}
+	for i, n := range names {
+		ep := b.DBEndpoints[n]
+		id, dsn := field(i, "ID"), field(i, "DSN")
+		u, err := url.Parse(dsn)
+		if id == "" || err != nil || u.User == nil {
+			return fmt.Errorf("Dokku's %s plugin has no service %s (run `dokku %s:info %s` on the server)", pluginFor(ep.Engine), ep.Host, pluginFor(ep.Engine), ep.Host)
+		}
+		pw, _ := u.User.Password()
+		found := runtimes.DBEndpoint{Engine: ep.Engine, Version: selfhosted.ImageVersion(ep.Engine, field(i, "VERSION")),
+			Network: "container:" + id, Host: "127.0.0.1", Port: u.Port(), User: u.User.Username(), Password: pw,
+			Database: strings.TrimPrefix(u.Path, "/")}
+		if ep.Engine == model.EngineMySQL {
+			found.User, found.Password = "root", field(i, "ROOT")
+			if found.Password == "" {
+				return fmt.Errorf("can't read the root password of Dokku's mysql service %s (ROOTPASSWORD in its service directory)", ep.Host)
+			}
+		}
+		if found.Port == "" {
+			found.Port = map[model.Engine]string{model.EnginePostgres: "5432", model.EngineMySQL: "3306"}[ep.Engine]
+		}
+		if d.AddSecret != nil {
+			d.AddSecret(pw, found.Password, dsn)
+		}
+		d.DBEndpoints[n] = found
+	}
+	return nil
+}
+
+func pluginFor(e model.Engine) string {
+	if e == model.EngineMySQL {
+		return "mysql"
+	}
+	return "postgres"
 }

@@ -12,6 +12,7 @@ import (
 	"testing"
 
 	"github.com/hillelcoren/paasout/internal/adaptertest"
+	"github.com/hillelcoren/paasout/internal/dbenv"
 	"github.com/hillelcoren/paasout/internal/gotchas"
 	"github.com/hillelcoren/paasout/internal/model"
 	"github.com/hillelcoren/paasout/internal/runtimes"
@@ -267,12 +268,133 @@ type fakeServer struct {
 	uploads map[string][]byte
 	modes   map[string]uint32
 	scripts []string
+	// rootDir is the mysql service's directory (with ROOTPASSWORD) the fake plugin reports.
+	rootDir string
+	infos   int
 }
 
+// fakePlugins answers `dokku <plugin>:info <service> --<flag>` like the datastore plugins.
+const fakePlugins = `dokku() {
+  case "$1 $2 $3" in
+    "postgres:info notes-db --id") echo 3f2a9c1d0e8b ;;
+    "postgres:info notes-db --dsn") echo postgres://postgres:pgpass333333@dokku-postgres-notes-db:5432/notes_db ;;
+    "postgres:info notes-db --version") echo postgres:16.4 ;;
+    "mysql:info blog-db --id") echo 9b8c7d6e5f4a ;;
+    "mysql:info blog-db --dsn") echo mysql://mysql:mypass444444@dokku-mysql-blog-db:3306/blog_db ;;
+    "mysql:info blog-db --version") echo mysql:8.4.2 ;;
+    "mysql:info blog-db --service-root") echo "$ROOT_DIR" ;;
+    *) echo "unknown: $*" >&2; return 1 ;;
+  esac
+}
+`
+
 func (s *fakeServer) Run(ctx context.Context, script string, out io.Writer) error {
+	if strings.Contains(script, ":info ") {
+		s.infos++
+		cmd := exec.CommandContext(ctx, "bash", "-c", fakePlugins+script)
+		cmd.Env = append(os.Environ(), "ROOT_DIR="+s.rootDir)
+		cmd.Stdout = out
+		return cmd.Run()
+	}
 	s.scripts = append(s.scripts, script)
 	_, _ = io.WriteString(out, "==> deployed\n")
 	return nil
+}
+
+// movedApp is an app whose MySQL database (reached through DB_HOST-style variables) is moved
+// onto the server, as `--databases move` does.
+func movedApp(t *testing.T) *model.App {
+	t.Helper()
+	spec := `name: blog
+services:
+  - name: web
+    git: { repo_clone_url: 'https://example.com/acme/blog.git', branch: main }
+    dockerfile_path: Dockerfile
+    http_port: 8080
+envs:
+  - { key: DB_CONNECTION, value: mysql }
+  - { key: DB_HOST, type: SECRET }
+  - { key: DB_PASSWORD, type: SECRET }
+`
+	app, err := digitalocean.ParseSpec([]byte(spec), "blog.yaml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if dbenv.Infer(app, map[string]string{"DB_HOST": "db-mysql-acme.example.com", "DB_PORT": "25060"}) == nil {
+		t.Fatal("no database inferred")
+	}
+	dbenv.Move(app)
+	return app
+}
+
+func TestDataMove(t *testing.T) {
+	if _, err := exec.LookPath("bash"); err != nil {
+		t.Skip("no bash")
+	}
+	if !(Runtime{}).Info().DataMove {
+		t.Error("DataMove off")
+	}
+	root := t.TempDir()
+	if err := os.WriteFile(filepath.Join(root, "ROOTPASSWORD"), []byte("rootpass555555\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	blog, err := Runtime{}.Generate(movedApp(t), runtimes.Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	// The app's rewired variables come from the plugin's DSN, the way secrets go.
+	d := file(t, blog, "deploy.sh")
+	for _, want := range []string{`dokku mysql:create 'blog-db'`, `emit DB_HOST "${PAASOUT_DB_DB_HOST}" "$1"`, `emit DB_PORT "${PAASOUT_DB_DB_PORT}" "$1"`,
+		`emit DB_DATABASE "${PAASOUT_DB_DB_NAME}" "$1"`, `emit DB_USERNAME "${PAASOUT_DB_DB_USER}" "$1"`, `emit DB_PASSWORD "${PAASOUT_DB_DB_PASSWORD}" "$1"`} {
+		if !strings.Contains(d, want) {
+			t.Errorf("deploy.sh lacks %s", want)
+		}
+	}
+	notes := generate(t, "node-buildpack.yaml")
+	cases := []struct {
+		b    *runtimes.Bundle
+		want runtimes.DBEndpoint
+	}{
+		{blog, runtimes.DBEndpoint{Engine: model.EngineMySQL, Version: "8.4", Network: "container:9b8c7d6e5f4a", Host: "127.0.0.1", Port: "3306",
+			User: "root", Password: "rootpass555555", Database: "blog_db"}},
+		{notes, runtimes.DBEndpoint{Engine: model.EnginePostgres, Version: "16", Network: "container:3f2a9c1d0e8b", Host: "127.0.0.1", Port: "5432",
+			User: "postgres", Password: "pgpass333333", Database: "notes_db"}},
+	}
+	for _, c := range cases {
+		srv := &fakeServer{uploads: map[string][]byte{}, modes: map[string]uint32{}, rootDir: root}
+		var out bytes.Buffer
+		var added []string
+		dep := &runtimes.Deployment{Server: srv, Bundle: c.b, Address: "203.0.113.9", Progress: func(string, string) {}, Output: &out,
+			AddSecret: func(v ...string) { added = append(added, v...) }}
+		if err := (Runtime{}).Deploy(context.Background(), dep); err != nil {
+			t.Fatal(err)
+		}
+		if dep.DBEndpoints["db"] != c.want || !strings.Contains(strings.Join(added, " "), c.want.Password) {
+			t.Errorf("%s: deploy reported %+v (secrets %d)", c.b.App, dep.DBEndpoints, len(added))
+		}
+		for i := 0; i < 2; i++ { // cutover finds them again, as often as it likes
+			again := &runtimes.Deployment{Server: srv, Bundle: c.b, Output: &out}
+			if err := (Runtime{}).FindDatabases(context.Background(), again); err != nil || again.DBEndpoints["db"] != c.want {
+				t.Errorf("%s: find %d: %+v %v", c.b.App, i, again.DBEndpoints, err)
+			}
+		}
+		srv.scripts = nil
+		if err := (Runtime{}).Restart(context.Background(), dep); err != nil {
+			t.Fatal(err)
+		}
+		if len(srv.scripts) != 1 || srv.scripts[0] != "dokku ps:restart '"+c.b.App+"'\n" {
+			t.Errorf("restart ran %q", srv.scripts)
+		}
+		if strings.Contains(out.String(), "pass") {
+			t.Errorf("a password reached the output:\n%s", out.String())
+		}
+	}
+	// A service the plugin doesn't know is an error, not an empty endpoint.
+	missing := *notes
+	missing.DBEndpoints = map[string]runtimes.DBEndpoint{"db": {Engine: model.EnginePostgres, Host: "gone"}}
+	if err := (Runtime{}).FindDatabases(context.Background(), &runtimes.Deployment{Server: &fakeServer{rootDir: root}, Bundle: &missing}); err == nil {
+		t.Error("no error for a missing service")
+	}
 }
 
 func (s *fakeServer) Upload(ctx context.Context, path string, content []byte, mode uint32) error {
