@@ -18,6 +18,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/hillelcoren/paasout/internal/datamove"
 	"github.com/hillelcoren/paasout/internal/model"
@@ -226,7 +227,7 @@ func Run(ctx context.Context, srv runtimes.Server, app string, out io.Writer) er
 func List(ctx context.Context, srv runtimes.Server, app string) ([]Dump, error) {
 	var buf bytes.Buffer
 	d := Dir(app)
-	if err := srv.Run(ctx, fmt.Sprintf("[ -d %s/dumps ] || exit 0\ncd %s && find dumps -name '*.sql.gz' -printf '%%P\\t%%s\\t%%TY-%%Tm-%%Td %%TH:%%TM\\n'\n", d, d), &buf); err != nil {
+	if err := srv.Run(ctx, fmt.Sprintf("[ -d %s/dumps ] || exit 0\ncd %s && for f in dumps/*/*.sql.gz; do [ -f \"$f\" ] && printf '%%s\\t%%s\\t%%s\\n' \"${f#dumps/}\" \"$(stat -c %%s \"$f\")\" \"$(stat -c %%Y \"$f\")\"; done; true\n", d, d), &buf); err != nil {
 		return nil, err
 	}
 	var out []Dump
@@ -237,8 +238,9 @@ func List(ctx context.Context, srv runtimes.Server, app string) ([]Dump, error) 
 			continue
 		}
 		size, _ := strconv.ParseInt(f[1], 10, 64)
+		when, _ := strconv.ParseInt(f[2], 10, 64)
 		db, _, _ := strings.Cut(f[0], "/")
-		out = append(out, Dump{Database: db, File: "dumps/" + f[0], Bytes: size, Time: f[2]})
+		out = append(out, Dump{Database: db, File: "dumps/" + f[0], Bytes: size, Time: time.Unix(when, 0).UTC().Format("2006-01-02 15:04") + " UTC"})
 	}
 	// Names end in a UTC timestamp: newest first within each database.
 	sort.Slice(out, func(i, j int) bool {

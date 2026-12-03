@@ -271,9 +271,9 @@ func TestInstallRemoveListSecrets(t *testing.T) {
 	if err := Remove(ctx, srv, "acme-shop"); err != nil || !strings.Contains(srv.scripts[0], "/etc/cron.d/paasout-backup-acme-shop") || strings.Contains(srv.scripts[0], "dumps") {
 		t.Errorf("remove: %v %v", err, srv.scripts)
 	}
-	srv = &fakeServer{say: "db/db-20261203-031700.sql.gz\t2048\t2026-12-03 03:17\ndb/db-20261202-031700.sql.gz\t1024\t2026-12-02 03:17\nnoise\n"}
+	srv = &fakeServer{say: "db/db-20261203-031700.sql.gz\t2048\t1796267820\ndb/db-20261202-031700.sql.gz\t1024\t1796181420\nnoise\n"}
 	dumps, err := List(ctx, srv, "acme-shop")
-	if err != nil || len(dumps) != 2 || dumps[0].File != "dumps/db/db-20261203-031700.sql.gz" || dumps[0].Bytes != 2048 || dumps[0].Database != "db" || dumps[0].Time != "2026-12-03 03:17" {
+	if err != nil || len(dumps) != 2 || dumps[0].File != "dumps/db/db-20261203-031700.sql.gz" || dumps[0].Bytes != 2048 || dumps[0].Database != "db" || dumps[0].Time != "2026-12-03 03:17 UTC" || strings.Contains(srv.scripts[0], "-printf") {
 		t.Errorf("%+v %v", dumps, err)
 	}
 	if _, err := Secrets(ctx, &fakeServer{}, "acme-shop"); err != ErrNotInstalled {
