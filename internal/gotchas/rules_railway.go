@@ -55,7 +55,7 @@ func checkRailwayEnv(in Input) []Finding {
 }
 
 func checkRailwayVolumes(in Input) []Finding {
-	vols := extraList(in.App, "volumes")
+	vols := volumeList(in.App)
 	if in.App.Extra["railway_volumes_unknown"] != "" {
 		return []Finding{{Severity: Warning,
 			Detail: "PaaSOut couldn't read the project's volumes, so it doesn't know whether a service writes to one.",

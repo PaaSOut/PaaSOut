@@ -341,6 +341,7 @@ func (c *Client) Branch(ctx context.Context, projectID, envID, serviceID string)
 // Mount is a volume mounted into a service.
 type Mount struct {
 	ServiceID string
+	Name      string // the volume's name
 	Path      string
 }
 
@@ -372,7 +373,7 @@ func (c *Client) Volumes(ctx context.Context, projectID, envID string) ([]Mount,
 	for _, v := range out.Project.Volumes.nodes() {
 		for _, i := range v.VolumeInstances.nodes() {
 			if i.EnvironmentID == "" || i.EnvironmentID == envID {
-				res = append(res, Mount{ServiceID: i.ServiceID, Path: i.MountPath})
+				res = append(res, Mount{ServiceID: i.ServiceID, Name: v.Name, Path: i.MountPath})
 			}
 		}
 	}

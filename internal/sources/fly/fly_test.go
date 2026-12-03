@@ -90,7 +90,10 @@ func TestTomlProcesses(t *testing.T) {
 	if len(app.Env) != 3 || !app.HasEnv("CACHE_URL") {
 		t.Errorf("env: %+v", app.Env)
 	}
-	want := map[string]string{"volumes": "acme_storage:/rails/storage", "auto_stop": "stop", "fly_private_hosts": "CACHE_URL"}
+	if v := web.Volumes; len(v) != 1 || v[0] != (model.Volume{Name: "acme_storage", Path: "/rails/storage"}) || len(worker.Volumes)+len(rel.Volumes) != 0 {
+		t.Errorf("volumes: web %+v, worker %+v, release %+v", web.Volumes, worker.Volumes, rel.Volumes)
+	}
+	want := map[string]string{"auto_stop": "stop", "fly_private_hosts": "CACHE_URL"}
 	for k, v := range want {
 		if app.Extra[k] != v {
 			t.Errorf("extra %s = %q, want %q", k, app.Extra[k], v)
@@ -114,7 +117,7 @@ func TestTomlImage(t *testing.T) {
 	if c == nil || c.Kind != model.KindService || c.HTTPPort != 8080 || c.Build.Image == nil || c.Build.Image.String() != "ghcr.io/acme/hello:2.1" {
 		t.Fatalf("app: %+v", app.Components)
 	}
-	if c.MemoryMB != 256 || app.Extra["auto_stop"] != "" || app.Extra["volumes"] != "" {
+	if c.MemoryMB != 256 || app.Extra["auto_stop"] != "" || len(c.Volumes) != 0 {
 		t.Errorf("defaults: %+v %v", c, app.Extra)
 	}
 	if _, err := ParseConfig([]byte("[build]\nimage='x'\n"), "fly.toml", nil); err == nil {
@@ -201,7 +204,7 @@ func TestAPIMachines(t *testing.T) {
 	if n := app.Component("nightly"); n.Trigger != model.TriggerSchedule || n.Schedule != "@daily" {
 		t.Errorf("nightly: %+v", n)
 	}
-	if app.Region != "iad" || app.Extra["regions"] != "iad,lhr" || app.Extra["auto_stop"] != "stop" || app.Extra["volumes"] != "vol_acme1:/data" {
+	if app.Region != "iad" || app.Extra["regions"] != "iad,lhr" || app.Extra["auto_stop"] != "stop" || len(web.Volumes) != 1 || web.Volumes[0] != (model.Volume{Name: "acme_data", Path: "/data"}) {
 		t.Errorf("region/extra: %q %v", app.Region, app.Extra)
 	}
 	if app.Extra["fly_registry"] == "" || app.Extra["fly_private_hosts"] != "QUEUE_HOST" {

@@ -139,8 +139,14 @@ func ParseConfig(data []byte, ref string, repo *gitinfo.Repo) (*model.App, error
 	if err != nil {
 		return nil, fmt.Errorf("fly.toml [mounts]: %w", err)
 	}
+	// A mount without processes is on every process group's Machines; the release command's
+	// Machine has no volumes.
 	for _, m := range mounts {
-		addExtra(app, "volumes", m.Source+":"+m.Destination)
+		for _, g := range groups {
+			if c := app.Component(g); c != nil && (len(m.Processes) == 0 || contains(m.Processes, g)) {
+				c.Volumes = append(c.Volumes, model.Volume{Name: m.Source, Path: m.Destination})
+			}
+		}
 	}
 	app.Extra["certificates"] = "not in fly.toml"
 	sort.Strings(app.Unmapped)

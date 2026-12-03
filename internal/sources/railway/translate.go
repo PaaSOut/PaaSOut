@@ -35,7 +35,7 @@ type ServiceData struct {
 	Variables map[string]string // unrendered: references kept as ${{...}}
 	Domains   *Domains
 	Branch    string
-	Mounts    []string
+	Mounts    []model.Volume
 }
 
 // dbImages maps an image's exact base name to an engine (Railway's templates use
@@ -257,9 +257,7 @@ func (t *translator) components(s ServiceData, publicCount int) []model.Componen
 	if in.SleepApplication {
 		addExtra(t.app, "app_sleeping", name)
 	}
-	for _, m := range s.Mounts {
-		addExtra(t.app, "volumes", name+":"+m)
-	}
+	c.Volumes = s.Mounts // the pre-deploy command runs without them
 	c.Env = t.env(s)
 	out := []model.Component{c}
 	if cmd := preDeploy(in.PreDeployCommand); cmd != "" {

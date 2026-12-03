@@ -3,7 +3,11 @@
 // Coolify, Kamal, ...) is generated from one. Nothing in here knows about a specific PaaS.
 package model
 
-import "sort"
+import (
+	"regexp"
+	"sort"
+	"strings"
+)
 
 // App is one application as it ran on its PaaS: its components, settings and dependencies.
 type App struct {
@@ -83,11 +87,32 @@ type Component struct {
 	Schedule string     `json:"schedule,omitempty"`  // cron, for TriggerSchedule
 	TimeZone string     `json:"time_zone,omitempty"` // the schedule's time zone ("" = UTC)
 
+	// Volumes are the directories the component keeps files in across deploys.
+	Volumes []Volume `json:"volumes,omitempty"`
+
 	// Static sites.
 	OutputDir     string `json:"output_dir,omitempty"`
 	IndexDocument string `json:"index_document,omitempty"`
 	ErrorDocument string `json:"error_document,omitempty"`
 	CatchAll      string `json:"catchall_document,omitempty"`
+}
+
+// Volume is a persistent disk or volume a component writes to (uploads, SQLite files): files
+// that outlive a deploy. Components that name the same volume share it.
+type Volume struct {
+	Name   string `json:"name"`              // the platform's name for it
+	Path   string `json:"path"`              // where the component sees it
+	SizeGB int    `json:"size_gb,omitempty"` // its size on the platform, when declared
+}
+
+// VolumeName is a volume's name on the server: <app>-<volume>, in lowercase letters, digits
+// and hyphens, so two apps' volumes never meet.
+func VolumeName(app, volume string) string { return slug(app) + "-" + slug(volume) }
+
+var slugRe = regexp.MustCompile(`[^a-z0-9]+`)
+
+func slug(s string) string {
+	return strings.Trim(slugRe.ReplaceAllString(strings.ToLower(s), "-"), "-")
 }
 
 // Build says where a component's code comes from and how it becomes an image.

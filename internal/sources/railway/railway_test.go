@@ -205,8 +205,10 @@ func TestAPIProject(t *testing.T) {
 			t.Errorf("Railway setting %s kept as a variable", e.Key)
 		}
 	}
+	if v := app.Component("web").Volumes; len(v) != 1 || v[0] != (model.Volume{Name: "uploads", Path: "/app/uploads"}) || len(api.Volumes) != 0 {
+		t.Errorf("volumes: web %+v, api %+v", v, api.Volumes)
+	}
 	for k, want := range map[string]string{
-		"volumes":                  "web:/app/uploads",
 		"railway_builder":          "RAILPACK,NIXPACKS",
 		"railway_internal_hosts":   "LEGACY_HOST",
 		"railway_platform_refs":    "ENV_NAME",

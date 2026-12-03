@@ -35,7 +35,7 @@ func railwaySnapshot(t *testing.T) *model.App {
 		sd := railway.ServiceData{ID: id, Name: names[id], Instance: fx.Instances[id].ServiceInstance, Variables: fx.Variables[id].Variables, Domains: &railway.Domains{}}
 		if id == "svc-web" {
 			sd.Domains = &railway.Domains{Custom: []string{"shop.acme.test"}}
-			sd.Mounts = []string{"/app/uploads"}
+			sd.Mounts = []model.Volume{{Name: "uploads", Path: "/app/uploads"}}
 		}
 		snap.Services = append(snap.Services, sd)
 	}

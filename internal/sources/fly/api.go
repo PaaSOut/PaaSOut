@@ -343,7 +343,11 @@ func TranslateMachines(name string, machines []Machine, secrets []Secret) *model
 			c.SizeSlug = fmt.Sprintf("%s-cpu-%dx", g.CPUKind, g.CPUs)
 		}
 		for _, mt := range cfg.Mounts {
-			addExtra(app, "volumes", mt.Volume+":"+mt.Path)
+			name := mt.Name // the volume's name; Volume is its id (vol_...)
+			if name == "" {
+				name = mt.Volume
+			}
+			c.Volumes = append(c.Volumes, model.Volume{Name: name, Path: mt.Path})
 		}
 		for _, k := range sortedKeys(cfg.Checks) {
 			ch := cfg.Checks[k]

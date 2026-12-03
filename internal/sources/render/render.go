@@ -81,7 +81,7 @@ type service struct {
 	Port      int
 	Schedule  string
 
-	Disk     string // "name at /mount (N GB)"
+	Disk     *model.Volume
 	Domains  []string
 	Previews bool
 	Env      []model.EnvVar
@@ -172,8 +172,18 @@ func (s service) components(app *model.App) []model.Component {
 	if mb, cpus, ok := Plan(s.Plan); ok {
 		c.MemoryMB, c.CPUs = mb, cpus
 	}
-	if s.Disk != "" {
-		app.Extra["disks"] = appendList(app.Extra["disks"], s.Name+": "+s.Disk)
+	if s.Disk != nil {
+		// A Render disk belongs to one service (its pre-deploy command can't reach it): a name
+		// another service's disk already has gets the service's name in front.
+		v := *s.Disk
+		for _, o := range app.Components {
+			for _, ov := range o.Volumes {
+				if ov.Name == v.Name {
+					v.Name = s.Name + "-" + v.Name
+				}
+			}
+		}
+		c.Volumes = []model.Volume{v}
 	}
 	if s.Previews {
 		app.Extra["previews"] = "1"

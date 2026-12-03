@@ -288,7 +288,7 @@ func ParseBlueprint(data []byte, ref string) (*model.App, error) {
 			if size == 0 {
 				size = 10
 			}
-			sv.Disk = fmt.Sprintf("%s at %s (%d GB)", s.Disk.Name, s.Disk.MountPath, size)
+			sv.Disk = &model.Volume{Name: s.Disk.Name, Path: s.Disk.MountPath, SizeGB: size}
 		}
 		if rt != "image" {
 			switch {

@@ -19,7 +19,7 @@ func init() {
 }
 
 func checkFlyVolumes(in Input) []Finding {
-	vols := extraList(in.App, "volumes")
+	vols := volumeList(in.App)
 	if len(vols) == 0 {
 		return nil
 	}

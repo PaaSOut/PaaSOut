@@ -98,7 +98,7 @@ func read(ctx context.Context, c *Client, projectID, envWanted string) (*Snapsho
 		sd := ServiceData{ID: svc.ID, Name: svc.Name, Instance: in, Variables: vars, Domains: doms, Branch: branch}
 		for _, m := range mounts {
 			if m.ServiceID == svc.ID {
-				sd.Mounts = append(sd.Mounts, m.Path)
+				sd.Mounts = append(sd.Mounts, model.Volume{Name: m.Name, Path: m.Path})
 			}
 		}
 		snap.Services = append(snap.Services, sd)

@@ -317,10 +317,15 @@ func (t *translator) component(name string, s *Service, preDeploy bool) (*model.
 		}
 	}
 
-	// What PaaSOut doesn't reproduce.
 	for _, v := range s.Volumes {
-		t.addExtra("volumes", name+":"+volumeTarget(v))
+		if vol, ok := volumeOf(v); ok {
+			c.Volumes = append(c.Volumes, vol)
+		} else if target := volumeTarget(v); target != "" {
+			t.addExtra("host_files", name+":"+target) // read from the old host, not written
+		}
 	}
+
+	// What PaaSOut doesn't reproduce.
 	if s.Entrypoint != nil {
 		t.app.Unmapped = append(t.app.Unmapped, "services."+name+".entrypoint")
 	}
@@ -593,6 +598,42 @@ func MemoryMB(v string) int {
 		return int(n / (1024 * 1024))
 	}
 	return 0
+}
+
+// volumeOf reads one entry of a service's volumes as a directory the service writes to: a
+// named volume (its name), a host directory (its path, e.g. ./uploads) or an anonymous volume
+// (its target's last element). ok is false for what the service only reads (read-only mounts),
+// tmpfs, and sockets.
+func volumeOf(v any) (model.Volume, bool) {
+	var src, target string
+	ro := false
+	switch x := v.(type) {
+	case map[string]any:
+		if typ := str(x["type"]); typ != "" && typ != "volume" && typ != "bind" {
+			return model.Volume{}, false
+		}
+		src, target = str(x["source"]), str(x["target"])
+		ro = x["read_only"] == true
+	default:
+		parts := strings.Split(str(x), ":")
+		if len(parts) == 1 {
+			target = parts[0]
+		} else {
+			src, target = parts[0], parts[1]
+		}
+		if len(parts) > 2 {
+			for _, o := range strings.Split(parts[2], ",") {
+				ro = ro || o == "ro"
+			}
+		}
+	}
+	if target == "" || ro || strings.HasSuffix(src, ".sock") {
+		return model.Volume{}, false
+	}
+	if src == "" {
+		src = path.Base(target)
+	}
+	return model.Volume{Name: src, Path: target}, true
 }
 
 func volumeTarget(v any) string {

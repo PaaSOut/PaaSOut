@@ -25,8 +25,19 @@ func extraList(app *model.App, key string) []string {
 	return nil
 }
 
+// volumeList is every component's volumes, as component:path.
+func volumeList(app *model.App) []string {
+	var out []string
+	for _, c := range app.Components {
+		for _, v := range c.Volumes {
+			out = append(out, c.Name+":"+v.Path)
+		}
+	}
+	return out
+}
+
 func checkComposeVolumes(in Input) []Finding {
-	vols := extraList(in.App, "volumes")
+	vols := volumeList(in.App)
 	if len(vols) == 0 {
 		return nil
 	}

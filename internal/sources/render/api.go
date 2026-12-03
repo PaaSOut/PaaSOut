@@ -208,7 +208,7 @@ func (c *client) toService(ctx context.Context, as apiService) (service, error) 
 		sv.Scale = &model.Range{Min: d.Autoscaling.Min, Max: d.Autoscaling.Max}
 	}
 	if d.Disk != nil {
-		sv.Disk = fmt.Sprintf("%s at %s (%d GB)", d.Disk.Name, d.Disk.MountPath, d.Disk.SizeGB)
+		sv.Disk = &model.Volume{Name: d.Disk.Name, Path: d.Disk.MountPath, SizeGB: d.Disk.SizeGB}
 	}
 	for _, p := range d.OpenPorts {
 		if p.Port > 0 && (p.Protocol == "" || strings.EqualFold(p.Protocol, "tcp")) {

@@ -41,7 +41,7 @@ func checkRenderRepo(in Input) []Finding {
 }
 
 func checkRenderDisks(in Input) []Finding {
-	disks := renderList(in, "disks")
+	disks := volumeList(in.App)
 	if len(disks) == 0 {
 		return nil
 	}

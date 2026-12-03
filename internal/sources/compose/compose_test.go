@@ -128,8 +128,36 @@ func TestShop(t *testing.T) {
 	if len(app.Domains) != 2 || app.Domains[0].Name != "shop.acme.test" || !app.Domains[0].Primary {
 		t.Errorf("domains: %+v", app.Domains)
 	}
-	if app.Extra["volumes"] != "web:/app/uploads" || app.Extra["database_volumes"] != "db" || app.Extra["env_files"] != ".env.production" {
+	if v := app.Component("web").Volumes; len(v) != 1 || v[0] != (model.Volume{Name: "uploads", Path: "/app/uploads"}) {
+		t.Errorf("web volumes: %+v", v)
+	}
+	if app.Extra["database_volumes"] != "db" || app.Extra["env_files"] != ".env.production" || app.Extra["host_files"] != "" {
 		t.Errorf("extra: %v", app.Extra)
+	}
+}
+
+func TestVolumeOf(t *testing.T) {
+	for _, c := range []struct {
+		in   any
+		want string // name:path, "" when not a volume the service writes to
+	}{
+		{"uploads:/app/uploads", "uploads:/app/uploads"},
+		{"./media:/srv/media:rw", "./media:/srv/media"},
+		{"/var/lib/app", "app:/var/lib/app"},
+		{"./nginx.conf:/etc/nginx/nginx.conf:ro", ""},
+		{"/var/run/docker.sock:/var/run/docker.sock", ""},
+		{map[string]any{"type": "bind", "source": "./data", "target": "/data"}, "./data:/data"},
+		{map[string]any{"type": "volume", "source": "cache", "target": "/cache", "read_only": true}, ""},
+		{map[string]any{"type": "tmpfs", "target": "/tmp"}, ""},
+	} {
+		v, ok := volumeOf(c.in)
+		got := ""
+		if ok {
+			got = v.Name + ":" + v.Path
+		}
+		if got != c.want {
+			t.Errorf("%v: %q, want %q", c.in, got, c.want)
+		}
 	}
 }
 

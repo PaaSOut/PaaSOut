@@ -121,8 +121,8 @@ func TestAPIContract(t *testing.T) {
 	if len(app.Domains) != 2 || app.Domains[0].Name != "acme.example.com" || !app.Domains[0].Primary {
 		t.Errorf("domains: %+v", app.Domains)
 	}
-	if !strings.Contains(app.Extra["disks"], "/var/data") || app.Extra["previews"] != "1" {
-		t.Errorf("extra: %v", app.Extra)
+	if v := web.Volumes; len(v) != 1 || v[0] != (model.Volume{Name: "uploads", Path: "/var/data", SizeGB: 10}) || app.Extra["previews"] != "1" {
+		t.Errorf("extra: %v %+v", app.Extra, app.Components)
 	}
 	if _, err := (compose.Runtime{}).Generate(app, runtimes.Options{}); err != nil {
 		t.Errorf("compose: %v", err)
@@ -258,7 +258,7 @@ func TestBlueprintContract(t *testing.T) {
 		t.Errorf("databases: %+v", app.Databases)
 	}
 	if app.Extra["private_services"] != "api" || app.Extra["previews"] != "1" || app.Extra["render_postgres_private"] != "shop-db" {
-		t.Errorf("extra: %v", app.Extra)
+		t.Errorf("extra: %v %+v", app.Extra, app.Components)
 	}
 	if strings.Join(app.Unmapped, ",") != "services.docs.headers" {
 		t.Errorf("unmapped: %v", app.Unmapped)
@@ -301,8 +301,8 @@ func TestBlueprintRepoFromGit(t *testing.T) {
 	if b.Git.URL != "https://github.com/acme/blog.git" || b.Git.Branch != "live" || b.Git.DeployOnPush || app.Extra["needs_repo"] != "" {
 		t.Errorf("git: %+v %v", b.Git, app.Extra)
 	}
-	if app.Extra["free_plan"] != "blog" || !strings.Contains(app.Extra["disks"], "uploads at /var/data (5 GB)") {
-		t.Errorf("extra: %v", app.Extra)
+	if v := app.Component("blog").Volumes; app.Extra["free_plan"] != "blog" || len(v) != 1 || v[0] != (model.Volume{Name: "uploads", Path: "/var/data", SizeGB: 5}) {
+		t.Errorf("extra: %v %+v", app.Extra, app.Components)
 	}
 	if len(app.Component("blog").Routes) != 0 {
 		t.Error("a single web service needs no routes")
@@ -384,6 +384,20 @@ func TestBlueprintOnlyPrivateServices(t *testing.T) {
 	shop := adaptertest.Source(t, Blueprint{}, p)
 	if !shop.Component("api").Private || shop.Component("shop").Private {
 		t.Errorf("only the pserv is private: api=%v shop=%v", shop.Component("api").Private, shop.Component("shop").Private)
+	}
+}
+
+// A Render disk belongs to one service: two disks with the same name are two volumes.
+func TestBlueprintDisksStayApart(t *testing.T) {
+	disk := "    disk:\n      name: data\n      mountPath: /var/data\n"
+	app, err := ParseBlueprint([]byte("services:\n  - type: web\n    name: acme-web\n    runtime: node\n    startCommand: node a.js\n"+disk+
+		"  - type: worker\n    name: acme-worker\n    runtime: node\n    startCommand: node b.js\n"+disk), "render.yaml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	a, b := app.Component("acme-web").Volumes, app.Component("acme-worker").Volumes
+	if len(a) != 1 || len(b) != 1 || a[0].Name != "data" || b[0].Name != "acme-worker-data" || b[0].Path != "/var/data" || b[0].SizeGB != 10 {
+		t.Errorf("volumes: %+v %+v", a, b)
 	}
 }
 
