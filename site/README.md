@@ -49,5 +49,5 @@ serve the bare domain).
 - `icon.svg` (also `brand/icon.svg`): the green block with the exit arrow, `#75F269` on `#110C09`.
   PNG sizes in `brand/` (16, 32 for favicons; 180 for Apple touch; 192, 512 for app icons).
 - `brand/logo-light.png`, `brand/logo-dark.png`: the wordmark "PaaS" + "Out" in the green badge,
-  set in Inter 800 (as in the page header).
+  "PaaS", the green arrow icon, "Out", in IBM Plex Sans 700 (as in the page header).
 - `og.png`: the 1200x630 social preview.

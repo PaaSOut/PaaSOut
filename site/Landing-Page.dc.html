@@ -23,6 +23,7 @@
 <link rel="canonical" href="https://paasout.com/">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@700&text=PaaSOut&display=swap" rel="stylesheet">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400..800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
 <style>
 :root{color-scheme:light;--bg:oklch(0.985 0.006 100);--bg2:oklch(0.95 0.008 100);--ink:oklch(0.19 0.012 120);--mut:oklch(0.43 0.012 110);--line:oklch(0.85 0.01 100);--acc:oklch(0.86 0.21 142);--acc-ink:oklch(0.44 0.14 148);--on-acc:oklch(0.17 0.03 150);--band:oklch(0.19 0.012 120);--band-ink:oklch(0.95 0.006 100);--band-mut:oklch(0.75 0.01 100);--band-line:oklch(0.36 0.01 110);--paper:oklch(0.985 0.006 100);--p-ink:oklch(0.19 0.012 120);--p-mut:oklch(0.43 0.012 110);--p-line:oklch(0.8 0.01 100);--disp:'Inter',system-ui,-apple-system,'Segoe UI',sans-serif;--mono:'JetBrains Mono',ui-monospace,SFMono-Regular,Menlo,monospace}
@@ -41,7 +42,7 @@ summary{cursor:pointer}
 </helmet>
 
 <header style="display:flex;align-items:center;justify-content:space-between;gap:12px 16px;flex-wrap:wrap;padding:16px clamp(20px,5vw,48px);max-width:1296px;margin:0 auto;box-sizing:border-box">
-  <a href="#top" style="font-family:var(--disp);font-weight:800;font-size:24px;letter-spacing:-0.03em;color:var(--ink);text-decoration:none">PaaS<span style="background:var(--acc);color:var(--on-acc);padding:0 6px;margin-left:2px;border-radius:4px">Out</span></a>
+  <a href="#top" aria-label="PaaSOut home" style="font-size:25px;color:var(--ink);text-decoration:none"><span style="font-family:'IBM Plex Sans',var(--disp);font-weight:700;letter-spacing:-0.01em;display:inline-flex;align-items:center;line-height:1">PaaS<svg viewBox="0 0 64 64" aria-hidden="true" style="width:.78em;height:.78em;margin:0 .14em;position:relative;top:.02em;flex:none"><rect width="64" height="64" rx="14" fill="#75F269"/><path d="M19 45 L44 20 M24 20 H44 V40" fill="none" stroke="#110C09" stroke-width="8"/></svg>Out</span></a>
   <nav aria-label="Main" style="display:flex;align-items:center;gap:clamp(12px,2.5vw,26px);font-size:15px">
     <a href="#how" style="color:var(--ink);text-decoration:none">How it works</a>
     <a href="#safe" style="color:var(--ink);text-decoration:none">Is it safe?</a>
@@ -420,7 +421,7 @@ Next: a person approves it, then <span style="color:var(--acc)">paasout apply</s
 <footer style="padding:clamp(40px,6vw,72px) clamp(20px,5vw,48px)">
   <div style="max-width:1200px;margin:0 auto;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:32px;font-size:15px">
     <div>
-      <div style="font-family:var(--disp);font-weight:800;font-size:22px;letter-spacing:-0.03em;margin-bottom:8px">PaaSOut</div>
+      <div style="font-size:22px;margin-bottom:8px"><span style="font-family:'IBM Plex Sans',var(--disp);font-weight:700;letter-spacing:-0.01em;display:inline-flex;align-items:center;line-height:1">PaaS<svg viewBox="0 0 64 64" aria-hidden="true" style="width:.78em;height:.78em;margin:0 .14em;position:relative;top:.02em;flex:none"><rect width="64" height="64" rx="14" fill="#75F269"/><path d="M19 45 L44 20 M24 20 H44 V40" fill="none" stroke="#110C09" stroke-width="8"/></svg>Out</span></div>
       <p style="margin:0;color:var(--mut)">Free and open source.<br>Apache-2.0.</p>
     </div>
     <nav aria-label="Project" style="display:grid;gap:8px;align-content:start">
