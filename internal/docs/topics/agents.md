@@ -36,7 +36,7 @@ person's approval, apply and verify.
 | `remove` | Takes an app off a server | Only after a person runs `paasout approve --remove <app> --server <name>` |
 
 - `approve` is never an MCP tool. An agent can't approve, and `--yes` is ignored over MCP.
-- If `apply`, `cutover` or `remove` returns NEEDS_APPROVAL, show the person the plan summary and
+- If `apply`, `cutover` or `remove` returns [NEEDS_APPROVAL](/docs/troubleshooting/#needs-approval), show the person the plan summary and
   the `approve` command from the hint. When they've run it, call the tool again.
 - A plan has a `plan_id`, a hash of its inputs. `apply` recomputes it and refuses with PLAN_STALE
   if anything changed: run `plan` again, and the person approves the new plan.

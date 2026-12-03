@@ -31,8 +31,8 @@ Approve it in one of these ways:
 - `paasout mcp --approve=auto` (explicit opt-in: the agent may apply without asking).
 
 `apply` recomputes the plan from its inputs (source, env file keys, server state) and refuses
-with PLAN_STALE if the `plan_id` changed. It also refuses a plan with blockers (BLOCKED) or with
-secrets still missing (MISSING_SECRETS).
+with [PLAN_STALE](/docs/troubleshooting/#plan-stale) if the `plan_id` changed. It also refuses a plan with blockers ([BLOCKED](/docs/troubleshooting/#blocked)) or with
+secrets still missing ([MISSING_SECRETS](/docs/troubleshooting/#missing-secrets)).
 
 ## What an approval covers, and for how long
 
@@ -67,11 +67,11 @@ secrets still missing (MISSING_SECRETS).
 
 `--yes` on `apply`, `cutover` and `remove` is CLI only: over MCP it's ignored, and a person
 approves with `paasout approve`. `approve` is never offered over MCP: approving is the step a
-person keeps. Off a terminal, `approve` refuses (NEEDS_TERMINAL) unless you pass `--yes` as the
+person keeps. Off a terminal, `approve` refuses ([NEEDS_TERMINAL](/docs/troubleshooting/#needs-terminal)) unless you pass `--yes` as the
 person approving.
 
 ## When a command refuses
 
 `apply`, `cutover` and `remove` refuse with an error code and exit code when an approval is
-missing (NEEDS_APPROVAL, exit 3), the plan changed (PLAN_STALE, exit 4) or the plan is blocked
-(BLOCKED or MISSING_SECRETS, exit 5). Every code and its fix: `paasout docs troubleshooting`.
+missing ([NEEDS_APPROVAL](/docs/troubleshooting/#needs-approval), exit 3), the plan changed ([PLAN_STALE](/docs/troubleshooting/#plan-stale), exit 4) or the plan is blocked
+([BLOCKED](/docs/troubleshooting/#blocked) or [MISSING_SECRETS](/docs/troubleshooting/#missing-secrets), exit 5). Every code and its fix: `paasout docs troubleshooting`.

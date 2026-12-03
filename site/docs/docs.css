@@ -11,6 +11,7 @@ body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--disp);font
 a{color:var(--acc-ink)}a:hover{color:var(--ink)}
 :focus-visible{outline:2px solid var(--acc-ink);outline-offset:2px;border-radius:3px}
 code,kbd,pre{font-family:var(--mono);font-variant-ligatures:none;font-feature-settings:'calt' 0,'liga' 0}
+.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
 .skip{position:absolute;left:-9999px;top:8px;background:var(--acc);color:var(--on-acc);padding:8px 12px;border-radius:6px;z-index:50}.skip:focus{left:8px}
 
 /* Header */
@@ -105,6 +106,8 @@ kbd{font-size:11.5px;line-height:1;padding:3px 5px;border:1px solid var(--hair);
 .tbl td:first-child{white-space:nowrap}
 .tbl code{font-size:.85em}
 .tbl a.ref code{white-space:nowrap}
+.code-anchor{display:block;scroll-margin-top:84px}
+.tbl tr:has(.code-anchor:target) td{background:color-mix(in srgb,var(--acc) 12%,var(--bg))}
 
 /* Badges */
 .badge{display:inline-flex;align-items:center;gap:5px;font-family:var(--mono);font-size:11px;font-weight:600;letter-spacing:.03em;line-height:1;padding:4px 7px;border-radius:5px;border:1px solid var(--hair);color:var(--mut);background:var(--bg);white-space:nowrap;vertical-align:middle}

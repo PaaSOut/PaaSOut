@@ -104,7 +104,7 @@ nightly backup. The old app keeps running and writing, so small differences in t
 expected.
 
 If apply fails, fix what the error says and run the same command again. A failed apply is safe to
-repeat and keeps its approval. If it says PLAN_STALE, plan again and approve the new plan. Every
+repeat and keeps its approval. If it says [PLAN_STALE](/docs/troubleshooting/#plan-stale), plan again and approve the new plan. Every
 error and its fix: `paasout docs troubleshooting`.
 
 ### 6. Verify on the preview URL

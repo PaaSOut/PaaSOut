@@ -196,7 +196,19 @@ class Converter:
         head = cells(rows[0])
         body = [cells(r) for r in rows[2:]] if len(rows) > 1 and re.match(r"^\s*\|?[\s:|-]+\|?\s*$", rows[1]) else [cells(r) for r in rows[1:]]
         h = "<thead><tr>%s</tr></thead>" % "".join("<th>%s</th>" % self.inline(c) for c in head)
-        b = "".join("<tr>%s</tr>" % "".join("<td>%s</td>" % self.inline(c) for c in r) for r in body)
+        def cell(i, c):
+            # A row that starts with error codes (`PLAN_STALE`) gets an anchor per code, so
+            # other pages can link to /docs/troubleshooting/#plan-stale.
+            anchors = ""
+            if i == 0 and re.match(r"^`[A-Z][A-Z_]*`(, `[A-Z][A-Z_]*`)*$", c):
+                for code in re.findall(r"`([A-Z][A-Z_]*)`", c):
+                    cid = code.lower().replace("_", "-")
+                    if cid not in self.seen_ids:
+                        self.seen_ids.add(cid)
+                        anchors += '<span class="code-anchor" id="%s"></span>' % cid
+            return "<td>%s%s</td>" % (anchors, self.inline(c))
+
+        b = "".join("<tr>%s</tr>" % "".join(cell(i, c) for i, c in enumerate(r)) for r in body)
         return '<div class="tbl"><table>%s<tbody>%s</tbody></table></div>' % (h, b)
 
     def code(self, lines):
@@ -495,6 +507,7 @@ def page(title, description, url, slug, order, main, toc_html, social, assets, h
     body.append("</div>")
     body.append(footer())
     body.append(search_dialog())
+    body.append('<div class="sr-only" role="status" aria-live="polite" id="live"></div>')  # announces "Copied"
     body.append('<script src="/docs/search-index.js?v=%s" defer></script>\n<script src="/docs/docs.js?v=%s" defer></script>' % (assets["index"], assets["js"]))
     body.append("</body>\n</html>\n")
     return "\n".join(body)
