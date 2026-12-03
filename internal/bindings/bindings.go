@@ -82,7 +82,7 @@ func Resolve(ctx Context, name string) (string, bool) {
 			}
 			return "http://" + host + ":" + strconv.Itoa(port), true
 		case "PUBLIC_URL":
-			return ctx.AppURL, ctx.AppURL != ""
+			return publicURL(ctx, c)
 		case "COMMIT_HASH":
 			return CommitHash, true
 		}
@@ -117,6 +117,24 @@ func Resolve(ctx Context, name string) (string, bool) {
 		}
 	}
 	return "", false
+}
+
+// publicURL is where a component answers, as App Platform's ${<component>.PUBLIC_URL}: its first
+// route's domain (or the app's URL) plus the route's path.
+func publicURL(ctx Context, c *model.Component) (string, bool) {
+	if len(c.Routes) == 0 {
+		return ctx.AppURL, ctx.AppURL != ""
+	}
+	r := c.Routes[0]
+	p := strings.TrimSuffix(r.Path, "/")
+	if r.Domain != "" {
+		scheme := "https://"
+		if strings.HasPrefix(ctx.AppURL, "http://") {
+			scheme = "http://"
+		}
+		return scheme + r.Domain + p, true
+	}
+	return strings.TrimSuffix(ctx.AppURL, "/") + p, ctx.AppURL != ""
 }
 
 // Known reports whether the name is a binding this package understands at all.
