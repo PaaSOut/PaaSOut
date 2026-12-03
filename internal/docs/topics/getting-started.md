@@ -86,6 +86,14 @@ Opt out part by part with `--keep NAME` (repeat it; names as `paasout analyze` l
 Every analyze and plan lists each component and database as moving or staying, with the flag
 that changes it.
 
+## Leave features out
+
+`--skip NAME` on `plan` leaves out something PaaSOut would add on the server:
+
+- `volumes`: persistent volumes at the paths the app used on its platform (Render disks, Fly and
+  Railway volumes, Compose volumes). Skip them when the files moved to object storage; otherwise
+  files written there are lost on every redeploy.
+
 ## Savings
 
 Plans show what the app costs today (App Platform's own prices, or `--current-cost` with your bill)

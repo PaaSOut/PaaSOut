@@ -219,6 +219,28 @@ user that can restore a full dump:
   (its superuser), MySQL as root (a generated root password in `generated.env`). Restart:
   `bin/kamal app boot`.
 
+## Persistent volumes
+
+A Render disk, Fly volume, Railway volume or Compose volume (or host directory the service
+writes to) becomes a volume on the server, mounted at the same path. Deploys and rollbacks keep
+it. Components that named the same volume share it; a volume is `<app>-<volume>`:
+
+- **compose**: a named Docker volume `<app>-<volume>` in the app's Compose project. Deploys never
+  remove it (only `docker compose down -v` would).
+- **coolify**: a persistent storage on each application (`POST /applications/<uuid>/storages`,
+  type `persistent`): the Docker volume `<app>-<volume>`. One that's already at the path is kept.
+- **dokploy**: a volume mount on each application (`mounts.create`, type `volume`): the Docker
+  volume `<app>-<volume>`. One that's already at the path is kept.
+- **kamal**: the host directory `/opt/paasout/volumes/<app>/<volume>`, as `--volume` in the
+  role's `options` (jobs run in the primary role, with its volumes). It's created by root: if
+  the app runs as another user, `chown` it once.
+- **dokku**: `storage:ensure-directory <app>-<volume>` (owned by Dokku's default user, 32767) and
+  `storage:mount` of `/var/lib/dokku/data/storage/<app>-<volume>`, which reaches every process.
+
+The volumes start empty: the data isn't copied. The plan's gotchas give, for each volume, the
+command that archives it on the old platform and the one that restores it on the server. With
+`--skip volumes` nothing is mounted (for files you moved to object storage).
+
 ## Moving between runtimes
 
 A plan for an app already on the server with another runtime is blocked; deploy a copy with

@@ -47,3 +47,13 @@ database and isn't moved: it stays where it is, CDN included, and the app keeps 
 
 **Backups:** databases PaaSOut runs on the server (moved or dev Postgres and MySQL) get a nightly
 backup, optionally copied to a bucket: see `paasout docs backups` (restore steps included).
+
+## Files on disks and volumes
+
+A platform's persistent disk or volume (Render disks, Fly and Railway volumes, Compose volumes)
+is mounted on the server at the same path, so uploads and SQLite files survive redeploys (see
+`paasout docs runtimes`). Its files are NOT copied: the volume starts empty. The plan's gotchas
+give the two commands for each one, to run with the old app's writes stopped, just before DNS
+changes: one archives the volume on the old platform (`fly ssh console ... tar`, `railway ssh`,
+`ssh` to the Render service, `docker run -v ... tar` on the old host), the other restores it on
+the server. If a disk was sized larger than the server's free disk, the plan says so.

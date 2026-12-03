@@ -11,6 +11,7 @@
       paasout.json                     what the app is (for capacity and clash checks)
       src/                             git checkouts used for builds
       releases.log                     one line per deploy
+    Docker volume <app>-<volume>       a persistent volume (uploads, SQLite), kept across deploys
 
     /opt/paasout/backups/<app>/          nightly database dumps (paasout docs backups)
 

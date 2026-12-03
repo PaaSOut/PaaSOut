@@ -56,8 +56,10 @@ with `--current-cost`. A typical small app (web, workers, database, file storage
 
 Workers, pre-deploy jobs (migrations), scheduled jobs (cron), bindable variables
 (`${_self.COMMIT_HASH}`, `${db.DATABASE_URL}`, ...), health checks, path routes, dev databases,
-buildpack apps (Cloud Native Buildpacks), static sites, custom domains with automatic HTTPS, and
-several apps sharing one server with capacity and clash checks. `paasout gotchas` lists every
+buildpack apps (Cloud Native Buildpacks), static sites, custom domains with automatic HTTPS,
+persistent disks and volumes (mounted at the same path on the server and kept across deploys, with
+the commands to copy their files across), and several apps sharing one server with capacity and
+clash checks. `paasout gotchas` lists every
 rule it checks, from managed databases on private networks to apps that call the PaaS's own API.
 
 ### Database backups
