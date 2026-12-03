@@ -53,6 +53,10 @@ PaaSOut never changes these on a server it didn't create. `paasout servers inspe
 for an existing server say whether security updates are automatic and whether SSH accepts
 passwords, with the commands to change each.
 
+When the platform deployed on every push, the compose runtime keeps doing it: the server checks
+the branch every minute and redeploys when it moves (`paasout docs runtimes`). `--skip
+deploy-on-push` on `plan` leaves it out.
+
 ## Many apps on one server
 
 Move the first app with `--new --server apps-1`; move the next ones with `--server apps-1`.

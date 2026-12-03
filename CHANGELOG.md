@@ -35,6 +35,10 @@ First public release.
 - **Persistent volumes:** Render disks, Fly and Railway volumes and Compose volumes are mounted
   at the same path on the server with every runtime and kept across deploys and rollbacks; the
   plan gives the commands that copy their files across. `--skip volumes` leaves them out.
+- **Deploy on push:** when the platform deployed on every push, the compose runtime keeps doing
+  it: a cron job checks the branch every minute and runs deploy.sh when it moves, one deploy at a
+  time, without retrying a commit that failed (`--skip deploy-on-push` leaves it out). Coolify
+  and Dokploy get their own auto-deploy turned on.
 - **Safety:** secrets never shown or logged; failed deploys roll back (compose); the old platform
   is never touched.
 - **Agents:** every command is an MCP tool (`paasout mcp`), with JSON results, next steps and

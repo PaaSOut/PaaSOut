@@ -13,7 +13,7 @@ refuses to put Compose next to Coolify, Coolify next to Dokploy, and so on.
 | Dev databases | Compose services | Coolify databases | Dokploy databases |
 | Cron jobs | `/etc/cron.d` | Coolify scheduled tasks | Dokploy schedules |
 | Pre-deploy jobs | before the new containers start | Coolify post-deployment command | `docker exec` after the deploy PaaSOut starts |
-| Deploy on push | generated GitHub Action | Coolify, once GitHub has its webhook | Dokploy, once GitHub has its webhook |
+| Deploy on push | the server checks the branch every minute | Coolify, once GitHub has its webhook | Dokploy, once GitHub has its webhook |
 | Dashboard | none | port 8000 | port 3000 |
 
 ## compose (default)
@@ -21,6 +21,17 @@ refuses to put Compose next to Coolify, Coolify next to Dokploy, and so on.
 Plain files, nothing to log in to: one Compose project per app and one shared Caddy with
 automatic HTTPS. Redeploy with `/opt/paasout/apps/<app>/deploy.sh`. See `paasout docs
 server-layout`.
+
+Deploy on push: when the platform deployed on every push to the branch (App Platform
+`deploy_on_push`, Render auto-deploy, Railway, Vercel), `/etc/cron.d/paasout-<app>-autodeploy`
+runs the app's `autodeploy.sh` every minute. It asks the git host for the branch's head
+(`git ls-remote`, with `PAASOUT_GIT_TOKEN` for a private GitHub repo) and runs deploy.sh when it
+differs from the deployed commit. Nothing listens on the server and no new key is needed. One
+deploy runs at a time (deploy.sh holds `deploy.lock`; a check during a deploy waits for the next
+minute), and a commit whose deploy failed isn't retried until the next push. The log is
+`autodeploy.log` in the app's directory, cut back when it passes 1 MB. Heroku's API and
+railway.json don't say whether pushes deployed, so for those it stays off (analyze says so).
+`--skip deploy-on-push` on `plan` leaves it out, and removes it from an app that had it.
 
 ## coolify
 
@@ -160,6 +171,8 @@ Heroku-style PaaS. Afterwards it's an ordinary Dokku app: `dokku ps:report <app>
   built from a different source than the main one, routes' path prefixes, extra services' routes,
   `${component.PRIVATE_URL}` bindings (they must come from the env file).
 - **Redeploy**: `ssh <server> /opt/paasout/apps/<app>/deploy.sh`, or the generated GitHub Action.
+  Nothing watches the repo: a plain `git push dokku` deploys, but without the generated app.json
+  and Procfile.
 
 ## Kamal
 
@@ -194,8 +207,9 @@ from a laptop or CI later.
   `kamal setup`; passwords generated on the server and passed as aliased secrets.
 - **Not carried over** (`NOT-MIGRATED.md`, plan warning): static sites, components built from a
   different source, more than one instance per role, `${component.PRIVATE_URL}` bindings.
-- **Redeploy**: `ssh <server> /opt/paasout/apps/<app>/deploy.sh` (fetch, `kamal setup`), or the
-  generated GitHub Action. Rollback: `bin/kamal rollback <commit>`.
+- **Redeploy**: `ssh <server> /opt/paasout/apps/<app>/deploy.sh` (fetch, `kamal setup`), `kamal
+  deploy` from your checkout with the generated config, or the generated GitHub Action. Nothing
+  watches the repo. Rollback: `bin/kamal rollback <commit>`.
 
 ## Data moves (`--databases move`)
 

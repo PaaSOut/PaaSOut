@@ -11,10 +11,13 @@
       paasout.json                     what the app is (for capacity and clash checks)
       src/                             git checkouts used for builds
       releases.log                     one line per deploy
-    Docker volume <app>-<volume>       a persistent volume (uploads, SQLite), kept across deploys
+      release/commits                  the commits the running release was built from
+      autodeploy.sh, autodeploy.log    deploy on push: checks the branch every minute
+    Docker volume <app>--<volume>      a persistent volume (uploads, SQLite), kept across deploys
 
     /opt/paasout/backups/<app>/          nightly database dumps (paasout docs backups)
 
 Redeploy: `ssh <server> /opt/paasout/apps/<app>/deploy.sh`. Logs: `docker compose logs -f` in
-the app's directory. Scheduled jobs: `/etc/cron.d/paasout-<app>`. Docker network: `paasout`.
+the app's directory. Scheduled jobs: `/etc/cron.d/paasout-<app>`;
+deploy on push: `/etc/cron.d/paasout-<app>-autodeploy`. Docker network: `paasout`.
 Nothing here depends on PaaSOut staying installed.
