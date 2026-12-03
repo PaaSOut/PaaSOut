@@ -12,6 +12,22 @@ The server also offers every docs topic as a resource (`paasout://docs/<topic>`)
 catalog (`paasout://gotchas`), and a `migrate-app` prompt that walks through analyze, plan, a
 person's approval, apply and verify.
 
+## Claude Code plugin
+
+In Claude Code, the PaaSOut plugin adds the MCP server and a skill, `move-app-off-paas`, that
+walks the whole move: analyze, the env file, plan, the person's approval, apply, verify, cutover,
+DNS and rollback. In a Claude Code session:
+
+    /plugin marketplace add hillelcoren/paasout
+    /plugin install paasout@paasout
+
+Or from your shell: `claude plugin install paasout --marketplace hillelcoren/paasout`.
+
+The skill starts when someone asks to move an app off App Platform, Heroku, Render, Railway, Fly
+or Vercel, or to cut their hosting bill; `/paasout:migrate` starts it by hand. The plugin runs
+`paasout mcp`, so the `paasout` binary must be on your `PATH` (`paasout docs install`). Use the
+plugin or `claude mcp add`, not both.
+
 ## Inputs and results
 
 - **Tool names** are the command names with underscores: `servers inspect` is `servers_inspect`.

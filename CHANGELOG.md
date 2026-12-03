@@ -46,5 +46,7 @@ First public release.
 - **Safety:** secrets never shown or logged; failed deploys roll back (compose); the old platform
   is never touched.
 - **Agents:** every command is an MCP tool (`paasout mcp`), with JSON results, next steps and
-  structured errors.
+  structured errors. A Claude Code plugin (`/plugin install paasout --marketplace
+  hillelcoren/paasout`) adds the MCP server and a skill that walks an agent through the move,
+  from analyze to cutover.
 - **Install:** the install script, `brew install hillelcoren/tap/paasout`, or `go install`.

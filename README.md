@@ -90,6 +90,19 @@ always stays where it is, with its CDN; the app keeps the same credentials.
 
 ## For agents
 
+In Claude Code, install the PaaSOut plugin: the MCP server plus a skill that walks the move from
+analyze to cutover (ask "move my Heroku app to my server", or type `/paasout:migrate`):
+
+```text
+/plugin marketplace add hillelcoren/paasout
+/plugin install paasout@paasout
+```
+
+Or from your shell: `claude plugin install paasout --marketplace hillelcoren/paasout`. The plugin
+runs `paasout mcp`, so the `paasout` binary must be on your `PATH` (see Install below).
+
+Any MCP client, or Claude Code without the plugin:
+
 ```sh
 claude mcp add paasout -- paasout mcp
 ```
