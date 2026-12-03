@@ -36,6 +36,9 @@ paasout plan ../blog/.do/app.yaml --server apps-1 --env-file blog.env
 - **Plain files.** `paasout export` shows exactly what goes on the server: `compose.yml`, a
   `Caddyfile`, a readable `deploy.sh` (or the Coolify, Dokploy, Kamal or Dokku setup). Nothing on
   the server depends on PaaSOut.
+- **A way back.** Changed your mind? `paasout remove <app> --server <name>` takes the app off the
+  server and keeps its data (databases, volumes, backups), saying where; `--delete-data` removes
+  that too. Other apps on the server are untouched.
 - **Deploys that don't stay up roll back.** With the compose runtime, a new release that
   crash-loops or doesn't answer HTTP is replaced by the previous one automatically.
 

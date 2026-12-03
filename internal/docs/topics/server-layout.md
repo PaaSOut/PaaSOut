@@ -21,3 +21,8 @@ Redeploy: `ssh <server> /opt/paasout/apps/<app>/deploy.sh`. Logs: `docker compos
 the app's directory. Scheduled jobs: `/etc/cron.d/paasout-<app>`;
 deploy on push: `/etc/cron.d/paasout-<app>-autodeploy`. Docker network: `paasout`.
 Nothing here depends on PaaSOut staying installed.
+
+`paasout remove <app> --server <name>` takes the app's routes out of the edge (Caddy checks the
+other apps' routes before the reload), runs `docker compose down`, removes its images, its cron
+files and `/opt/paasout/apps/<app>`. Its volumes, `generated.env` (the passwords those volumes
+were created with) and `/opt/paasout/backups/<app>` stay unless you pass `--delete-data`.

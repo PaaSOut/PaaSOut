@@ -98,6 +98,19 @@ that changes it.
   Railway volumes, Compose volumes). Skip them when the files moved to object storage; otherwise
   files written there are lost on every redeploy.
 
+## Changed your mind
+
+`paasout remove <app> --server <name>` takes an app off the server: its containers, routes, cron
+jobs (scheduled jobs, deploy on push, the nightly backup) and its directory go, and the inventory
+forgets it. Its data stays: databases, persistent volumes and backup dumps, and the result lists
+where each one is and how to delete it. `--delete-data` removes them too. Other apps on the
+server, the shared edge and the runtime are never touched, and nothing changes on the old platform.
+
+Removing is a person's step each time: run it in a terminal (it asks), pass `--yes`, or approve it
+for an agent with `paasout approve --remove <app> --server <name> [--delete-data]`. The approval
+covers that server, app and choice of data, and is used up when the removal succeeds. If the app's
+domains already point at the server, point them back first (`paasout docs cutover`).
+
 ## Savings
 
 Plans show what the app costs today (App Platform's own prices, or `--current-cost` with your bill)

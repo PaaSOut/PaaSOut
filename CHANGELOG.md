@@ -27,6 +27,10 @@ First public release.
   File storage (Spaces, S3, R2) always stays, CDN included.
 - **Savings:** today's cost (App Platform prices or `--current-cost`) next to the new server's;
   cutover ends with the saving, and `paasout savings <plan>` prints a short text to share it.
+- **Remove:** `paasout remove <app> --server <name>` takes an app off a server on every runtime
+  (containers, routes, cron jobs, its directory, its inventory entry), keeping its databases,
+  persistent volumes and backup dumps and listing where; `--delete-data` removes them too. A
+  person approves each removal (`paasout approve --remove`, a terminal prompt, or `--yes`).
 - **Rollback guide:** cutover lists each DNS record's old value next to the new one and says how
   to go back; `paasout docs cutover` shows how to copy newer data back to the old database.
 - **Server security:** new servers get automatic security updates (no automatic reboots) and

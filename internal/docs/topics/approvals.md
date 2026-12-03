@@ -24,6 +24,10 @@ creates, costs money or destroys runs only from an approved plan.
 - A **cutover approval** (`paasout approve <plan> --cutover`) is bound to the server (its host and
   address), the databases being copied and where they come from, and the env file. If any of them
   changes, cutover refuses and asks for a new approval. It's used up when the cutover succeeds.
+- A **removal** (`paasout approve --remove <app> --server <name> [--delete-data]`) is bound to the
+  server (its host and address), the app and whether its data goes too. Approving one that keeps
+  the data doesn't cover `--delete-data`. It's used up when `paasout remove` succeeds; a failed
+  removal keeps it for the retry.
 - `paasout servers add NAME --host ...` won't re-point an existing server name at a different host
   unless you pass `--replace` (a person's step: over MCP it's refused).
 - If a new server was created by a plan whose apply then failed, re-running that same plan works:
