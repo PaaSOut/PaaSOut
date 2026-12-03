@@ -1,7 +1,8 @@
-// Package runtimes is the registry of what migrated apps run on afterwards: plain Docker
-// Compose + Caddy now; Coolify, Dokploy, Kamal and Dokku next. A runtime turns the canonical
-// model into files (always inspectable with `paasout export`) and knows how to deploy them
-// to a server.
+// Package runtimes is the registry of what migrated apps run on afterwards (Docker Compose +
+// Caddy, Coolify, Dokploy, Kamal, Dokku). A runtime turns the canonical model into files
+// (always inspectable with `paasout export`), says what it needs on a server (PlanServer), and
+// deploys there (Deploy). Everything else — creating servers, probing them, capacity and
+// clash checks, approvals — is shared and lives in package migrate.
 package runtimes
 
 import (
@@ -9,26 +10,32 @@ import (
 	"io"
 	"sort"
 
+	"github.com/hillelcoren/paasout/internal/commands"
+	"github.com/hillelcoren/paasout/internal/gotchas"
 	"github.com/hillelcoren/paasout/internal/model"
 )
 
-// Runtime generates and deploys an app for one target runtime.
+// Runtime generates, plans and deploys an app for one target runtime.
 type Runtime interface {
 	Info() Info
+	// Generate turns the app into files. It must be deterministic: plan ids hash its output.
 	Generate(app *model.App, opts Options) (*Bundle, error)
-}
-
-// Deployer is implemented by runtimes that can deploy a bundle to a server.
-type Deployer interface {
-	Deploy(ctx context.Context, srv Server, b *Bundle, secrets map[string]string, progress func(string)) error
+	// PlanServer returns the runtime's own setup actions for this server (install the runtime,
+	// set up a proxy, ...) and findings (blockers such as a port owned by something else). It
+	// only reads. Facts is nil for a server that doesn't exist yet (a fresh Ubuntu with Docker).
+	PlanServer(s ServerState) ServerPlan
+	// Deploy puts the app on the server and starts it. It must be safe to run again, and must
+	// leave a manifest at ManifestPath(app) so later plans can see the app.
+	Deploy(ctx context.Context, d *Deployment) error
 }
 
 // Info describes a runtime.
 type Info struct {
-	Name   string `json:"name"`
-	Title  string `json:"title"`
-	Status string `json:"status"` // available, planned
-	Notes  string `json:"notes,omitempty"`
+	Name  string `json:"name"`
+	Title string `json:"title"`
+	Notes string `json:"notes,omitempty"`
+	// Needs lists env-file settings the runtime may use (e.g. COOLIFY_API_TOKEN), for docs.
+	Needs []string `json:"needs,omitempty"`
 }
 
 // Options shape the generated files.
@@ -50,17 +57,30 @@ type File struct {
 type Bundle struct {
 	Runtime string `json:"runtime"`
 	App     string `json:"app"`
-	// Dir is the app's directory on the server.
+	// Dir is the app's directory on the server (Root/apps/<app>).
 	Dir   string `json:"dir"`
 	Files []File `json:"files"`
 	// SecretKeys are the env keys whose values must be supplied at deploy time.
 	SecretKeys []string `json:"secret_keys"`
 	// Manifest summarises the app for server-level checks (capacity, clashes).
 	Manifest Manifest `json:"manifest"`
+	// Summary says in one line what deploying does, for the plan (e.g. "Builds images on the
+	// server, runs migrate first, then starts web, worker").
+	Summary string `json:"summary,omitempty"`
 }
 
+// Root is PaaSOut's directory on every server; every runtime keeps each app's files (at least
+// its paasout.json manifest) in Root/apps/<app>.
+const Root = "/opt/paasout"
+
+// AppDir is an app's directory on the server.
+func AppDir(app string) string { return Root + "/apps/" + app }
+
+// ManifestPath is where an app's manifest lives on the server.
+func ManifestPath(app string) string { return AppDir(app) + "/paasout.json" }
+
 // Manifest is stored on the server next to each app (paasout.json), so a later migration to
-// the same server can see what's already there.
+// the same server can see what's already there, whatever runtime deployed it.
 type Manifest struct {
 	App        string   `json:"app"`
 	Runtime    string   `json:"runtime"`
@@ -72,13 +92,78 @@ type Manifest struct {
 	Version    string   `json:"paasout_version"`
 }
 
+// Facts is what a read-only probe learns about a server.
+type Facts struct {
+	OS           string          `json:"os"`
+	Arch         string          `json:"arch"`
+	MemoryMB     int             `json:"memory_mb"`
+	MemoryFreeMB int             `json:"memory_available_mb"`
+	DiskFreeGB   int             `json:"disk_free_gb"`
+	Docker       string          `json:"docker,omitempty"` // version, "" if missing
+	Compose      string          `json:"compose,omitempty"`
+	Tools        map[string]bool `json:"tools"`             // git, curl, openssl, ...
+	Port80       string          `json:"port_80,omitempty"` // the process listening, if any
+	Port443      string          `json:"port_443,omitempty"`
+	// Containers are the names of running containers (at most 100).
+	Containers []string `json:"containers,omitempty"`
+	// Markers are files and commands that identify installed runtimes ("edge", "coolify",
+	// "dokploy", "dokku", "kamal-proxy").
+	Markers  map[string]bool `json:"markers,omitempty"`
+	Apps     []Manifest      `json:"apps,omitempty"` // apps PaaSOut already deployed here
+	PublicIP string          `json:"public_ip,omitempty"`
+}
+
+// Has reports whether a marker was found.
+func (f *Facts) Has(marker string) bool { return f != nil && f.Markers[marker] }
+
+// Action is one step apply will take.
+type Action struct {
+	ID     string          `json:"id"`
+	Effect commands.Effect `json:"effect"`
+	Title  string          `json:"title"`
+	Detail string          `json:"detail,omitempty"`
+}
+
+// ServerState is what PlanServer looks at.
+type ServerState struct {
+	// New is true for a server PaaSOut will create (Facts is nil then).
+	New    bool
+	Facts  *Facts
+	Bundle *Bundle
+	// Settings are the keys (never values) of PAASOUT_* and runtime settings in the env file.
+	Settings map[string]bool
+}
+
+// ServerPlan is a runtime's contribution to a plan.
+type ServerPlan struct {
+	Actions  []Action          `json:"actions"`
+	Findings []gotchas.Finding `json:"findings"`
+}
+
 // Server is a machine PaaSOut can run commands on and copy files to.
 type Server interface {
-	// Run runs a shell script on the server; output lines go to out.
+	// Run runs a bash script on the server as root; output lines go to out.
 	Run(ctx context.Context, script string, out io.Writer) error
 	// Upload writes a file on the server (absolute path), creating directories.
 	Upload(ctx context.Context, path string, content []byte, mode uint32) error
+	// Host is user@address.
 	Host() string
+}
+
+// Deployment is everything Deploy gets.
+type Deployment struct {
+	Server Server
+	Bundle *Bundle
+	// AppEnv are the app's secret values (exactly Bundle.SecretKeys).
+	AppEnv map[string]string
+	// Settings are PaaSOut and runtime settings from the env file (PAASOUT_*, COOLIFY_*, ...),
+	// never given to the app.
+	Settings map[string]string
+	// Address is the server's public IP.
+	Address string
+	// Progress reports a step; Output reports a line of remote output (redacted by the caller).
+	Progress func(step, message string)
+	Output   io.Writer
 }
 
 var registry = map[string]Runtime{}
@@ -92,24 +177,17 @@ func Get(name string) (Runtime, bool) {
 	return r, ok
 }
 
-var planned = []Info{
-	{Name: "coolify", Title: "Coolify", Status: "planned", Notes: "Installs Coolify on the server and creates the app through its API; keeps deploy-on-push and a web UI."},
-	{Name: "dokploy", Title: "Dokploy", Status: "planned"},
-	{Name: "kamal", Title: "Kamal", Status: "planned"},
-	{Name: "dokku", Title: "Dokku", Status: "planned"},
-}
-
-// All lists every runtime, available ones first.
+// All lists every runtime, by name.
 func All() []Info {
 	var out []Info
 	for _, r := range registry {
 		out = append(out, r.Info())
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].Name < out[j].Name })
-	return append(out, planned...)
+	return out
 }
 
-// Names lists the available runtime names.
+// Names lists the runtime names.
 func Names() []string {
 	var out []string
 	for n := range registry {

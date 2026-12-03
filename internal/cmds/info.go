@@ -9,6 +9,7 @@ import (
 	"github.com/hillelcoren/paasout/internal/commands"
 	"github.com/hillelcoren/paasout/internal/docs"
 	"github.com/hillelcoren/paasout/internal/gotchas"
+	"github.com/hillelcoren/paasout/internal/providers"
 	"github.com/hillelcoren/paasout/internal/runtimes"
 	"github.com/hillelcoren/paasout/internal/sources"
 	"github.com/hillelcoren/paasout/internal/version"
@@ -31,7 +32,11 @@ func init() {
 			all := sources.All()
 			var b strings.Builder
 			for _, s := range all {
-				fmt.Fprintf(&b, "%s [%s] %s: %s\n", s.Name, s.Status, s.Title, strings.Join(s.Refs, " | "))
+				fmt.Fprintf(&b, "%s: %s: %s", s.Name, s.Title, strings.Join(s.Refs, " | "))
+				if len(s.TokenEnv) > 0 {
+					fmt.Fprintf(&b, " (token: %s)", s.TokenEnv[0])
+				}
+				b.WriteString("\n")
 			}
 			return &commands.Result{OK: true, Summary: strings.TrimRight(b.String(), "\n"), Data: all}, nil
 		},
@@ -43,22 +48,17 @@ func init() {
 		Input:   &noIn{},
 		Run: func(ctx context.Context, e *commands.Env, _ any) (*commands.Result, error) {
 			rts := runtimes.All()
-			providers := []map[string]string{
-				{"name": "ssh", "status": "available", "title": "Any existing server over ssh (--host user@address)"},
-				{"name": "digitalocean", "status": "available", "title": "New DigitalOcean droplet (--new; needs DIGITALOCEAN_TOKEN)"},
-				{"name": "hetzner", "status": "planned", "title": "New Hetzner Cloud server"},
-				{"name": "vultr", "status": "planned", "title": "New Vultr server"},
-			}
+			provs := providers.All()
 			var b strings.Builder
-			b.WriteString("Runtimes:\n")
+			b.WriteString("Runtimes (--runtime):\n")
 			for _, r := range rts {
-				fmt.Fprintf(&b, "  %s [%s] %s\n", r.Name, r.Status, r.Title)
+				fmt.Fprintf(&b, "  %s: %s\n", r.Name, r.Title)
 			}
-			b.WriteString("Providers:\n")
-			for _, p := range providers {
-				fmt.Fprintf(&b, "  %s [%s] %s\n", p["name"], p["status"], p["title"])
+			b.WriteString("Servers:\n  existing server: --host user@address (any Linux server you can ssh into)\n")
+			for _, p := range provs {
+				fmt.Fprintf(&b, "  new %s server: --new --provider %s (token: %s)\n", p.Title, p.Name, p.TokenEnv[0])
 			}
-			return &commands.Result{OK: true, Summary: strings.TrimRight(b.String(), "\n"), Data: map[string]any{"runtimes": rts, "providers": providers}}, nil
+			return &commands.Result{OK: true, Summary: strings.TrimRight(b.String(), "\n"), Data: map[string]any{"runtimes": rts, "providers": provs}}, nil
 		},
 	})
 

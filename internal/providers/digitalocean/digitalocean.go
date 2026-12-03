@@ -1,4 +1,4 @@
-// Package digitalocean creates droplets for PaaSOut: picks a size, makes sure the user's SSH
+// Package digitalocean creates droplets for PaaSOut: lists sizes, makes sure the user's SSH
 // key is on the account, creates the droplet with cloud-init (Docker, firewall, swap) and
 // waits until it's ready. It reads the token from DIGITALOCEAN_TOKEN and never prints it.
 // Plain REST, no SDK needed.
@@ -10,48 +10,19 @@ import (
 	"crypto/md5"
 	"encoding/base64"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"io"
 	"net/http"
 	"net/url"
-	"os"
-	"path/filepath"
-	"sort"
 	"strings"
 	"time"
 )
-
-// TokenEnv lists the env vars a token is read from, in order.
-var TokenEnv = []string{"DIGITALOCEAN_TOKEN", "DIGITALOCEAN_ACCESS_TOKEN", "DO_API_TOKEN"}
-
-// Token returns the API token from the environment.
-func Token() string {
-	for _, k := range TokenEnv {
-		if v := os.Getenv(k); v != "" {
-			return v
-		}
-	}
-	return ""
-}
-
-// ErrNoToken means no token was found.
-var ErrNoToken = errors.New("no DigitalOcean token: set DIGITALOCEAN_TOKEN (needs droplet:create, droplet:read, ssh_key:read, ssh_key:create, sizes:read)")
 
 // Client is a minimal DigitalOcean API client.
 type Client struct {
 	Token   string
 	BaseURL string // default https://api.digitalocean.com
 	HTTP    *http.Client
-}
-
-// New returns a client from the environment.
-func New() (*Client, error) {
-	t := Token()
-	if t == "" {
-		return nil, ErrNoToken
-	}
-	return &Client{Token: t}, nil
 }
 
 func (c *Client) do(ctx context.Context, method, path string, body, out any) error {
@@ -119,68 +90,12 @@ func (c *Client) Sizes(ctx context.Context) ([]Size, error) {
 	return out.Sizes, err
 }
 
-// PickSize returns the cheapest available Basic size in the region with at least memMB.
-func PickSize(sizes []Size, region string, memMB int) (Size, bool) {
-	var fit []Size
-	for _, s := range sizes {
-		if !s.Available || !strings.HasPrefix(s.Slug, "s-") || !contains(s.Regions, region) {
-			continue
-		}
-		if s.MemoryMB >= memMB {
-			fit = append(fit, s)
-		}
-	}
-	sort.Slice(fit, func(i, j int) bool { return fit[i].PriceMonthly < fit[j].PriceMonthly })
-	if len(fit) == 0 {
-		return Size{}, false
-	}
-	return fit[0], true
-}
-
-// FindSize returns a size by slug.
-func FindSize(sizes []Size, slug string) (Size, bool) {
-	for _, s := range sizes {
-		if s.Slug == slug {
-			return s, true
-		}
-	}
-	return Size{}, false
-}
-
-// RegionFor maps an App Platform region to a droplet region.
-func RegionFor(appRegion string) string {
-	m := map[string]string{"nyc": "nyc1", "ams": "ams3", "sfo": "sfo3", "sgp": "sgp1", "lon": "lon1",
-		"fra": "fra1", "tor": "tor1", "blr": "blr1", "syd": "syd1", "atl": "atl1"}
-	if r, ok := m[appRegion]; ok {
-		return r
-	}
-	if appRegion != "" && len(appRegion) > 3 {
-		return appRegion // already a droplet region
-	}
-	return "nyc1"
-}
-
 // SSHKey is an account SSH key.
 type SSHKey struct {
 	ID          int    `json:"id"`
 	Name        string `json:"name"`
 	Fingerprint string `json:"fingerprint"`
 	PublicKey   string `json:"public_key,omitempty"`
-}
-
-// LocalPublicKey finds the user's public key (explicit path, or ~/.ssh/id_ed25519.pub, id_ecdsa.pub, id_rsa.pub).
-func LocalPublicKey(path string) (keyPath, key string, err error) {
-	candidates := []string{path}
-	if path == "" {
-		home, _ := os.UserHomeDir()
-		candidates = []string{filepath.Join(home, ".ssh", "id_ed25519.pub"), filepath.Join(home, ".ssh", "id_ecdsa.pub"), filepath.Join(home, ".ssh", "id_rsa.pub")}
-	}
-	for _, p := range candidates {
-		if data, err := os.ReadFile(p); err == nil {
-			return p, strings.TrimSpace(string(data)), nil
-		}
-	}
-	return "", "", fmt.Errorf("no SSH public key found (looked for %s); create one with ssh-keygen -t ed25519, or pass --ssh-key", strings.Join(candidates, ", "))
 }
 
 // Fingerprint is DigitalOcean's MD5 fingerprint of a public key line.
@@ -323,25 +238,4 @@ func (c *Client) WaitActive(ctx context.Context, id int, every time.Duration) (*
 		case <-time.After(every):
 		}
 	}
-}
-
-// CloudInit is the droplet's first-boot setup: Docker, git/curl/openssl, a firewall that lets
-// in only ssh and web traffic, swap so builds don't run out of memory, and PaaSOut's directories.
-const CloudInit = `#cloud-config
-package_update: true
-packages: [git, curl, openssl, ufw]
-runcmd:
-  - [sh, -c, "curl -fsSL https://get.docker.com | sh"]
-  - [sh, -c, "ufw allow OpenSSH && ufw allow 80/tcp && ufw allow 443/tcp && ufw allow 443/udp && ufw --force enable"]
-  - [sh, -c, "if [ ! -f /swapfile ]; then fallocate -l 2G /swapfile && chmod 600 /swapfile && mkswap /swapfile && swapon /swapfile && echo '/swapfile none swap sw 0 0' >> /etc/fstab; fi"]
-  - [sh, -c, "mkdir -p /opt/paasout/apps /opt/paasout/edge && (docker network inspect paasout >/dev/null 2>&1 || docker network create paasout)"]
-`
-
-func contains(list []string, s string) bool {
-	for _, v := range list {
-		if v == s {
-			return true
-		}
-	}
-	return false
 }

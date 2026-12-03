@@ -17,6 +17,7 @@ import (
 
 	"github.com/hillelcoren/paasout/internal/commands"
 	"github.com/hillelcoren/paasout/internal/gotchas"
+	"github.com/hillelcoren/paasout/internal/providers"
 	"github.com/hillelcoren/paasout/internal/providers/digitalocean"
 	"github.com/hillelcoren/paasout/internal/providers/ssh"
 	"github.com/hillelcoren/paasout/internal/runtimes"
@@ -60,7 +61,7 @@ func setup(t *testing.T) (servers map[string]*fakeServer, facts map[string]*ssh.
 	t.Helper()
 	t.Setenv("PAASOUT_HOME", t.TempDir())
 	servers, facts = map[string]*fakeServer{}, map[string]*ssh.Facts{}
-	probe = func(_ context.Context, host string) (*ssh.Facts, error) {
+	probe = func(_ context.Context, host string) (*runtimes.Facts, error) {
 		if f, ok := facts[host]; ok {
 			return f, nil
 		}
@@ -80,7 +81,7 @@ func setup(t *testing.T) (servers map[string]*fakeServer, facts map[string]*ssh.
 }
 
 func readyFacts(mem int, apps ...runtimes.Manifest) *ssh.Facts {
-	return &ssh.Facts{OS: "Ubuntu 24.04", MemoryMB: mem, Docker: "28.0", Compose: "2.30", Edge: len(apps) > 0, PublicIP: "203.0.113.5",
+	return &ssh.Facts{OS: "Ubuntu 24.04", MemoryMB: mem, Docker: "28.0", Compose: "2.30", Markers: map[string]bool{"edge": len(apps) > 0}, PublicIP: "203.0.113.5",
 		Tools: map[string]bool{"git": true, "curl": true, "openssl": true}, Apps: apps}
 }
 
@@ -275,7 +276,14 @@ func TestApplyMissingSecrets(t *testing.T) {
 func TestNewServerThenAddApp(t *testing.T) {
 	servers, facts := setup(t)
 	api := fakeDO(t)
-	doClient = func() (*digitalocean.Client, error) { return &digitalocean.Client{Token: "t", BaseURL: api.URL}, nil }
+	t.Setenv("DIGITALOCEAN_TOKEN", "t")
+	getProvider = func(name string) (providers.Provider, bool) {
+		if name == "digitalocean" {
+			return digitalocean.Provider{BaseURL: api.URL}, true
+		}
+		return providers.Get(name)
+	}
+	t.Cleanup(func() { getProvider = providers.Get })
 	key := filepath.Join(t.TempDir(), "id.pub")
 	_ = os.WriteFile(key, []byte("ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl me@laptop\n"), 0o600)
 
@@ -290,7 +298,7 @@ func TestNewServerThenAddApp(t *testing.T) {
 	if ids := actionIDs(p); ids != "ssh-key,create-server,edge,upload,deploy" {
 		t.Errorf("actions %s", ids)
 	}
-	if p.Actions[1].Effect != commands.EffectCostsMoney || !strings.Contains(p.Actions[1].Title, "$24.00/month") {
+	if p.Actions[1].Effect != commands.EffectCostsMoney || !strings.Contains(p.Actions[1].Title, "$24.00/month") || p.Target.SSHUser != "root" {
 		t.Errorf("create action %+v", p.Actions[1])
 	}
 	env, _ := testEnv()

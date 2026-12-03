@@ -134,21 +134,7 @@ func lastLine(s string) string {
 }
 
 // Facts is what a read-only probe learns about a server.
-type Facts struct {
-	OS           string              `json:"os"`
-	Arch         string              `json:"arch"`
-	MemoryMB     int                 `json:"memory_mb"`
-	MemoryFreeMB int                 `json:"memory_available_mb"`
-	DiskFreeGB   int                 `json:"disk_free_gb"`
-	Docker       string              `json:"docker,omitempty"` // version, "" if missing
-	Compose      string              `json:"compose,omitempty"`
-	Tools        map[string]bool     `json:"tools"` // git, curl, openssl
-	Edge         bool                `json:"paasout_edge"`
-	Port80       string              `json:"port_80,omitempty"` // the process listening, if any
-	Port443      string              `json:"port_443,omitempty"`
-	Apps         []runtimes.Manifest `json:"apps,omitempty"` // apps PaaSOut already deployed here
-	PublicIP     string              `json:"public_ip,omitempty"`
-}
+type Facts = runtimes.Facts
 
 // probeScript only reads. Its output is KEY=VALUE lines plus one MANIFEST= line per app.
 const probeScript = `
@@ -160,7 +146,12 @@ echo "DISK=$(df -BG --output=avail / 2>/dev/null | tail -1 | tr -dc 0-9)"
 echo "DOCKER=$(docker version --format '{{.Server.Version}}' 2>/dev/null)"
 echo "COMPOSE=$(docker compose version --short 2>/dev/null)"
 for t in git curl openssl; do command -v $t >/dev/null && echo "TOOL_$t=1"; done
-[ -f /opt/paasout/edge/compose.yml ] && echo "EDGE=1"
+[ -f /opt/paasout/edge/compose.yml ] && echo "MARK_edge=1"
+[ -d /data/coolify/source ] && echo "MARK_coolify=1"
+[ -d /etc/dokploy ] && echo "MARK_dokploy=1"
+command -v dokku >/dev/null && echo "MARK_dokku=1"
+docker ps --format '{{.Names}}' 2>/dev/null | head -100 | sed 's/^/CONTAINER=/'
+docker ps --format '{{.Names}}' 2>/dev/null | grep -qx kamal-proxy && echo "MARK_kamal-proxy=1"
 p80=$(ss -ltnpH 'sport = :80' 2>/dev/null | sed -n 's/.*users:(("\([^"]*\)".*/\1/p' | head -1)
 p443=$(ss -ltnpH 'sport = :443' 2>/dev/null | sed -n 's/.*users:(("\([^"]*\)".*/\1/p' | head -1)
 echo "P80=$p80"; echo "P443=$p443"
@@ -180,7 +171,7 @@ func (s Server) Probe(ctx context.Context) (*Facts, error) {
 
 // ParseProbe parses probeScript's output.
 func ParseProbe(out string) *Facts {
-	f := &Facts{Tools: map[string]bool{}}
+	f := &Facts{Tools: map[string]bool{}, Markers: map[string]bool{}}
 	sc := bufio.NewScanner(strings.NewReader(out))
 	sc.Buffer(make([]byte, 1<<20), 1<<20)
 	for sc.Scan() {
@@ -205,8 +196,10 @@ func ParseProbe(out string) *Facts {
 			f.Compose = v
 		case strings.HasPrefix(k, "TOOL_"):
 			f.Tools[strings.TrimPrefix(k, "TOOL_")] = true
-		case k == "EDGE":
-			f.Edge = true
+		case strings.HasPrefix(k, "MARK_"):
+			f.Markers[strings.TrimPrefix(k, "MARK_")] = true
+		case k == "CONTAINER":
+			f.Containers = append(f.Containers, v)
 		case k == "P80":
 			f.Port80 = v
 		case k == "P443":

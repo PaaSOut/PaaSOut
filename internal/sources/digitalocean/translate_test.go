@@ -1,6 +1,7 @@
 package digitalocean
 
 import (
+	"github.com/hillelcoren/paasout/internal/adaptertest"
 	"os"
 	"path/filepath"
 	"testing"
@@ -129,4 +130,8 @@ func TestRealSpecs(t *testing.T) {
 		}
 		t.Logf("%s: %d components, %d MB, unmapped %v", p, len(app.Components), app.TotalMemoryMB(), app.Unmapped)
 	}
+}
+
+func TestContract(t *testing.T) {
+	adaptertest.Source(t, specFile{}, filepath.Join("..", "..", "..", "testdata", "digitalocean", "laravel-multi.yaml"), "EV[1:abc:def]")
 }

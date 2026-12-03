@@ -1,0 +1,113 @@
+package compose
+
+import (
+	"context"
+	"fmt"
+	"strings"
+
+	"github.com/hillelcoren/paasout/internal/commands"
+	"github.com/hillelcoren/paasout/internal/gotchas"
+	"github.com/hillelcoren/paasout/internal/model"
+	"github.com/hillelcoren/paasout/internal/runtimes"
+	"github.com/hillelcoren/paasout/internal/secrets"
+)
+
+// otherPlatforms own ports 80/443 with their own proxy; the compose edge can't share a server
+// with them.
+var otherPlatforms = map[string]string{"coolify": "Coolify", "dokploy": "Dokploy", "dokku": "Dokku", "kamal-proxy": "Kamal"}
+
+// PlanServer adds the shared edge (once per server) and checks nothing else owns 80/443.
+func (Runtime) PlanServer(s runtimes.ServerState) runtimes.ServerPlan {
+	var plan runtimes.ServerPlan
+	f := s.Facts
+	if !f.Has("edge") {
+		for marker, name := range otherPlatforms {
+			if f.Has(marker) {
+				plan.Findings = append(plan.Findings, gotchas.Finding{Rule: "other-platform", Severity: gotchas.Blocker,
+					Title:  name + " already runs on this server",
+					Detail: name + " owns ports 80/443 here, where the compose runtime's Caddy must listen.",
+					Fix:    "Deploy with --runtime " + strings.ReplaceAll(marker, "-proxy", "") + " to add the app to " + name + ", or use another server."})
+			}
+		}
+		if f != nil {
+			for port, proc := range map[string]string{"80": f.Port80, "443": f.Port443} {
+				if proc == "" {
+					continue
+				}
+				what := proc
+				if proc == "docker-proxy" {
+					what = "A Docker container (e.g. Traefik, nginx-proxy or another platform)"
+				}
+				plan.Findings = append(plan.Findings, gotchas.Finding{Rule: "port-in-use", Severity: gotchas.Blocker, Title: "Port " + port + " is taken",
+					Detail: fmt.Sprintf("%s already listens on port %s, where the server's edge (Caddy) must listen.", what, port),
+					Fix:    "Stop it (and move its sites behind PaaSOut's Caddy), or use another server."})
+			}
+		}
+		plan.Actions = append(plan.Actions, runtimes.Action{ID: "edge", Effect: commands.EffectCreate,
+			Title: "Set up the server's shared edge: Caddy on ports 80/443 with automatic HTTPS", Detail: "Once per server; every app added later shares it."})
+	}
+	b := s.Bundle
+	plan.Actions = append(plan.Actions,
+		runtimes.Action{ID: "upload", Effect: commands.EffectCreate, Title: fmt.Sprintf("Upload %d files to %s", len(b.Files), b.Dir),
+			Detail: fmt.Sprintf("compose.yml, Caddyfile, deploy.sh, and secrets.env with %d values (never shown). Inspect them with `paasout export`.", len(b.SecretKeys))},
+		runtimes.Action{ID: "deploy", Effect: commands.EffectCreate, Title: "Build and start " + b.App, Detail: b.Summary},
+	)
+	return plan
+}
+
+// Deploy uploads the edge and the app's files and runs deploy.sh.
+func (Runtime) Deploy(ctx context.Context, d *runtimes.Deployment) error {
+	srv, b := d.Server, d.Bundle
+	d.Progress("edge", "setting up the shared edge (Caddy)")
+	for _, f := range EdgeFiles() {
+		if err := srv.Upload(ctx, Root+"/edge/"+f.Path, f.Content, f.Mode); err != nil {
+			return err
+		}
+	}
+	d.Progress("upload", fmt.Sprintf("uploading %d files to %s", len(b.Files), b.Dir))
+	for _, f := range b.Files {
+		if err := srv.Upload(ctx, b.Dir+"/"+f.Path, f.Content, f.Mode); err != nil {
+			return err
+		}
+	}
+	own := map[string]string{}
+	for k, v := range d.Settings {
+		if strings.HasPrefix(k, "PAASOUT_") {
+			own[k] = v
+		}
+	}
+	if d.Address != "" {
+		own["PAASOUT_SERVER_IP"] = d.Address
+	}
+	for name, m := range map[string]map[string]string{"secrets.env": d.AppEnv, "paasout.env": own} {
+		content, err := secrets.FormatEnvFile(m)
+		if err != nil {
+			return commands.Errorf("SECRET_FORMAT", commands.ExitUsage, "", "%v", err)
+		}
+		if err := srv.Upload(ctx, b.Dir+"/"+name, []byte(content), 0o600); err != nil {
+			return err
+		}
+	}
+	d.Progress("deploy", "building and starting "+b.App+" (this takes a few minutes the first time)")
+	return srv.Run(ctx, b.Dir+"/deploy.sh\n", d.Output)
+}
+
+func (g *gen) summary() string {
+	var long, pre []string
+	for _, c := range g.app.Components {
+		switch {
+		case c.Kind == model.KindService || c.Kind == model.KindWorker:
+			long = append(long, c.Name)
+		case c.Kind == model.KindJob && c.Trigger == model.TriggerPreDeploy:
+			pre = append(pre, c.Name)
+		}
+	}
+	s := "Builds images on the server"
+	if len(pre) > 0 {
+		s += ", runs " + strings.Join(pre, ", ") + " first"
+	}
+	if len(long) > 0 {
+		s += ", then starts " + strings.Join(long, ", ")
+	}
+	return s + "; the old platform keeps running untouched."
+}

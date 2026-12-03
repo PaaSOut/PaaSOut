@@ -27,7 +27,7 @@ import (
 
 const (
 	// Root is PaaSOut's directory on every server.
-	Root = "/opt/paasout"
+	Root = runtimes.Root
 	// Network is the Docker network shared by the edge and every app's web containers.
 	Network = "paasout"
 	// IPPlaceholder is replaced with the server's public IP by deploy.sh.
@@ -41,13 +41,14 @@ type Runtime struct{}
 
 func (Runtime) Info() runtimes.Info {
 	return runtimes.Info{
-		Name: "compose", Title: "Docker Compose + Caddy", Status: "available",
-		Notes: "Plain files on the server, one Compose project per app, one shared Caddy with automatic HTTPS. Redeploy with deploy.sh.",
+		Name: "compose", Title: "Docker Compose + Caddy",
+		Notes: "Plain files on the server, one Compose project per app, one shared Caddy with automatic HTTPS. Redeploy with deploy.sh. Nothing to install or log in to.",
+		Needs: []string{"PAASOUT_GIT_TOKEN (private repos)", "PAASOUT_REGISTRY_USER / PAASOUT_REGISTRY_PASSWORD (private images)"},
 	}
 }
 
 // AppDir is an app's directory on the server.
-func AppDir(app string) string { return Root + "/apps/" + app }
+func AppDir(app string) string { return runtimes.AppDir(app) }
 
 var nameRe = regexp.MustCompile(`[^a-z0-9-]+`)
 
@@ -147,6 +148,7 @@ func (Runtime) Generate(app *model.App, opts runtimes.Options) (*runtimes.Bundle
 	manifest, _ := json.MarshalIndent(b.Manifest, "", "  ")
 	add("paasout.json", append(manifest, '\n'), 0o644)
 	add("README.md", []byte(g.readme(b)), 0o644)
+	b.Summary = g.summary()
 	return b, nil
 }
 

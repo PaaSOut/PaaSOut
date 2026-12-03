@@ -24,7 +24,8 @@ type Report struct {
 	Databases      []model.Database         `json:"databases,omitempty"`
 	Domains        []string                 `json:"domains,omitempty"`
 	SecretKeys     []string                 `json:"secret_keys,omitempty"`
-	MissingSecrets []string                 `json:"missing_secrets,omitempty"` // only when an env file was given
+	FromSource     []string                 `json:"secrets_from_source,omitempty"` // the source reads these itself at apply
+	MissingSecrets []string                 `json:"missing_secrets,omitempty"`
 	Gotchas        []gotchas.Finding        `json:"gotchas"`
 	Counts         map[gotchas.Severity]int `json:"counts"`
 	MemoryMB       int                      `json:"memory_mb"`
@@ -78,15 +79,23 @@ func Analyze(app *model.App, runtime, repoDir string, envKeys []string, secretKe
 	if r.SecretKeys == nil {
 		r.SecretKeys = app.SecretNames()
 	}
-	if envKeys != nil {
-		have := map[string]bool{}
-		for _, k := range envKeys {
-			have[k] = true
+	have := map[string]bool{}
+	for _, k := range envKeys {
+		have[k] = true
+	}
+	readable := map[string]bool{}
+	for _, e := range app.AllEnv() {
+		if e.FromSource {
+			readable[e.Key] = true
 		}
-		for _, k := range r.SecretKeys {
-			if !have[k] {
-				r.MissingSecrets = append(r.MissingSecrets, k)
-			}
+	}
+	for _, k := range r.SecretKeys {
+		switch {
+		case have[k]:
+		case readable[k]:
+			r.FromSource = append(r.FromSource, k)
+		default:
+			r.MissingSecrets = append(r.MissingSecrets, k)
 		}
 	}
 	r.Gotchas = gotchas.Check(gotchas.Input{App: app, Runtime: runtime, RepoDir: repoDir})
@@ -140,8 +149,11 @@ func (r *Report) Text() string {
 	if len(r.SecretKeys) > 0 {
 		fmt.Fprintf(&b, "Secrets to supply (%d): %s\n", len(r.SecretKeys), strings.Join(r.SecretKeys, ", "))
 	}
+	if len(r.FromSource) > 0 {
+		fmt.Fprintf(&b, "Read from %s at apply (no env file needed, never shown) (%d): %s\n", r.Source.Kind, len(r.FromSource), strings.Join(r.FromSource, ", "))
+	}
 	if len(r.MissingSecrets) > 0 {
-		fmt.Fprintf(&b, "Missing from the env file (%d): %s\n", len(r.MissingSecrets), strings.Join(r.MissingSecrets, ", "))
+		fmt.Fprintf(&b, "Values you must supply in an env file (%d): %s\n", len(r.MissingSecrets), strings.Join(r.MissingSecrets, ", "))
 	}
 	fmt.Fprintf(&b, "Gotchas: %d blocker, %d warning, %d handled/info.\n", r.Counts[gotchas.Blocker], r.Counts[gotchas.Warning], r.Counts[gotchas.Info])
 	for _, g := range r.Gotchas {

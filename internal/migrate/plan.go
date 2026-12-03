@@ -9,12 +9,14 @@ import (
 	"net"
 	"os"
 	"regexp"
+	"sort"
 	"strings"
 	"time"
 
 	"github.com/hillelcoren/paasout/internal/commands"
 	"github.com/hillelcoren/paasout/internal/gotchas"
 	"github.com/hillelcoren/paasout/internal/model"
+	"github.com/hillelcoren/paasout/internal/providers"
 	"github.com/hillelcoren/paasout/internal/providers/digitalocean"
 	"github.com/hillelcoren/paasout/internal/providers/ssh"
 	"github.com/hillelcoren/paasout/internal/runtimes"
@@ -31,7 +33,7 @@ type Inputs struct {
 	Server   string `json:"server,omitempty"`   // inventory name (existing) or the new server's name
 	Host     string `json:"host,omitempty"`     // an existing server not yet in the inventory
 	New      bool   `json:"new,omitempty"`      // create a new server
-	Provider string `json:"provider,omitempty"` // for New: digitalocean
+	Provider string `json:"provider,omitempty"` // for New
 	Region   string `json:"region,omitempty"`
 	Size     string `json:"size,omitempty"`
 	SSHKey   string `json:"ssh_key,omitempty"` // public key path for a new server
@@ -52,15 +54,11 @@ type Target struct {
 	MemoryMB   int     `json:"memory_mb,omitempty"`
 	MonthlyUSD float64 `json:"monthly_usd,omitempty"` // new servers only
 	VPC        string  `json:"vpc,omitempty"`
+	SSHUser    string  `json:"ssh_user,omitempty"` // for new servers
 }
 
 // Action is one step apply will take.
-type Action struct {
-	ID     string          `json:"id"`
-	Effect commands.Effect `json:"effect"`
-	Title  string          `json:"title"`
-	Detail string          `json:"detail,omitempty"`
-}
+type Action = runtimes.Action
 
 // FileRef is a generated file, by hash (the content is regenerated at apply).
 type FileRef struct {
@@ -92,25 +90,29 @@ type Plan struct {
 	Actions        []Action          `json:"actions"`
 	Files          []FileRef         `json:"files"`
 	SecretKeys     []string          `json:"secret_keys,omitempty"`
+	FromSource     []string          `json:"secrets_from_source,omitempty"` // read from the source at apply
 	MissingSecrets []string          `json:"missing_secrets,omitempty"`
 	Gotchas        []gotchas.Finding `json:"gotchas"`
 	Blockers       int               `json:"blockers"`
 	Capacity       *Capacity         `json:"capacity,omitempty"`
 	PreviewURL     string            `json:"preview_url,omitempty"`
-	ServerFacts    *ssh.Facts        `json:"server_facts,omitempty"`
+	ServerFacts    *runtimes.Facts   `json:"server_facts,omitempty"`
 }
 
 // Built is a plan plus the in-memory things apply needs.
 type Built struct {
-	Plan   *Plan
-	App    *model.App
-	Bundle *runtimes.Bundle
+	Plan    *Plan
+	App     *model.App
+	Bundle  *runtimes.Bundle
+	Runtime runtimes.Runtime
 }
 
 // Planner hooks (overridable in tests).
 var (
-	probe    = func(ctx context.Context, host string) (*ssh.Facts, error) { return ssh.Server{Target: host}.Probe(ctx) }
-	doClient = func() (*digitalocean.Client, error) { return digitalocean.New() }
+	probe = func(ctx context.Context, host string) (*runtimes.Facts, error) {
+		return ssh.Server{Target: host}.Probe(ctx)
+	}
+	getProvider = providers.Get
 )
 
 // BuildPlan computes a plan. It only reads: the source, the env file's keys, the server
@@ -124,12 +126,12 @@ func BuildPlan(ctx context.Context, in Inputs, progress func(string)) (*Built, e
 	}
 	rt, ok := runtimes.Get(in.Runtime)
 	if !ok {
-		return nil, commands.Errorf("UNKNOWN_RUNTIME", commands.ExitUsage, "available: "+strings.Join(runtimes.Names(), ", ")+"; see `paasout targets`", "runtime %q isn't available yet", in.Runtime)
+		return nil, commands.Errorf("UNKNOWN_RUNTIME", commands.ExitUsage, "available: "+strings.Join(runtimes.Names(), ", ")+"; see `paasout targets`", "runtime %q isn't available", in.Runtime)
 	}
 	progress("reading " + in.Source)
 	app, err := Load(ctx, in.Source)
 	if err != nil {
-		return nil, commands.Errorf("SOURCE_UNREADABLE", commands.ExitUsage, "pass an App Platform spec (.do/app.yaml) or a repo directory containing one; see `paasout sources`", "%v", err)
+		return nil, sourceError(err)
 	}
 	bundle, err := rt.Generate(app, runtimes.Options{AppName: in.Name})
 	if err != nil {
@@ -144,27 +146,43 @@ func BuildPlan(ctx context.Context, in Inputs, progress func(string)) (*Built, e
 	p := &Plan{
 		SchemaVersion: commands.SchemaVersion, CreatedAt: time.Now().UTC(), Inputs: in,
 		App: bundle.App, Source: app.Source, Runtime: in.Runtime,
-		SecretKeys: bundle.SecretKeys, MissingSecrets: report.MissingSecrets, Gotchas: report.Gotchas,
-	}
-	if in.EnvFile == "" && len(bundle.SecretKeys) > 0 {
-		p.MissingSecrets = bundle.SecretKeys
+		SecretKeys: bundle.SecretKeys, FromSource: report.FromSource, MissingSecrets: report.MissingSecrets, Gotchas: report.Gotchas,
 	}
 	for _, f := range bundle.Files {
 		sum := sha256.Sum256(f.Content)
 		p.Files = append(p.Files, FileRef{Path: f.Path, SHA256: hex.EncodeToString(sum[:]), Bytes: len(f.Content)})
 	}
-
 	if err := resolveTarget(ctx, p, app, bundle, report, progress); err != nil {
 		return nil, err
 	}
-	addAppActions(p, app, bundle)
+	settings := map[string]bool{}
+	for _, k := range envKeys {
+		settings[k] = true
+	}
+	sp := rt.PlanServer(runtimes.ServerState{New: p.Target.New, Facts: p.ServerFacts, Bundle: bundle, Settings: settings})
+	p.Actions = append(p.Actions, sp.Actions...)
+	p.Gotchas = append(sp.Findings, p.Gotchas...)
+	sortFindings(p.Gotchas)
 	for _, g := range p.Gotchas {
 		if g.Severity == gotchas.Blocker {
 			p.Blockers++
 		}
 	}
 	p.PlanID = planID(p)
-	return &Built{Plan: p, App: app, Bundle: bundle}, nil
+	return &Built{Plan: p, App: app, Bundle: bundle, Runtime: rt}, nil
+}
+
+func sourceError(err error) error {
+	type hinter interface{ Hint() string }
+	if h, ok := err.(hinter); ok {
+		return commands.Errorf("SOURCE_UNREADABLE", commands.ExitUsage, h.Hint(), "%v", err)
+	}
+	return commands.Errorf("SOURCE_UNREADABLE", commands.ExitUsage, "pass a spec file, a repo directory, or an API reference such as do:<app-id>; `paasout sources` lists them", "%v", err)
+}
+
+func sortFindings(fs []gotchas.Finding) {
+	rank := map[gotchas.Severity]int{gotchas.Blocker: 0, gotchas.Warning: 1, gotchas.Info: 2}
+	sort.SliceStable(fs, func(i, j int) bool { return rank[fs[i].Severity] < rank[fs[j].Severity] })
 }
 
 func resolveTarget(ctx context.Context, p *Plan, app *model.App, b *runtimes.Bundle, r *Report, progress func(string)) error {
@@ -183,8 +201,7 @@ func resolveTarget(ctx context.Context, p *Plan, app *model.App, b *runtimes.Bun
 		// PaaSOut already created it (e.g. an earlier apply): plan it as the existing server it
 		// is, so every check (other apps, capacity, clashes) runs against what's really there.
 		p.Inputs.New = false
-		p.Target = Target{Server: existing.Name, Host: existing.Host, Address: existing.Address, Provider: existing.Provider,
-			Region: existing.Region, Size: existing.Size, MemoryMB: existing.MemoryMB}
+		p.Target = fromInventory(existing)
 	case in.New && existing != nil:
 		return commands.Errorf("SERVER_EXISTS", commands.ExitUsage,
 			"drop --new to add the app to it, or choose another --server name",
@@ -192,8 +209,7 @@ func resolveTarget(ctx context.Context, p *Plan, app *model.App, b *runtimes.Bun
 	case in.New:
 		return planNewServer(ctx, p, app, r, progress)
 	case existing != nil:
-		p.Target = Target{Server: existing.Name, Host: existing.Host, Address: existing.Address, Provider: existing.Provider,
-			Region: existing.Region, Size: existing.Size, MemoryMB: existing.MemoryMB}
+		p.Target = fromInventory(existing)
 	case in.Host != "":
 		name := in.Server
 		if name == "" {
@@ -210,8 +226,12 @@ func resolveTarget(ctx context.Context, p *Plan, app *model.App, b *runtimes.Bun
 	return planExistingServer(ctx, p, app, b, progress)
 }
 
+func fromInventory(s *state.Server) Target {
+	return Target{Server: s.Name, Host: s.Host, Address: s.Address, Provider: s.Provider, Region: s.Region, Size: s.Size, MemoryMB: s.MemoryMB}
+}
+
 func missingTarget() error {
-	hint := "choose where the app goes: --new [--server <name>] to create a DigitalOcean droplet, --host user@address for an existing server"
+	hint := "choose where the app goes: --new [--provider " + strings.Join(providers.Names(), "|") + "] to create a server, or --host user@address for one you have"
 	if servers, _ := state.Servers(); len(servers) > 0 {
 		var names []string
 		for _, s := range servers {
@@ -222,63 +242,79 @@ func missingTarget() error {
 	return commands.Errorf("MISSING_TARGET", commands.ExitUsage, hint, "no target server given")
 }
 
+// regionFor picks the new server's region: as given, the same DO region for App Platform apps
+// (so the droplet can join the app's VPC), or the provider's region nearest the app's.
+func regionFor(prov providers.Provider, app *model.App, explicit string) string {
+	if explicit != "" {
+		return explicit
+	}
+	if prov.Info().Name == "digitalocean" && app.Source.Kind == "digitalocean-app-platform" {
+		if r, ok := digitalocean.RegionForAppPlatform(app.Region); ok {
+			return r
+		}
+	}
+	return prov.RegionFor(providers.AreaOf(app.Region))
+}
+
 func planNewServer(ctx context.Context, p *Plan, app *model.App, r *Report, progress func(string)) error {
 	in := p.Inputs
 	if in.Provider == "" {
 		in.Provider = "digitalocean"
 		p.Inputs.Provider = in.Provider
 	}
-	if in.Provider != "digitalocean" {
-		return commands.Errorf("UNKNOWN_PROVIDER", commands.ExitUsage, "available: digitalocean (Hetzner and Vultr are planned); or use --host for any existing server", "provider %q isn't available yet", in.Provider)
+	prov, ok := getProvider(in.Provider)
+	if !ok {
+		return commands.Errorf("UNKNOWN_PROVIDER", commands.ExitUsage, "available: "+strings.Join(providers.Names(), ", ")+"; or use --host for any existing server", "no provider %q", in.Provider)
 	}
+	info := prov.Info()
 	name := in.Server
 	if name == "" {
 		name = "paasout-" + compose.Slug(app.Name)
 		p.Inputs.Server = name
 	}
-	region := in.Region
-	if region == "" {
-		region = digitalocean.RegionFor(app.Region)
-	}
-	c, err := doClient()
+	region := regionFor(prov, app, in.Region)
+	c, err := prov.Client()
 	if err != nil {
-		return commands.Errorf("NO_PROVIDER_TOKEN", commands.ExitUsage, "export DIGITALOCEAN_TOKEN=... (a token with droplet and ssh_key scopes); PaaSOut never prints it", "%v", err)
+		return commands.AsError(err)
 	}
-	progress("reading DigitalOcean droplet sizes")
+	progress("reading " + info.Title + " server sizes")
 	sizes, err := c.Sizes(ctx)
 	if err != nil {
 		return err
 	}
-	var size digitalocean.Size
-	var ok bool
+	var size providers.Size
 	if in.Size != "" {
-		if size, ok = digitalocean.FindSize(sizes, in.Size); !ok {
-			return commands.Errorf("UNKNOWN_SIZE", commands.ExitUsage, "see https://slugs.do-api.dev for size slugs, e.g. s-2vcpu-4gb", "no droplet size %q", in.Size)
+		if size, ok = providers.FindSize(sizes, in.Size); !ok {
+			return commands.Errorf("UNKNOWN_SIZE", commands.ExitUsage, "size slugs: "+info.SizeHelp, "%s has no size %q", info.Title, in.Size)
 		}
 	} else {
 		need := r.SuggestedServerMB
 		if need < 2048 {
 			need = 2048 // image builds want headroom
 		}
-		if size, ok = digitalocean.PickSize(sizes, region, need); !ok {
-			return commands.Errorf("NO_SIZE", commands.ExitUsage, "pass --size and --region explicitly", "no Basic droplet in %s has %d MB", region, need)
+		if size, ok = providers.PickSize(sizes, region, need); !ok {
+			return commands.Errorf("NO_SIZE", commands.ExitUsage, "pass --size and --region explicitly; size slugs: "+info.SizeHelp, "no shared-CPU %s size in %s has %d MB", info.Title, region, need)
 		}
 	}
-	keyPath, _, err := digitalocean.LocalPublicKey(in.SSHKey)
+	keyPath, _, err := providers.LocalPublicKey(in.SSHKey)
 	if err != nil {
 		return commands.Errorf("NO_SSH_KEY", commands.ExitUsage, "create one with `ssh-keygen -t ed25519` or pass --ssh-key path/to/key.pub", "%v", err)
 	}
 	vpc := in.VPC
-	if vpc == "" && uuidRe.MatchString(app.Extra["vpc"]) && in.Region == "" {
+	if vpc == "" && info.Name == "digitalocean" && uuidRe.MatchString(app.Extra["vpc"]) && in.Region == "" {
 		vpc = app.Extra["vpc"] // join the app's VPC so private database hosts keep working
 	}
-	p.Target = Target{Server: name, New: true, Provider: "digitalocean", Region: region, Size: size.Slug, MemoryMB: size.MemoryMB, MonthlyUSD: size.PriceMonthly, VPC: vpc}
+	p.Target = Target{Server: name, New: true, Provider: info.Name, Region: region, Size: size.Slug, MemoryMB: size.MemoryMB,
+		MonthlyUSD: size.PriceMonthly, VPC: vpc, SSHUser: info.SSHUser}
+	price := fmt.Sprintf("$%.2f/month", size.PriceMonthly)
+	if size.Currency != "" && size.Currency != "USD" {
+		price = fmt.Sprintf("about $%.2f/month (billed in %s)", size.PriceMonthly, size.Currency)
+	}
 	p.Actions = append(p.Actions,
-		Action{ID: "ssh-key", Effect: commands.EffectCreate, Title: "Make sure your SSH key is on your DigitalOcean account", Detail: keyPath + " (added only if it isn't there)"},
+		Action{ID: "ssh-key", Effect: commands.EffectCreate, Title: "Make sure your SSH key is on your " + info.Title + " account", Detail: keyPath + " (added only if it isn't there)"},
 		Action{ID: "create-server", Effect: commands.EffectCostsMoney,
-			Title:  fmt.Sprintf("Create droplet %s: %s in %s, $%.2f/month", name, size.Slug, region, size.PriceMonthly),
-			Detail: fmt.Sprintf("Ubuntu 24.04, %d MB RAM, %d vCPU, %d GB disk. First boot installs Docker, a firewall (ssh, 80, 443) and 2 GB swap. Reuses a PaaSOut droplet named %s if one exists.%s", size.MemoryMB, size.VCPUs, size.DiskGB, name, vpcNote(vpc))},
-		Action{ID: "edge", Effect: commands.EffectCreate, Title: "Set up the server's shared edge: Caddy on ports 80/443 with automatic HTTPS", Detail: "Once per server; every app added later shares it."},
+			Title:  fmt.Sprintf("Create %s server %s: %s in %s, %s", info.Title, name, size.Slug, region, price),
+			Detail: fmt.Sprintf("Ubuntu 24.04, %d MB RAM, %d vCPU, %d GB disk. First boot installs Docker, a firewall (ssh, 80, 443) and 2 GB swap. Reuses a PaaSOut server named %s if one exists.%s", size.MemoryMB, size.VCPUs, size.DiskGB, name, vpcNote(vpc))},
 	)
 	p.Capacity = &Capacity{ServerMB: size.MemoryMB, ThisAppMB: app.TotalMemoryMB(), OverheadMB: ServerOverheadMB}
 	p.Capacity.Fits = p.Capacity.ThisAppMB+ServerOverheadMB <= size.MemoryMB
@@ -305,21 +341,7 @@ func planExistingServer(ctx context.Context, p *Plan, app *model.App, b *runtime
 	} else if missing := missingTools(facts); len(missing) > 0 {
 		p.Actions = append(p.Actions, Action{ID: "install-tools", Effect: commands.EffectCreate, Title: "Install " + strings.Join(missing, ", ")})
 	}
-	if !facts.Edge {
-		for port, proc := range map[string]string{"80": facts.Port80, "443": facts.Port443} {
-			if proc != "" { // no PaaSOut edge here, so whatever listens (even a container) isn't ours
-				what := proc
-				if proc == "docker-proxy" {
-					what = "A Docker container (e.g. Traefik, nginx-proxy or another platform)"
-				}
-				p.Gotchas = append([]gotchas.Finding{{Rule: "port-in-use", Severity: gotchas.Blocker, Title: "Port " + port + " is taken",
-					Detail: fmt.Sprintf("%s already listens on port %s, where the server's edge (Caddy) must listen.", what, port),
-					Fix:    "Stop it (and move its sites behind PaaSOut's Caddy), or use another server."}}, p.Gotchas...)
-			}
-		}
-		p.Actions = append(p.Actions, Action{ID: "edge", Effect: commands.EffectCreate, Title: "Set up the server's shared edge: Caddy on ports 80/443 with automatic HTTPS", Detail: "Once per server; every app added later shares it."})
-	}
-	// Other apps on the server: capacity and clashes.
+	// Other apps on the server: capacity and clashes, whatever runtime deployed them.
 	capa := &Capacity{ServerMB: facts.MemoryMB, ThisAppMB: app.TotalMemoryMB(), OverheadMB: ServerOverheadMB}
 	mine := map[string]bool{}
 	for _, d := range b.Manifest.Domains {
@@ -328,17 +350,22 @@ func planExistingServer(ctx context.Context, p *Plan, app *model.App, b *runtime
 	for _, m := range facts.Apps {
 		if m.App == p.App {
 			p.Gotchas = append(p.Gotchas, gotchas.Finding{Rule: "app-exists", Severity: gotchas.Warning, Title: "The app is already on this server",
-				Detail: fmt.Sprintf("%s is already deployed here; applying replaces its files and redeploys it.", p.App),
+				Detail: fmt.Sprintf("%s is already deployed here (with %s); applying replaces it and redeploys.", p.App, m.Runtime),
 				Fix:    "Pass --name to deploy a second copy under another name."})
+			if m.Runtime != "" && m.Runtime != p.Runtime {
+				p.Gotchas = append(p.Gotchas, gotchas.Finding{Rule: "runtime-switch", Severity: gotchas.Blocker, Title: "The app runs on another runtime here",
+					Detail: fmt.Sprintf("%s is deployed here with %s, not %s.", p.App, m.Runtime, p.Runtime),
+					Fix:    "Use --runtime " + m.Runtime + ", or --name to deploy a separate copy."})
+			}
 			continue
 		}
 		capa.OtherApps = append(capa.OtherApps, m.App)
 		capa.OtherAppsMB += m.MemoryMB
 		for _, d := range m.Domains {
 			if mine[d] {
-				p.Gotchas = append([]gotchas.Finding{{Rule: "domain-clash", Severity: gotchas.Blocker, Title: "Domain already served on this server",
+				p.Gotchas = append(p.Gotchas, gotchas.Finding{Rule: "domain-clash", Severity: gotchas.Blocker, Title: "Domain already served on this server",
 					Detail: fmt.Sprintf("%s is already routed to app %s on this server.", d, m.App),
-					Fix:    "Remove it from one of the apps first."}}, p.Gotchas...)
+					Fix:    "Remove it from one of the apps first."})
 			}
 		}
 	}
@@ -348,7 +375,7 @@ func planExistingServer(ctx context.Context, p *Plan, app *model.App, b *runtime
 		p.Gotchas = append(p.Gotchas, gotchas.Finding{Rule: "capacity", Severity: gotchas.Warning, Title: "The server may be too small",
 			Detail: fmt.Sprintf("Apps here reserve %d MB (%d for this one) plus ~%d MB for the system, on a %d MB server. Containers are capped at their old platform sizes, so real use is often lower.",
 				capa.OtherAppsMB+capa.ThisAppMB, capa.ThisAppMB, capa.OverheadMB, capa.ServerMB),
-			Fix: "Watch `free -m` after deploy, or resize the server (on DigitalOcean: Resize, then reboot)."})
+			Fix: "Watch `free -m` after deploy, or resize the server at your provider (then reboot)."})
 	}
 	if p.Target.Address != "" {
 		p.PreviewURL = "https://" + p.App + "." + p.Target.Address + ".sslip.io"
@@ -356,28 +383,7 @@ func planExistingServer(ctx context.Context, p *Plan, app *model.App, b *runtime
 	return nil
 }
 
-func addAppActions(p *Plan, app *model.App, b *runtimes.Bundle) {
-	var long, pre []string
-	for _, c := range app.Components {
-		switch {
-		case c.Kind == model.KindService || c.Kind == model.KindWorker:
-			long = append(long, c.Name)
-		case c.Kind == model.KindJob && c.Trigger == model.TriggerPreDeploy:
-			pre = append(pre, c.Name)
-		}
-	}
-	p.Actions = append(p.Actions,
-		Action{ID: "upload", Effect: commands.EffectCreate, Title: fmt.Sprintf("Upload %d files to %s", len(b.Files), b.Dir),
-			Detail: fmt.Sprintf("compose.yml, Caddyfile, deploy.sh, and secrets.env with %d values (never shown). Inspect them with `paasout export`.", len(b.SecretKeys))},
-	)
-	detail := "Builds images on the server, then starts " + strings.Join(long, ", ")
-	if len(pre) > 0 {
-		detail = "Builds images on the server, runs " + strings.Join(pre, ", ") + " first, then starts " + strings.Join(long, ", ")
-	}
-	p.Actions = append(p.Actions, Action{ID: "deploy", Effect: commands.EffectCreate, Title: "Build and start " + p.App, Detail: detail + "; the old platform keeps running untouched."})
-}
-
-func missingTools(f *ssh.Facts) []string {
+func missingTools(f *runtimes.Facts) []string {
 	var out []string
 	for _, t := range []string{"git", "curl", "openssl"} {
 		if !f.Tools[t] {

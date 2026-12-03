@@ -1,6 +1,7 @@
 package compose
 
 import (
+	"github.com/hillelcoren/paasout/internal/adaptertest"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -215,4 +216,14 @@ func TestDeployScriptSafety(t *testing.T) {
 	if !strings.Contains(file(t, generate(t, "node-buildpack.yaml"), "Caddyfile.tmpl"), "\thandle_errors {") {
 		t.Error("error document not served")
 	}
+}
+
+func TestContract(t *testing.T) {
+	p := filepath.Join("..", "..", "..", "testdata", "digitalocean", "laravel-multi.yaml")
+	data, _ := os.ReadFile(p)
+	app, err := digitalocean.ParseSpec(data, p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	adaptertest.Runtime(t, Runtime{}, app)
 }

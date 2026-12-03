@@ -20,7 +20,6 @@ func (specFile) Info() sources.Info {
 	return sources.Info{
 		Name:    "digitalocean-spec",
 		Title:   "DigitalOcean App Platform (app spec file)",
-		Status:  "available",
 		Refs:    []string{".do/app.yaml", "path/to/repo (finds .do/app.yaml)", "app.yaml saved with: doctl apps spec get <app-id> > app.yaml"},
 		Secrets: "Spec files never hold secret values (App Platform returns them encrypted), so supply them with --env-file.",
 	}

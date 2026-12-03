@@ -23,13 +23,38 @@ type Source interface {
 	Load(ctx context.Context, ref string) (*model.App, error)
 }
 
+// SecretReader is implemented by sources that can read secret values themselves (Heroku config
+// vars, Render env vars, ...). It's called only at apply time; the values go straight to the
+// server and are never shown. Variables it can read are marked EnvVar.FromSource by Load.
+type SecretReader interface {
+	SecretValues(ctx context.Context, app *model.App) (map[string]string, error)
+}
+
+// Lister is implemented by API sources that can list the apps in an account.
+type Lister interface {
+	List(ctx context.Context) ([]AppRef, error)
+}
+
+// AppRef is one app in an account.
+type AppRef struct {
+	Ref    string `json:"ref"` // what to pass to analyze/plan, e.g. do:7f3a...
+	Name   string `json:"name"`
+	Detail string `json:"detail,omitempty"` // region, components, last deploy, ...
+}
+
 // Info describes a source for people and agents.
 type Info struct {
-	Name    string   `json:"name"`              // e.g. "digitalocean"
-	Title   string   `json:"title"`             // e.g. "DigitalOcean App Platform"
-	Status  string   `json:"status"`            // available, planned
-	Refs    []string `json:"refs"`              // accepted reference forms, as examples
-	Secrets string   `json:"secrets,omitempty"` // how secret values are obtained
+	Name  string   `json:"name"`  // e.g. "digitalocean-api"
+	Title string   `json:"title"` // e.g. "DigitalOcean App Platform (API)"
+	Refs  []string `json:"refs"`  // accepted reference forms, as examples
+	// TokenEnv lists env vars an API source reads its token from (empty for files).
+	TokenEnv []string `json:"token_env,omitempty"`
+	// TokenHelp says where to create a (read-only) token.
+	TokenHelp string `json:"token_help,omitempty"`
+	// Secrets says how secret values are obtained.
+	Secrets string `json:"secrets,omitempty"`
+	// Prefix is the reference prefix of an API source ("do", "heroku", ...), "" for files.
+	Prefix string `json:"prefix,omitempty"`
 }
 
 var registry []Source
@@ -37,25 +62,38 @@ var registry []Source
 // Register adds a source.
 func Register(s Source) { registry = append(registry, s) }
 
-// All returns every source, available ones first.
+// All returns every source, by name.
 func All() []Info {
 	var out []Info
 	for _, s := range registry {
 		out = append(out, s.Info())
 	}
-	out = append(out, planned...)
-	sort.SliceStable(out, func(i, j int) bool { return out[i].Status == "available" && out[j].Status != "available" })
+	sort.Slice(out, func(i, j int) bool { return out[i].Name < out[j].Name })
 	return out
 }
 
-// planned sources, listed so people and agents can see what's coming.
-var planned = []Info{
-	{Name: "digitalocean-api", Title: "DigitalOcean App Platform (API, read-only token)", Status: "planned", Refs: []string{"do:<app-id>"}},
-	{Name: "render", Title: "Render (API and render.yaml)", Status: "planned", Refs: []string{"render.yaml", "render:<service-id>"}},
-	{Name: "railway", Title: "Railway (API and railway.json)", Status: "planned", Refs: []string{"railway:<project-id>"}},
-	{Name: "heroku", Title: "Heroku (Platform API, app.json, Procfile)", Status: "planned", Refs: []string{"heroku:<app-name>"}},
-	{Name: "fly", Title: "Fly.io (Machines API and fly.toml)", Status: "planned", Refs: []string{"fly.toml"}},
-	{Name: "vercel", Title: "Vercel (static and Node only)", Status: "planned", Refs: []string{"vercel:<project>"}},
+// ByName returns a source by its Info name or API prefix.
+func ByName(name string) (Source, bool) {
+	for _, s := range registry {
+		if i := s.Info(); i.Name == name || (i.Prefix != "" && i.Prefix == name) {
+			return s, true
+		}
+	}
+	return nil, false
+}
+
+// For returns the source that reads ref (after resolving a directory), or nil.
+func For(ref string) Source {
+	resolved, err := resolve(ref)
+	if err != nil {
+		return nil
+	}
+	for _, s := range registry {
+		if s.Match(resolved) {
+			return s
+		}
+	}
+	return nil
 }
 
 // Load finds the source for ref and reads the app. A directory is searched for a known
@@ -80,11 +118,15 @@ func (e *UnknownError) Error() string {
 	return fmt.Sprintf("no source recognises %q", e.Ref)
 }
 
-// specFiles are looked for, in order, when ref is a directory.
-var specFiles = []string{".do/app.yaml", ".do/app.yml", ".do/deploy.template.yaml", "app.yaml"}
+// specFiles are looked for, in order, when ref is a directory. File sources add theirs with
+// RegisterSpecFile.
+var specFiles = []string{".do/app.yaml", ".do/app.yml", ".do/deploy.template.yaml"}
+
+// RegisterSpecFile adds a file name (relative to a repo root) that marks a source's input.
+func RegisterSpecFile(name string) { specFiles = append(specFiles, name) }
 
 func resolve(ref string) (string, error) {
-	if strings.Contains(ref, ":") && !strings.HasPrefix(ref, "/") && !filepath.IsAbs(ref) && !strings.HasPrefix(ref, ".") {
+	if IsAPIRef(ref) {
 		return ref, nil // an API reference such as do:<id>
 	}
 	st, err := os.Stat(ref)
@@ -101,4 +143,14 @@ func resolve(ref string) (string, error) {
 		}
 	}
 	return "", &UnknownError{Ref: ref}
+}
+
+// IsAPIRef reports whether ref looks like prefix:id (not a path).
+func IsAPIRef(ref string) bool {
+	prefix, _, ok := strings.Cut(ref, ":")
+	if !ok || prefix == "" || strings.ContainsAny(prefix, "/\\.") || filepath.IsAbs(ref) {
+		return false
+	}
+	_, err := os.Stat(ref)
+	return err != nil
 }

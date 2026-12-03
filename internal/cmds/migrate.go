@@ -15,10 +15,6 @@ import (
 	"github.com/hillelcoren/paasout/internal/migrate"
 	"github.com/hillelcoren/paasout/internal/runtimes"
 	"github.com/hillelcoren/paasout/internal/state"
-
-	// Adapters register themselves.
-	_ "github.com/hillelcoren/paasout/internal/runtimes/compose"
-	_ "github.com/hillelcoren/paasout/internal/sources/digitalocean"
 )
 
 type analyzeIn struct {

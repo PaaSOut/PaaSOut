@@ -158,6 +158,9 @@ type EnvVar struct {
 	Scope  EnvScope `json:"scope,omitempty"`
 	// Bindings are the ${...} references inside Value, e.g. "_self.COMMIT_HASH", "db.DATABASE_URL".
 	Bindings []string `json:"bindings,omitempty"`
+	// FromSource is true when the source can read this secret's value itself at apply time
+	// (e.g. Heroku config vars), so the user needn't put it in an env file.
+	FromSource bool `json:"from_source,omitempty"`
 }
 
 // InBuild reports whether the variable is needed at build time.
