@@ -173,7 +173,9 @@ func (g *gen) writeDatabases(w func(string, ...any)) {
 	}
 	w("")
 	w("# Dev databases: official plugins, linked over a private Docker network. Their output (which")
-	w("# includes the connection URL) is discarded so no password lands in a log.")
+	w("# includes the connection URL) is discarded so no password lands in a log. Service names are")
+	w("# <app>-<database>, which two apps can share (blog + main-db, blog-main + db): a service is")
+	w("# linked only when this app created it (listed in dokku-services) or already links it.")
 	w(`dsn() { # prefix url: split a service URL into the parts the app's variables use`)
 	w(`  local u=$2 rest cred hp hostport db`)
 	w(`  rest=${u#*://}; cred=${rest%%%%@*}; hp=${rest#*@}; hostport=${hp%%%%/*}; db=${hp#*/}; [ "$db" = "$hp" ] && db=""`)
@@ -201,9 +203,13 @@ func (g *gen) writeDatabases(w func(string, ...any)) {
 		}
 		w(`if ! dokku %s:exists %s >/dev/null 2>&1; then`, s.Plugin, shq(s.Service))
 		w(`  log "creating the %s database %s"`, s.Plugin, s.Service)
+		w(`  echo %s >> dokku-services`, shq(s.Plugin+" "+s.Service))
 		w(`  %s >/dev/null 2>&1 || fail "creating %s failed; run '%s' on the server to see why"`, create, s.Service, strings.ReplaceAll(create, "'", ""))
 		w("fi")
-		w(`dokku %s:linked %s "$APP" >/dev/null 2>&1 || %s >/dev/null 2>&1 || fail "linking %s to $APP failed"`, s.Plugin, shq(s.Service), link, s.Service)
+		w(`if ! dokku %s:linked %s "$APP" >/dev/null 2>&1; then`, s.Plugin, shq(s.Service))
+		w(`  grep -qxF %s dokku-services 2>/dev/null || fail "Dokku's %s service %s already exists and this app didn't create it (another app's database?), so PaaSOut won't link it to $APP. Rename the database or the app (--name) and plan again."`, shq(s.Plugin+" "+s.Service), s.Plugin, s.Service)
+		w(`  %s >/dev/null 2>&1 || fail "linking %s to $APP failed"`, link, s.Service)
+		w("fi")
 		w(`dsn %s "$(dokku %s:info %s --dsn)"`, s.Var, s.Plugin, shq(s.Service))
 	}
 }
