@@ -68,10 +68,16 @@ func Cutover(ctx context.Context, e *commands.Env, p *Plan) (*CutoverOutcome, er
 	for _, v := range values {
 		e.Redactor.Add(v)
 	}
+	settings := map[string]string{}
+	for k, v := range values {
+		if IsSetting(k) {
+			settings[k] = v // e.g. COOLIFY_API_TOKEN, used to find and restart the app
+		}
+	}
 	srv := connect(srvState.Host)
 	tail := &tailWriter{max: 20, emit: func(l string) { e.Output("cutover", l) }}
 	dep := &runtimes.Deployment{Server: srv, Bundle: built.Bundle, Address: srvState.Address, Output: tail, AddSecret: e.Redactor.Add,
-		Progress: func(step, msg string) { e.Progress(step, "%s", msg) }}
+		Settings: settings, Progress: func(step, msg string) { e.Progress(step, "%s", msg) }}
 	out := &CutoverOutcome{App: built.Plan.App, Server: srvState.Name}
 
 	if len(built.Plan.DataCopies) > 0 {

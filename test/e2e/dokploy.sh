@@ -13,7 +13,7 @@ WORK=$(mktemp -d)
 NAME=paasout-e2e-dokploy-$$
 PORT=${PAASOUT_E2E_PORT:-}
 KEEP=${PAASOUT_E2E_KEEP:-}
-cleanup() { [ -n "$KEEP" ] || docker rm -f "$NAME" >/dev/null 2>&1 || true; rm -rf "$WORK"; }
+cleanup() { [ -n "$KEEP" ] || docker rm -fv "$NAME" >/dev/null 2>&1 || true; rm -rf "$WORK"; }
 trap cleanup EXIT
 step() { printf '\n=== %s\n' "$*"; }
 fail() { printf 'E2E FAIL: %s\n' "$*" >&2; exit 1; }

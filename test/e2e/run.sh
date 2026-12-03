@@ -8,7 +8,7 @@ ROOT=$(pwd)
 WORK=$(mktemp -d)
 NAME=paasout-e2e-$$
 PORT=${PAASOUT_E2E_PORT:-2222}
-cleanup() { docker rm -f "$NAME" >/dev/null 2>&1 || true; rm -rf "$WORK"; }
+cleanup() { docker rm -fv "$NAME" >/dev/null 2>&1 || true; rm -rf "$WORK"; }
 trap cleanup EXIT
 step() { printf '\n=== %s\n' "$*"; }
 fail() { printf 'E2E FAIL: %s\n' "$*" >&2; exit 1; }

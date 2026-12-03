@@ -11,7 +11,7 @@ WORK=$(mktemp -d)
 NAME=paasout-e2e-dokku-$$
 PORT=${PAASOUT_E2E_PORT:-2224}
 DOKKU_IMAGE=dokku/dokku:0.38.34
-cleanup() { docker rm -f "$NAME" >/dev/null 2>&1 || true; if [ -n "${E2E_KEEP:-}" ]; then echo "kept $WORK"; else rm -rf "$WORK"; fi; }
+cleanup() { docker rm -fv "$NAME" >/dev/null 2>&1 || true; if [ -n "${E2E_KEEP:-}" ]; then echo "kept $WORK"; else rm -rf "$WORK"; fi; }
 trap cleanup EXIT
 step() { printf '\n=== %s\n' "$*"; }
 fail() { printf 'E2E FAIL: %s\n' "$*" >&2; exit 1; }

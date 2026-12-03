@@ -17,6 +17,7 @@ import (
 
 	"github.com/hillelcoren/paasout/internal/commands"
 	"github.com/hillelcoren/paasout/internal/gotchas"
+	"github.com/hillelcoren/paasout/internal/model"
 	"github.com/hillelcoren/paasout/internal/providers"
 	"github.com/hillelcoren/paasout/internal/providers/digitalocean"
 	"github.com/hillelcoren/paasout/internal/providers/ssh"
@@ -429,9 +430,10 @@ func TestPlanMoveDatabases(t *testing.T) {
 		t.Error("unknown engine not flagged")
 	}
 	// A runtime without data moves blocks.
-	b3, _ := BuildPlan(context.Background(), Inputs{Source: laravel, Host: "root@203.0.113.5", EnvFile: env, Databases: "move", Runtime: "dokploy"}, nil)
-	if b3 != nil && !hasRule(b3.Plan, "data-move-runtime") {
-		t.Error("runtime without data moves not flagged")
+	runtimes.Register(noDataRuntime{})
+	b3, err := BuildPlan(context.Background(), Inputs{Source: laravel, Host: "root@203.0.113.5", EnvFile: env, Databases: "move", Runtime: "nodata"}, nil)
+	if err != nil || !hasRule(b3.Plan, "data-move-runtime") {
+		t.Errorf("runtime without data moves not flagged: %v", err)
 	}
 }
 
@@ -451,3 +453,17 @@ func TestMovePlanIsDeterministic(t *testing.T) {
 		}
 	}
 }
+
+// noDataRuntime is a runtime that can't take a data copy (every real one can).
+type noDataRuntime struct{}
+
+func (noDataRuntime) Info() runtimes.Info {
+	return runtimes.Info{Name: "nodata", Title: "No data moves", Notes: "test only"}
+}
+func (noDataRuntime) Generate(app *model.App, _ runtimes.Options) (*runtimes.Bundle, error) {
+	return &runtimes.Bundle{Runtime: "nodata", App: app.Name, Dir: runtimes.AppDir(app.Name), Manifest: runtimes.Manifest{App: app.Name, Runtime: "nodata"}}, nil
+}
+func (noDataRuntime) PlanServer(runtimes.ServerState) runtimes.ServerPlan {
+	return runtimes.ServerPlan{}
+}
+func (noDataRuntime) Deploy(context.Context, *runtimes.Deployment) error { return nil }

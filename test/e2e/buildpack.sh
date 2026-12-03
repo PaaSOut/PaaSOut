@@ -7,7 +7,7 @@ cd "$(dirname "$0")/../.."
 WORK=$(mktemp -d)
 NAME=paasout-e2e-bp-$$
 PORT=${PAASOUT_E2E_PORT:-2226}
-cleanup() { docker rm -f "$NAME" >/dev/null 2>&1 || true; rm -rf "$WORK"; }
+cleanup() { docker rm -fv "$NAME" >/dev/null 2>&1 || true; rm -rf "$WORK"; }
 trap cleanup EXIT
 fail() { printf 'E2E FAIL: %s\n' "$*" >&2; exit 1; }
 S() { docker exec "$NAME" sh -c "$1"; }
