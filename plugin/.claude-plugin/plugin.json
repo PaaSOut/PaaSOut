@@ -9,5 +9,5 @@
   "homepage": "https://paasout.com/docs",
   "repository": "https://github.com/hillelcoren/paasout",
   "license": "Apache-2.0",
-  "keywords": ["paas", "migration", "heroku", "app-platform", "render", "railway", "fly", "vercel", "coolify", "dokploy", "kamal", "dokku", "vps"]
+  "keywords": ["paas", "migration", "heroku", "app-platform", "render", "railway", "fly", "vercel", "netlify", "coolify", "dokploy", "kamal", "dokku", "vps"]
 }

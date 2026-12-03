@@ -1,7 +1,7 @@
 ---
 name: move-app-off-paas
-description: Move an app off a PaaS (DigitalOcean App Platform, Heroku, Render, Railway, Fly.io, Vercel) onto a server the person controls (a VPS, Hetzner, a droplet, their own server) with PaaSOut, running on Docker Compose, Coolify, Dokploy, Kamal or Dokku. Use when someone asks to move, migrate or self-host their app off App Platform/Heroku/Render/Railway/Fly/Vercel, to cut their hosting bill, or to migrate to Coolify, Dokploy, Kamal or Dokku.
-when_to_use: Examples - "move my App Platform app to Hetzner", "get my Heroku app onto my VPS", "migrate my Render service to Coolify", "our Railway bill is too high", "put this Fly app on my own server with Kamal", "self-host my Vercel project with Dokploy".
+description: Move an app off a PaaS (DigitalOcean App Platform, Heroku, Render, Railway, Fly.io, Vercel, Netlify) onto a server the person controls (a VPS, Hetzner, a droplet, their own server) with PaaSOut, running on Docker Compose, Coolify, Dokploy, Kamal or Dokku. Use when someone asks to move, migrate or self-host their app off App Platform/Heroku/Render/Railway/Fly/Vercel/Netlify, to cut their hosting bill, or to migrate to Coolify, Dokploy, Kamal or Dokku.
+when_to_use: Examples - "move my App Platform app to Hetzner", "get my Heroku app onto my VPS", "migrate my Render service to Coolify", "our Railway bill is too high", "put this Fly app on my own server with Kamal", "self-host my Vercel project with Dokploy", "move my Netlify site to a VPS".
 ---
 
 # Move an app off its PaaS with PaaSOut
@@ -50,12 +50,12 @@ then, use the CLI.
 ## 2. Find the app and analyze it
 
 Work out the source: a platform app (`do:<app>`, `heroku:<app>`, `render:<service>`,
-`railway:<project-id>`, `fly:<app>`, `vercel:<project>`), a spec file (`.do/app.yaml`,
-`render.yaml`, `fly.toml`, ...) or the repo directory. API sources need a read-only token in the
-environment Claude Code was started from (`DIGITALOCEAN_TOKEN`, `HEROKU_API_KEY`,
-`RENDER_API_KEY`, `RAILWAY_API_TOKEN`, `FLY_API_TOKEN`, `VERCEL_TOKEN`); if it's missing, tell the
-person which one to export and to restart, and never ask them to paste it. `sources_apps`
-(`paasout sources apps do`) lists an account's apps. Details: `paasout docs sources`.
+`railway:<project-id>`, `fly:<app>`, `vercel:<project>`, `netlify:<site>`), a spec file
+(`.do/app.yaml`, `render.yaml`, `fly.toml`, ...) or the repo directory. API sources need a read-only
+token in the environment Claude Code was started from (`DIGITALOCEAN_TOKEN`, `HEROKU_API_KEY`,
+`RENDER_API_KEY`, `RAILWAY_API_TOKEN`, `FLY_API_TOKEN`, `VERCEL_TOKEN`, `NETLIFY_AUTH_TOKEN`); if
+it's missing, tell the person which one to export and to restart, and never ask them to paste it.
+`sources_apps` (`paasout sources apps do`) lists an account's apps. Details: `paasout docs sources`.
 
 Call `analyze` (add `current_cost` with their monthly bill in USD if they told you, since only
 App Platform prices are known otherwise). Summarise for the person, briefly:
