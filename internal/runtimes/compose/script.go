@@ -89,6 +89,22 @@ func (g *gen) deployScript() string {
 	w("# The new release: exported so Compose uses it for the jobs and containers below. It becomes")
 	w("# the current one (.env, :current tags) only once everything has started.")
 	w(`export PAASOUT_TAG=$TAG PAASOUT_COMMIT=${COMMIT:-$TAG}`)
+	failed := g.jobs(model.TriggerFailedDeploy)
+	w(`on_failure() { %s fail "$1"; }`, jobLoop(failed, "|| true"))
+	edge := "docker compose -f " + Root + "/edge/compose.yml"
+	dir := AppDir(g.name)
+	w("# The new routes go in Caddyfile.new, checked by the edge's Caddy together with every other")
+	w("# app's routes before anything changes: the edge loads every app's Caddyfile, so one it")
+	w("# rejects would break every later reload or restart, for every app on the server.")
+	w(`sed "s/%s/$IP/g" Caddyfile.tmpl > Caddyfile.new`, IPPlaceholder)
+	w(`%s up -d >/dev/null`, edge)
+	w(`{ grep -vxF %s %s/edge/Caddyfile || true; for f in %s/apps/*/Caddyfile; do if [ -f "$f" ] && [ "$f" != %s/Caddyfile ]; then echo "import $f"; fi; done; echo "import %s/Caddyfile.new"; } > Caddyfile.check`,
+		shq("import "+Root+"/apps/*/Caddyfile"), Root, Root, dir, dir)
+	w(`if ! out=$(%s exec -T caddy caddy validate --config %s/Caddyfile.check --adapter caddyfile 2>&1); then`, edge, dir)
+	w(`  printf '%%s\n' "$out" | tail -n 5 >&2; rm -f Caddyfile.new Caddyfile.check`)
+	w(`  on_failure "Caddy rejected the app's routes (Caddyfile.tmpl, or another app's Caddyfile); nothing was changed"`)
+	w("fi")
+	w("rm -f Caddyfile.check")
 	if len(g.dbSvc) > 0 {
 		var dbs []string
 		for _, d := range g.app.Databases {
@@ -99,8 +115,6 @@ func (g *gen) deployScript() string {
 		w(`log "starting databases"`)
 		w("docker compose up -d --wait %s", strings.Join(dbs, " "))
 	}
-	failed := g.jobs(model.TriggerFailedDeploy)
-	w(`on_failure() { %s fail "$1"; }`, jobLoop(failed, "|| true"))
 	for _, j := range g.jobs(model.TriggerPreDeploy) {
 		w(`log "pre-deploy job %s"`, j)
 		w(`docker compose run --rm %s || on_failure "pre-deploy job %s failed; the running version was left as it was"`, j, j)
@@ -140,6 +154,20 @@ func (g *gen) deployScript() string {
 			w(`[ -n "$ok" ] || { docker compose logs --tail=30 %s || true; rollback "%s doesn't answer HTTP on port %d"; }`, Slug(c.Name), c.Name, c.HTTPPort)
 		}
 	}
+	undo := "on_failure"
+	if len(g.longRunning()) > 0 {
+		undo = "rollback"
+	}
+	w("# The new routes go live; if Caddy won't load them after all, the previous ones come back")
+	w("# and the release isn't promoted.")
+	w(`if [ -f Caddyfile ]; then cp -p Caddyfile Caddyfile.prev; else rm -f Caddyfile.prev; fi`)
+	w("mv Caddyfile.new Caddyfile")
+	w(`if ! %s exec -T caddy caddy reload --config /etc/caddy/Caddyfile --adapter caddyfile; then`, edge)
+	w(`  if [ -f Caddyfile.prev ]; then mv Caddyfile.prev Caddyfile; else rm -f Caddyfile; fi`)
+	w(`  %s exec -T caddy caddy reload --config /etc/caddy/Caddyfile --adapter caddyfile || true`, edge)
+	w(`  %s "Caddy rejected the routes in Caddyfile; the previous routes are still live"`, undo)
+	w("fi")
+	w("rm -f Caddyfile.prev")
 	w("# Promote the release: later `docker compose` commands and cron jobs use it from now on.")
 	w(`( umask 077; { cat generated.env; echo "PAASOUT_TAG=$TAG"; echo "PAASOUT_COMMIT=$PAASOUT_COMMIT"; echo "PAASOUT_PREVIEW_URL=$PAASOUT_PREVIEW_URL"; echo "PAASOUT_PREVIEW_DOMAIN=$PAASOUT_PREVIEW_DOMAIN"; } > .env )`)
 	w("chmod 600 .env")
@@ -152,9 +180,6 @@ func (g *gen) deployScript() string {
 	if len(g.app.ComponentsOf(model.KindStaticSite)) > 0 {
 		w(`for d in sites/*.new; do [ -d "$d" ] || continue; rm -rf "${d%%.new}" && mv "$d" "${d%%.new}"; done`)
 	}
-	w(`sed "s/%s/$IP/g" Caddyfile.tmpl > Caddyfile`, IPPlaceholder)
-	w(`docker compose -f %s/edge/compose.yml up -d >/dev/null`, Root)
-	w(`docker compose -f %s/edge/compose.yml exec -T caddy caddy reload --config /etc/caddy/Caddyfile --adapter caddyfile || fail "Caddy rejected the routes in Caddyfile; the previous routes are still live"`, Root)
 	for _, j := range g.jobs(model.TriggerPostDeploy) {
 		w(`log "post-deploy job %s"`, j)
 		w("docker compose run --rm %s", j)

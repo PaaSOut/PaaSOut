@@ -17,7 +17,14 @@ step "build paasout and the test server"
 go build -o "$WORK/paasout" ./cmd/paasout
 docker build -q -t paasout-e2e-server -f test/e2e/server.Dockerfile test/e2e >/dev/null
 ssh-keygen -q -t ed25519 -N '' -f "$WORK/key"
-docker run -d --privileged --name "$NAME" -p "127.0.0.1:$PORT:22" paasout-e2e-server >/dev/null
+docker create --privileged --name "$NAME" -p "127.0.0.1:$PORT:22" paasout-e2e-server >/dev/null
+# PAASOUT_E2E_REGISTRY_MIRROR (e.g. https://mirror.gcr.io): pull Docker Hub images through a mirror.
+if [ -n "${PAASOUT_E2E_REGISTRY_MIRROR:-}" ]; then
+  mkdir -p "$WORK/etc/docker"
+  printf '{"registry-mirrors": ["%s"]}\n' "$PAASOUT_E2E_REGISTRY_MIRROR" > "$WORK/etc/docker/daemon.json"
+  docker cp "$WORK/etc/docker" "$NAME:/etc/"
+fi
+docker start "$NAME" >/dev/null
 docker cp "$WORK/key.pub" "$NAME:/root/.ssh/authorized_keys"
 docker exec "$NAME" sh -c 'chown root:root /root/.ssh/authorized_keys && chmod 600 /root/.ssh/authorized_keys'
 until docker exec "$NAME" docker info >/dev/null 2>&1; do sleep 1; done
@@ -128,6 +135,20 @@ $P plan "$WORK/shop-crash.yaml" --server e2e --env-file "$WORK/app.env" -o "$WOR
 if $P apply "$WORK/crash-plan.json" --yes > "$WORK/crash.out" 2>&1; then cat "$WORK/crash.out"; fail "a crash-looping release must fail the deploy"; fi
 grep -q "rolled back to the previous release" "$WORK/crash.out" || { tail -20 "$WORK/crash.out"; fail "no rollback"; }
 S 'docker exec paasout-edge-caddy-1 wget -qO- http://e2e-shop-web:8080/' | grep -q "hello" || fail "the previous release isn't serving after the rollback"
+
+step "routes Caddy rejects leave the live routes, the edge and the release alone"
+$P plan "$WORK/shop.yaml" --server e2e --env-file "$WORK/app.env" -o "$WORK/shop-plan3.json" > /dev/null
+$P apply "$WORK/shop-plan3.json" --yes > /dev/null || fail "redeploy of the good release"
+before=$(S 'grep PAASOUT_TAG= /opt/paasout/apps/e2e-shop/.env')
+S 'cd /opt/paasout/apps/e2e-shop && cp Caddyfile.tmpl Caddyfile.tmpl.good && printf "bogus.example.test {\n\tnot_a_directive\n}\n" >> Caddyfile.tmpl'
+if S '/opt/paasout/apps/e2e-shop/deploy.sh' > "$WORK/caddy.out" 2>&1; then cat "$WORK/caddy.out"; fail "routes Caddy rejects must fail the deploy"; fi
+grep -q "Caddy rejected" "$WORK/caddy.out" || { tail -20 "$WORK/caddy.out"; fail "the deploy failed for another reason"; }
+S 'grep -q not_a_directive /opt/paasout/apps/e2e-shop/Caddyfile' && fail "the rejected routes were left in place"
+[ "$(S 'grep PAASOUT_TAG= /opt/paasout/apps/e2e-shop/.env')" = "$before" ] || fail "the release was promoted although Caddy rejected its routes"
+S 'docker restart paasout-edge-caddy-1 >/dev/null && sleep 3 && docker exec paasout-edge-caddy-1 caddy reload --config /etc/caddy/Caddyfile --adapter caddyfile' || fail "the edge no longer starts or reloads"
+code=$(S "curl -s -o /dev/null -w '%{http_code}' -H 'Host: e2e-blog.example.test' http://127.0.0.1/")
+[ "$code" = 308 ] || fail "another app's routes broke (got $code)"
+S 'cd /opt/paasout/apps/e2e-shop && mv Caddyfile.tmpl.good Caddyfile.tmpl'
 
 step "inventory"
 $P servers list

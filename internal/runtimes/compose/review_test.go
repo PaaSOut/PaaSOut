@@ -59,6 +59,31 @@ func gitBuild() model.Build {
 	return model.Build{Git: &model.GitSource{URL: "https://github.com/acme/site.git", Repo: "acme/site", Branch: "main"}, Dockerfile: "Dockerfile"}
 }
 
+// Finding: deploy.sh wrote the app's Caddyfile in place before `caddy reload`, and after
+// promoting the release: routes Caddy rejects stayed on disk (breaking every later reload or
+// restart of the shared edge) and the release was already current.
+func TestCaddyRoutesValidatedBeforeTheyGoLive(t *testing.T) {
+	d := file(t, generate(t, "laravel-multi.yaml"), "deploy.sh")
+	for _, l := range strings.Split(d, "\n") {
+		if strings.Contains(l, "> Caddyfile") && !strings.Contains(l, "> Caddyfile.new") && !strings.Contains(l, "> Caddyfile.check") {
+			t.Errorf("the live Caddyfile is written directly: %s", l)
+		}
+	}
+	validate := strings.Index(d, "caddy validate")
+	up := strings.Index(d, "up -d --remove-orphans")
+	swap := strings.Index(d, "mv Caddyfile.new Caddyfile")
+	promote := strings.Index(d, `echo "PAASOUT_TAG=$TAG"`)
+	if validate < 0 || validate > up {
+		t.Error("the new routes must be validated against the edge before the new containers start")
+	}
+	if swap < 0 || swap > promote {
+		t.Error("the routes must be live (or the deploy failed) before the release is promoted")
+	}
+	if !strings.Contains(d, "Caddyfile.prev") {
+		t.Error("a reload that fails must restore the previous routes")
+	}
+}
+
 // Finding: the git token went into git's argv (-c http.extraHeader=...), visible in ps, and to
 // whatever host the repo is on.
 func TestGitTokenStaysOutOfArgvAndOffOtherHosts(t *testing.T) {
