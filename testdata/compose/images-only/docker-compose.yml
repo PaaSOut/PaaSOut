@@ -1,0 +1,17 @@
+# An app that only pulls images: a prebuilt web image, MariaDB and Mongo.
+services:
+  app:
+    image: ghcr.io/acme/app:1.4.2
+    ports: ["80:8000"]
+    environment:
+      MONGO_URL: mongodb://mongo:27017/app
+      DB_HOST: mariadb
+      DB_USERNAME: app
+  mariadb:
+    image: mariadb:11
+    environment:
+      MARIADB_USER: app
+      MARIADB_DATABASE: app
+      MARIADB_PASSWORD: ${DB_PASSWORD}
+  mongo:
+    image: mongo:7

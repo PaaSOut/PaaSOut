@@ -1,0 +1,90 @@
+# An already containerised shop: a Node web app, an internal API, a worker, a migration that
+# runs before the web starts, Postgres and Redis.
+name: acme-shop
+
+x-restart: &restart
+  restart: unless-stopped
+
+services:
+  web:
+    <<: *restart
+    build:
+      context: .
+      dockerfile: docker/Dockerfile
+      args:
+        NODE_ENV: production
+    command: ["npm", "run", "start"]
+    ports:
+      - "8080:3000"
+    environment:
+      DATABASE_URL: postgres://acme:acme-db-pass-123@db:5432/acme
+      REDIS_URL: redis://cache:6379/0
+      API_URL: http://api:9000/v1
+      DB_HOST: db
+      DB_PASSWORD: acme-db-pass-123
+      SESSION_SECRET: acme-session-s3cret
+      STRIPE_KEY: ${STRIPE_KEY}
+      PRICE_NOTE: "costs $$5"
+      LOG_LEVEL: info
+    env_file: .env.production
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:3000/healthz"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 1m
+    deploy:
+      replicas: 2
+      resources:
+        limits:
+          memory: 512M
+          cpus: "0.5"
+    volumes:
+      - uploads:/app/uploads
+    labels:
+      - "traefik.http.routers.web.rule=Host(`shop.acme.test`) || Host(`www.acme.test`)"
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      db:
+        condition: service_healthy
+
+  api:
+    <<: *restart
+    build: ./api
+    expose: ["9000"]
+    environment:
+      - DATABASE_URL=postgresql://acme:acme-db-pass-123@db/acme
+      - PORT=9000
+
+  worker:
+    <<: *restart
+    build: .
+    command: npm run worker
+    environment:
+      QUEUE: default
+
+  migrate:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile
+    command: npm run migrate
+    restart: "no"
+
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: acme
+      POSTGRES_PASSWORD: acme-db-pass-123
+      POSTGRES_DB: acme
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U acme"]
+
+  cache:
+    image: redis:7.2
+
+volumes:
+  uploads: {}
+  pgdata: {}
