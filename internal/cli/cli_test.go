@@ -131,6 +131,13 @@ func TestEveryFlagTypeParses(t *testing.T) {
 	if got := reflect.ValueOf(in).Elem().FieldByName("CurrentCost").Float(); got != 40.15 {
 		t.Errorf("--current-cost parsed as %v", got)
 	}
+	// Infinity and NaN parse as floats, but no JSON can hold them: the plan file couldn't be
+	// written and its id would hash nothing.
+	for _, v := range []string{"inf", "Infinity", "NaN"} {
+		if _, _, err := parseFlags(mustGet(t, "plan"), []string{"x.yaml", "--current-cost", v}, &Globals{}); err == nil {
+			t.Errorf("--current-cost %s accepted", v)
+		}
+	}
 }
 
 // A list flag repeats: --keep a --keep=b collects both.

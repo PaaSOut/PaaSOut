@@ -9,6 +9,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"math"
 	"os"
 	"reflect"
 	"strconv"
@@ -228,7 +229,7 @@ func parseFlags(cmd *commands.Command, argv []string, g *Globals) (any, bool, er
 			fv.SetInt(int64(n))
 		case reflect.Float64:
 			n, err := strconv.ParseFloat(strings.TrimPrefix(val, "$"), 64)
-			if err != nil {
+			if err != nil || math.IsInf(n, 0) || math.IsNaN(n) {
 				return nil, false, usage("--%s takes a number", name)
 			}
 			fv.SetFloat(n)
