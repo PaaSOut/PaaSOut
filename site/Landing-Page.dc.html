@@ -51,15 +51,15 @@ summary{cursor:pointer}
 <section style="padding:clamp(16px,3vw,40px) clamp(20px,5vw,48px) clamp(40px,6vw,72px)">
   <div style="max-width:1200px;margin:0 auto;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,380px),1fr));gap:clamp(28px,4vw,56px);align-items:stretch">
     <div style="display:flex;flex-direction:column;justify-content:center">
-      <p style="font-family:var(--mono);font-size:13.5px;color:var(--mut);margin:0 0 18px">free · open source · Apache-2.0</p>
+      <p style="font-family:var(--mono);font-size:13.5px;color:var(--mut);margin:0 0 18px;text-wrap:balance"><span style="white-space:nowrap">free, open-source</span> <span style="white-space:nowrap">CLI + MCP server</span> · Apache-2.0</p>
       <h1 style="font-family:var(--disp);font-size:clamp(46px,7.2vw,92px);line-height:0.94;letter-spacing:-0.045em;font-weight:800;margin:0 0 22px;text-wrap:balance">Get off your PaaS. Keep the app, lose the bill.</h1>
-      <p style="font-size:clamp(18px,2vw,21px);color:var(--mut);margin:0 0 26px;max-width:32em;text-wrap:pretty">PaaSOut moves your app off Heroku, Render, Railway, Fly.io, Vercel or DigitalOcean App Platform onto a cheap server you control. A typical small App Platform app, database included, costs about 38% less on Hetzner. Heroku apps often save 70% or more.</p>
+      <p style="font-size:clamp(18px,2vw,21px);color:var(--mut);margin:0 0 26px;max-width:32em;text-wrap:pretty">PaaSOut moves your app off Heroku, Render, Railway, Fly.io, Vercel or DigitalOcean App Platform onto a cheap server you control. Heroku apps often save 70% or more.</p>
       <div style="display:flex;gap:12px;flex-wrap:wrap;margin-bottom:22px">
-        <button type="button" onClick="{{ goCalc }}" style="font:inherit;font-weight:700;min-height:50px;padding:12px 24px;border:0;border-radius:8px;background:var(--ink);color:var(--bg);cursor:pointer" style-hover="opacity:0.88">See your savings</button>
-        <a href="https://github.com/hillelcoren/paasout" style="display:inline-flex;align-items:center;font-weight:700;min-height:50px;padding:0 24px;border:1.5px solid var(--ink);border-radius:8px;color:var(--ink);text-decoration:none;box-sizing:border-box" style-hover="background:var(--bg2)">Read the code on GitHub</a>
+        <button type="button" onClick="{{ goCalc }}" style="font:inherit;font-weight:700;min-height:50px;padding:12px 24px;border:0;border-radius:8px;background:var(--ink);color:var(--bg);cursor:pointer;flex:1 1 200px" style-hover="opacity:0.88">See your savings</button>
+        <a href="https://github.com/hillelcoren/paasout" style="display:inline-flex;align-items:center;justify-content:center;flex:1 1 200px;font-weight:700;min-height:50px;padding:0 24px;border:1.5px solid var(--ink);border-radius:8px;color:var(--ink);text-decoration:none;box-sizing:border-box" style-hover="background:var(--bg2)">Read the code on GitHub</a>
       </div>
       <div style="display:flex;align-items:stretch;background:var(--band);border-radius:8px;overflow:hidden;max-width:640px">
-        <code style="flex:1;min-width:0;overflow-x:auto;scrollbar-width:none;white-space:nowrap;padding:14px 16px;font-family:var(--mono);font-size:13px;color:var(--band-ink)"><span style="color:var(--band-mut)" aria-hidden="true">$ </span>curl -fsSL https://paasout.com/install.sh | sh</code>
+        <code style="flex:1;min-width:0;white-space:pre-wrap;overflow-wrap:anywhere;padding:14px 16px;font-family:var(--mono);font-size:13px;line-height:1.5;color:var(--band-ink)"><span style="color:var(--band-mut);user-select:none" aria-hidden="true">$ </span>curl -fsSL https://paasout.com/install.sh | sh</code>
         <button type="button" onClick="{{ copyInstall }}" aria-label="Copy install command" style="font:inherit;font-size:14px;font-weight:700;min-width:76px;padding:0 14px;border:0;border-left:1px solid var(--band-line);background:transparent;color:var(--band-ink);cursor:pointer">{{ installCopyLabel }}</button>
       </div>
       <p style="margin:10px 0 0;font-size:14.5px;color:var(--mut)">Then run <code style="font-family:var(--mono)">paasout analyze</code>. It's read-only, so it can't break anything.</p>
