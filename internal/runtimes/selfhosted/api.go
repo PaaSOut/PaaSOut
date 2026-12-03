@@ -62,6 +62,15 @@ func IsStatus(err error, statuses ...int) bool {
 // Do sends a request (body is JSON-encoded unless nil) and decodes a 2xx answer into out.
 func (a *API) Do(ctx context.Context, method, path string, body, out any) error {
 	status, resp, err := a.Raw(ctx, method, path, body)
+	// Rate limited (Dokploy limits API calls): wait and try again, a few times.
+	for wait, tries := RetryWait, 0; err == nil && status == 429 && tries < 6; wait, tries = wait*2, tries+1 {
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case <-time.After(wait):
+		}
+		status, resp, err = a.Raw(ctx, method, path, body)
+	}
 	if err != nil {
 		return err
 	}
@@ -185,6 +194,9 @@ func shq(s string) string { return "'" + strings.ReplaceAll(s, "'", `'\''`) + "'
 
 // Shq is shq for the runtimes.
 func Shq(s string) string { return shq(s) }
+
+// RetryWait is the first pause after a rate-limited call; it doubles each time (tests shorten it).
+var RetryWait = 2 * time.Second
 
 // PollInterval is how often Poll checks (tests shorten it).
 var PollInterval = 5 * time.Second

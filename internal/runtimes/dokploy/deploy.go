@@ -113,6 +113,9 @@ func (Runtime) Deploy(ctx context.Context, d *runtimes.Deployment) error {
 			}
 			return failHint("check DOKPLOY_API_KEY in the env file. "+keyHint, "Dokploy rejected the API key")
 		}
+		if selfhosted.IsStatus(err, 429) {
+			return failHint("A deploy makes dozens of API calls: create a key with rate limiting turned off (Settings > Profile > API keys) and put it in DOKPLOY_API_KEY.", "Dokploy's API key is rate limited")
+		}
 		return err
 	}
 	ip := d.Address
@@ -213,7 +216,7 @@ func ensureKey(ctx context.Context, srv runtimes.Server, base, email string, red
 	var created struct {
 		Key string `json:"key"`
 	}
-	if err := web.Do(ctx, "POST", "/user.createApiKey", map[string]any{"name": "paasout", "metadata": map[string]any{"organizationId": orgs[0].ID}}, &created); err != nil || created.Key == "" {
+	if err := web.Do(ctx, "POST", "/user.createApiKey", map[string]any{"name": "paasout", "metadata": map[string]any{"organizationId": orgs[0].ID}, "rateLimitEnabled": false}, &created); err != nil || created.Key == "" {
 		return "", false, failHint(keyHint, "Dokploy didn't create an API key (%v)", err)
 	}
 	if err := selfhosted.WriteSecretFile(ctx, srv, KeyPath, created.Key); err != nil {

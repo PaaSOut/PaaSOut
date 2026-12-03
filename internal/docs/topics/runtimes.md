@@ -90,6 +90,8 @@ What the plan does:
   `DOKPLOY_ADMIN_EMAIL`), creates an API key with that session and keeps it in
   `/opt/paasout/dokploy/api-key`. On a Dokploy whose admin someone else created, the apply stops
   and asks for a key once: Dokploy > Settings > Profile > API keys, then `DOKPLOY_API_KEY=...`.
+  Turn the key's rate limiting off: a deploy makes dozens of calls, and Dokploy's default key
+  limit is a handful per day (PaaSOut creates its own key without one).
 - **Blockers**: as for Coolify (the Compose edge, Coolify, Dokku, Kamal, or ports 80/443 taken).
 
 What the deploy creates (found by name, so re-running updates):

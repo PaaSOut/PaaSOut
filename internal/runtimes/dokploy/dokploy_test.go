@@ -220,7 +220,7 @@ func (f *fakeDokploy) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	case route == "organization.all":
 		reply(200, []map[string]any{{"id": "org1"}})
 	case route == "user.createApiKey":
-		if fmt.Sprint(body["metadata"]) != "map[organizationId:org1]" {
+		if fmt.Sprint(body["metadata"]) != "map[organizationId:org1]" || body["rateLimitEnabled"] != false {
 			reply(400, map[string]any{"message": "metadata"})
 			return
 		}

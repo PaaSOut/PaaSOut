@@ -8,6 +8,7 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/hillelcoren/paasout/internal/model"
 	"github.com/hillelcoren/paasout/internal/runtimes/selfhosted/fake"
@@ -82,6 +83,25 @@ func TestAPIErrorsAndSecrets(t *testing.T) {
 	down := &API{Server: srv, Platform: "X", Base: "http://127.0.0.1:1"}
 	if err := down.Do(context.Background(), "GET", "/", nil, nil); err == nil || !strings.Contains(err.Error(), "unreachable") {
 		t.Errorf("%v", err)
+	}
+}
+
+func TestRetryOnRateLimit(t *testing.T) {
+	RetryWait = 10 * time.Millisecond
+	n := 0
+	ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		n++
+		if n < 3 {
+			w.WriteHeader(429)
+			return
+		}
+		_, _ = w.Write([]byte(`{"ok":true}`))
+	}))
+	defer ts.Close()
+	var out struct{ OK bool }
+	a := &API{Server: fake.New(), Platform: "X", Base: ts.URL}
+	if err := a.Do(context.Background(), "GET", "/", nil, &out); err != nil || !out.OK || n != 3 {
+		t.Errorf("%v %v %d", err, out, n)
 	}
 }
 
