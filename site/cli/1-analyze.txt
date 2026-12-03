@@ -1,0 +1,19 @@
+$ paasout analyze acme-shop.yaml
+acme-shop (digitalocean-app-platform, acme-shop.yaml): 2 components, ~1536 MB RAM; a server for it alone needs ~2560 MB.
+  - web [service] acme/shop@main, Dockerfile Dockerfile: moves to the server (--keep web leaves it on App Platform)
+  - worker [worker] acme/shop@main, Dockerfile Dockerfile: moves to the server (--keep worker leaves it on App Platform)
+  - database db [postgres] managed cluster: stays where it is, attached (--databases move moves it)
+Domains: shop.acme.example
+Secrets to supply (3): DATABASE_URL, SESSION_SECRET, STRIPE_KEY
+Gotchas: 0 blocker, 3 warning, 5 handled/info.
+  [warning] Managed database variables come from you: These ${...} variables point at a managed database that stays where it is: db.DATABASE_URL. The new server can't compute them. Fix: Set DATABASE_URL in your --env-file with the cluster's connection values (from its Connection Details).
+  [warning] Managed database: Database "db" (postgres, cluster "acme-db") is a managed cluster outside the app. By default it stays where it is and the new server connects to it. Fix: Either keep it: add the server to its trusted sources (or the same VPC) and put its connection values in --env-file; or plan with --databases move to recreate it on the server and copy the data.
+  [warning] The server needs access to the repository: The server clones acme/shop to build the app. The PaaS had access through its GitHub app; the server doesn't yet. Fix: For a private repo, put a read-only token in your --env-file as PAASOUT_GIT_TOKEN (a GitHub fine-grained token with Contents: read). It's used only while fetching and never left on disk.
+
+Next:
+  Plan the move to a new droplet
+    paasout plan acme-shop.yaml --new --env-file <secrets.env>
+  Or move it to an existing server
+    paasout plan acme-shop.yaml --host root@<server-ip> --env-file <secrets.env>
+  See the generated files without touching a server
+    paasout export acme-shop.yaml

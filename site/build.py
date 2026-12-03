@@ -139,6 +139,74 @@ def bold_name(text):
     return "".join(out)
 
 
+# "How it works": a real recorded run, one site/cli/<n>-<step>.txt per step. "$ " starts a command;
+# "… (n lines)" marks lines trimmed from the recording. The page's terminal reads the JSON this
+# writes (lines as HTML) and types and reveals it.
+SGR = {"1": "t-b", "2": "t-dim", "31": "t-err", "32": "t-ok", "33": "t-warn", "36": "t-cmd", "90": "t-dim"}
+ANSI = re.compile(r"\x1b\[([0-9;]*)m")
+
+
+def ansi_html(line):
+    """ANSI colours to spans (the CLI prints none today; a future recording may)."""
+    out, open_ = [], 0
+    for i, part in enumerate(ANSI.split(line)):
+        if i % 2 == 0:
+            out.append(html.escape(part, quote=False))
+            continue
+        out.append("</span>" * open_)
+        open_ = 0
+        cls = " ".join(SGR[c] for c in part.split(";") if c in SGR)
+        if cls:
+            out.append('<span class="%s">' % cls)
+            open_ = 1
+    return "".join(out) + "</span>" * open_
+
+
+def cli_line(line, in_next):
+    """One output line as HTML, styled by what kind of line it is (the words stay as printed)."""
+    h = ansi_html(line)
+    if re.fullmatch(r"\s*… \(\d+ lines\)", line):
+        return '<span class="t-trim">%s</span>' % h
+    if line.startswith("• "):
+        return '<span class="t-ok">•</span>' + h[1:]
+    if in_next and line.startswith("    paasout "):
+        return '<span class="t-cmd">%s</span>' % h
+    if in_next and line.startswith("  "):
+        return '<span class="t-dim">%s</span>' % h
+    if line == "Next:":
+        return '<span class="t-b">%s</span>' % h
+    if re.match(r"\s{4,}", line):
+        return '<span class="t-dim">%s</span>' % h
+    h = re.sub(r"^(\s+)(200)\b", r'\1<span class="t-ok">\2</span>', h)
+    h = re.sub(r"^(\s+)(FAIL)\b", r'\1<span class="t-err">\2</span>', h)
+    h = re.sub(r"\[(warning|blocker)\]", lambda m: '<span class="%s">[%s]</span>' % ("t-warn" if m.group(1) == "warning" else "t-err", m.group(1)), h)
+    h = re.sub(r"(\[y/N\]) (y)$", r'\1 <span class="t-b">\2</span>', h)
+    return h
+
+
+def cli_steps():
+    steps = []
+    folder = os.path.join(SITE, "cli")
+    for f in sorted(os.listdir(folder)):
+        if not f.endswith(".txt"):
+            continue
+        cmds, in_next = [], False
+        with open(os.path.join(folder, f), encoding="utf-8") as fh:
+            for line in fh.read().rstrip("\n").split("\n"):
+                if line.startswith("$ "):
+                    cmds.append({"cmd": line[2:], "lines": []})
+                    in_next = False
+                    continue
+                in_next = in_next or line == "Next:"
+                cmds[-1]["lines"].append(cli_line(line, in_next and line != "Next:"))
+        for c in cmds:  # a blank line between two commands is the terminal's, not the output's
+            while c["lines"] and c["lines"][-1] == "":
+                c["lines"].pop()
+        steps.append({"name": f[:-4].split("-", 1)[1], "cmds": cmds})
+    data = json.dumps(steps, ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/")
+    return '<!--email_off--><script type="application/json" id="cli-steps">%s</script><!--/email_off-->' % data
+
+
 def bold_name_everywhere():
     for root, _, files in os.walk(DIST):
         for f in files:
@@ -156,7 +224,7 @@ def main():
     shutil.rmtree(DIST, ignore_errors=True)
     os.makedirs(DIST)
     prices = json.loads(read("prices.json"))
-    landing = links(read("Landing-Page.dc.html"))
+    landing = links(read("Landing-Page.dc.html")).replace("<!--cli-steps-->", cli_steps(), 1)
     landing = landing.replace('href="Migration-Guide.dc.html">App Platform to Hetzner', 'href="/migrate/digitalocean-app-platform-to-hetzner/">App Platform to Hetzner')
     landing = landing.replace('href="Migration-Guide.dc.html">Heroku to Hetzner', 'href="/migrate/heroku-to-hetzner/">Heroku to Hetzner')
     landing = landing.replace('href="Migration-Guide.dc.html">Render to DigitalOcean', 'href="/migrate/render-to-digitalocean/">Render to DigitalOcean')

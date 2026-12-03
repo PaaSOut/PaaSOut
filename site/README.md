@@ -9,6 +9,7 @@ Static, no backend.
 | `Landing-Page.dc.html` | The landing page and savings calculator |
 | `Migration-Guide.dc.html` | Template for `/migrate/{source}-to-{provider}` pages |
 | `prices.json` | All price data for the calculator |
+| `cli/` | A real recorded run, one file per step, that the "How it works" terminal plays (the build inlines it; only addresses and temp paths were changed, long docker pull lines trimmed) |
 | `llms.txt` | Summary for AI agents (serve at the site root) |
 | `docsite.py` | Builds `/docs/` from `internal/docs/topics/*.md` (what `paasout docs` prints) |
 | `docs/` | Docs stylesheet and script, and `commands.json` / `gotchas.json` generated from the CLI |

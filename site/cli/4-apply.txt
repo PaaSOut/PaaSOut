@@ -1,0 +1,49 @@
+$ paasout apply plan.json
+• reading acme-shop.yaml
+• inspecting root@203.0.113.10 (read-only)
+• setting up the shared edge (Caddy)
+• uploading 9 files to /opt/paasout/apps/acme-shop
+• building and starting acme-shop (this takes a few minutes the first time)
+    ==> fetching acme/shop (main)
+    ==> building web
+     caddy Pulling 
+     … (63 lines)
+     caddy Pulled 
+     Volume paasout-edge_caddy_config  Creating
+     Volume paasout-edge_caddy_config  Created
+     Volume paasout-edge_caddy_data  Creating
+     Volume paasout-edge_caddy_data  Created
+     Container paasout-edge-caddy-1  Creating
+     Container paasout-edge-caddy-1  Created
+     Container paasout-edge-caddy-1  Starting
+     Container paasout-edge-caddy-1  Started
+    ==> starting databases
+     Network paasout-acme-shop_default  Creating
+     Network paasout-acme-shop_default  Created
+     … (6 lines)
+     Container paasout-acme-shop-db-1  Waiting
+     Container paasout-acme-shop-db-1  Healthy
+    ==> starting web, worker
+     Container paasout-acme-shop-db-1  Running
+     Container paasout-acme-shop-worker-1  Creating
+     … (11 lines)
+     Container paasout-acme-shop-web-1  Healthy
+     Container paasout-acme-shop-db-1  Healthy
+    {"level":"info","ts":1796334706.6431813,"msg":"using config from file","file":"/etc/caddy/Caddyfile"}
+    {"level":"info","ts":1796334706.6496673,"msg":"adapted config to JSON","adapter":"caddyfile"}
+    ==> deployed acme-shop (20261203215116). Preview: https://acme-shop.203.0.113.10.sslip.io
+• copying db from postgres on 198.51.100.20:15432/shop (this can take a while for big databases)
+    copy complete
+• db: copied 3 tables, 1610 rows from postgres on 198.51.100.20:15432/shop; every table's row count matches.
+• installing the nightly backup of acme-shop
+acme-shop is running on apps-1 (203.0.113.10). Preview: https://acme-shop.203.0.113.10.sslip.io
+When the preview looks right, point shop.acme.example at 203.0.113.10 (lower the TTL first). The old app is untouched until you remove it.
+db: copied 3 tables, 1610 rows from postgres on 198.51.100.20:15432/shop; every table's row count matches.
+
+Next:
+  Check the app answers on the server, and whether DNS points there yet
+    paasout verify acme-shop --server apps-1
+  When the preview looks right: stop the old app's writes, then switch (final data copy, DNS records)
+    paasout cutover plan.json
+  Add another app to this server
+    paasout plan <other-app> --server apps-1

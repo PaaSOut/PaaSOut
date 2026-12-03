@@ -1,0 +1,5 @@
+$ paasout verify acme-shop --server apps-1
+acme-shop on apps-1: containers: db running Up 22 minutes (healthy), web running Up 22 minutes, worker running Up 22 minutes.
+  200 https://acme-shop.203.0.113.10.sslip.io/ (81 ms)
+  200 https://acme-shop.203.0.113.10.sslip.io/up (8 ms)
+  DNS shop.acme.example points elsewhere (none): not cut over yet; lookup failed: lookup shop.acme.example on 192.0.2.53:53: no such host

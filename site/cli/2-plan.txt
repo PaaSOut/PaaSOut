@@ -1,0 +1,24 @@
+$ paasout plan acme-shop.yaml --host root@203.0.113.10 --server apps-1 --databases move --env-file acme.env -o plan.json
+• reading acme-shop.yaml
+• inspecting root@203.0.113.10 (read-only)
+Plan plan_ae47163d1ed2b202: move acme-shop to apps-1 (root@203.0.113.10) with compose.
+What moves and what stays:
+  - web [service]: moves to the server (--keep web leaves it on App Platform)
+  - worker [worker]: moves to the server (--keep worker leaves it on App Platform)
+  - database db [postgres]: moves to the server, data copied (--keep db leaves it where it is)
+  1. [create] Set up the server's shared edge: Caddy on ports 80/443 with automatic HTTPS
+  2. [create] Upload 9 files to /opt/paasout/apps/acme-shop
+  3. [create] Build and start acme-shop
+  4. [create] Redeploy on push to main, checked every minute
+  5. [create] Copy the data of db (postgres on 198.51.100.20:15432/shop) onto the server
+  6. [create] Nightly backup of db, keeps 7 days on the server
+Capacity: 1536 MB for this app + ~1024 MB system, on 7837 MB: fits.
+Preview URL after apply: https://acme-shop.203.0.113.10.sslip.io
+Gotchas: 0 blocker, 3 warning, 7 handled/info.
+Plan written to plan.json.
+
+Next:
+  A person approves the plan (agents can't) (a person)
+    paasout approve plan.json
+  Apply exactly this plan
+    paasout apply plan.json

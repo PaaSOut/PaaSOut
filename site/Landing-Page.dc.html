@@ -68,6 +68,56 @@ a.wk-t:focus-visible{outline-offset:-3px}
 .ui-win img,.ui-thumb img{width:100%;height:auto}
 .ui-strip{list-style:none;margin:clamp(32px,4.5vw,56px) 0 0;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr));gap:clamp(20px,3vw,32px)}
 .ui-thumb{margin:0 0 12px;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:var(--bg2)}
+/* "How it works": the six steps pick what the terminal shows; the terminal plays a real recorded run (site/cli/*.txt). It stays dark in both themes. */
+.how-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.4fr);gap:clamp(24px,4vw,56px);align-items:start}
+@media (max-width:900px){.how-grid{grid-template-columns:minmax(0,1fr)}}
+.how-list{list-style:none;padding:0;margin:0;border-top:1.5px solid var(--ink)}
+.how-list>li{border-bottom:1px solid var(--line)}
+.how-step{display:grid;grid-template-columns:36px 1fr;gap:4px 12px;width:calc(100% + 24px);margin:0 -12px;padding:18px 12px;border:0;border-radius:8px;background:none;color:var(--ink);font:inherit;text-align:left;cursor:pointer;position:relative;transition:background-color .15s}
+.how-step:hover{background:color-mix(in oklch,var(--bg2) 60%,var(--bg))}
+.how-step[aria-current=step]{background:var(--bg2)}
+.how-step::before{content:"";position:absolute;left:0;top:18px;bottom:18px;width:2px;border-radius:2px;background:var(--acc-ink);opacity:0;transition:opacity .15s}
+.how-step[aria-current=step]::before{opacity:1}
+.how-n{font-family:var(--mono);font-size:13.5px;color:var(--mut);padding-top:5px}
+.how-step[aria-current=step] .how-n{color:var(--acc-ink)}
+.how-c{display:block;font-family:var(--mono);font-weight:600;font-size:clamp(19px,2.2vw,24px)}
+.how-p{display:block;margin:6px 0 0;color:var(--mut)}
+.how-step:focus-visible{outline-offset:-2px}
+.term-wrap{margin:0;position:sticky;top:20px}
+@media (max-width:900px){.term-wrap{position:static}}
+.term{--term:oklch(0.17 0.01 120);--term-bar:oklch(0.215 0.01 120);--term-line:oklch(0.3 0.01 120);--term-ink:oklch(0.93 0.006 100);--term-mut:oklch(0.68 0.01 100);--term-warn:oklch(0.83 0.13 80);--term-red:oklch(0.75 0.15 28);border:1px solid var(--term-line);border-radius:12px;overflow:hidden;background:var(--term);color:var(--term-ink);box-shadow:0 1px 2px rgb(0 0 0/.06),0 28px 60px -30px rgb(0 0 0/.45)}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]) .term{--term:oklch(0.125 0.008 120);--term-bar:oklch(0.17 0.008 120);--term-line:oklch(0.28 0.01 120)}}
+:root[data-theme=dark] .term{--term:oklch(0.125 0.008 120);--term-bar:oklch(0.17 0.008 120);--term-line:oklch(0.28 0.01 120)}
+.term:focus-within{border-color:color-mix(in oklch,var(--term-line),var(--term-ink) 18%)}
+.term-bar{display:grid;grid-template-columns:56px 1fr 56px;align-items:center;min-height:44px;padding:0 6px 0 14px;background:var(--term-bar);border-bottom:1px solid var(--term-line)}
+.term-dots{display:flex;gap:6px}.term-dots i{width:10px;height:10px;border-radius:50%;background:var(--term-line)}
+.term-title{justify-self:center;font-family:var(--mono);font-size:12.5px;color:var(--term-mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.term-btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-width:44px;min-height:44px;padding:0 12px;border:0;border-radius:8px;background:none;color:var(--term-ink);font:500 14px/1 var(--disp);cursor:pointer;transition:background-color .15s,color .15s}
+.term-btn:hover{background:color-mix(in oklch,var(--term-bar),var(--term-ink) 10%)}
+.term-btn:disabled{color:color-mix(in oklch,var(--term-mut) 55%,var(--term));cursor:default;background:none}
+.term-btn svg{width:14px;height:14px;fill:currentColor}
+.term-btn>[aria-hidden]{font-size:20px;line-height:1;margin-top:-2px}
+.term-play{justify-self:end;padding:0}
+.term .term-btn:focus-visible,.term-body:focus-visible,.term-dot:focus-visible{outline:2px solid var(--acc);outline-offset:-2px}
+.term-body{height:460px;overflow:auto;overscroll-behavior:contain;padding:16px 18px 20px;box-sizing:border-box;font-family:var(--mono);font-variant-ligatures:none;font-size:13px;line-height:1.65;white-space:pre-wrap;overflow-wrap:anywhere;scrollbar-width:thin;scrollbar-color:var(--term-line) transparent}
+.term-body .ln{display:block;min-height:1.65em}
+.term-body [hidden]{display:none}
+.term-body .pr{color:var(--term-ink);font-weight:600}
+.term-body .out+.pr{margin-top:.8em}
+.term-body .ps{color:var(--acc);user-select:none;-webkit-user-select:none}
+.term-body .caret{display:inline-block;width:.6em;height:1.15em;margin-left:1px;vertical-align:-.2em;background:var(--term-ink);animation:term-blink 1.1s steps(1) infinite}
+@keyframes term-blink{50%{opacity:0}}
+.t-ok{color:var(--acc)}.t-cmd{color:color-mix(in oklch,var(--acc) 80%,var(--term-ink))}.t-dim,.t-trim{color:var(--term-mut)}.t-trim{font-style:italic}.t-warn{color:var(--term-warn)}.t-err{color:var(--term-red)}.t-b{font-weight:600}
+.term-nav{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:4px 6px;background:var(--term-bar);border-top:1px solid var(--term-line)}
+.term-dotnav{display:flex;align-items:center}
+.term-dot{display:inline-grid;place-items:center;width:32px;height:44px;padding:0;border:0;border-radius:8px;background:none;cursor:pointer}
+.term-dot i{width:8px;height:8px;border-radius:50%;background:var(--term-line);transition:background-color .15s,width .15s}
+.term-dot:hover i{background:var(--term-mut)}
+.term-dot[aria-current=step] i{width:22px;border-radius:4px;background:var(--acc)}
+.term-cap{margin:12px 0 0;color:var(--mut);font-size:14px}
+/* Phones: the dots get their own row so every target is 44px; Previous and Next split the row below. */
+@media (max-width:520px){.term-body{height:380px;padding:14px 14px 18px;font-size:12px}.term-bar{padding-left:12px}.term-title{font-size:12px}.term-nav{flex-wrap:wrap;gap:0;padding:2px 4px 4px}.term-dotnav{order:-1;width:100%;justify-content:center}.term-dot{width:44px}.term-step{flex:1 1 0;min-height:48px}.term-step:first-of-type{justify-content:flex-start}.term-step:last-of-type{justify-content:flex-end}}
+@media (prefers-reduced-motion:reduce){.term-body .caret{animation:none}.how-step,.how-step::before,.term-btn,.term-dot i{transition:none}}
 </style>
 </helmet>
 
@@ -266,37 +316,50 @@ a.wk-t:focus-visible{outline-offset:-3px}
   <div style="max-width:1200px;margin:0 auto">
     <h2 id="how-h" style="font-family:var(--disp);font-size:clamp(34px,5vw,64px);line-height:0.98;letter-spacing:-0.032em;margin:0 0 14px;max-width:14em;text-wrap:balance">Six commands. You approve the ones that matter.</h2>
     <p style="color:var(--mut);margin:0 0 clamp(28px,4vw,48px);max-width:40em;text-wrap:pretty">Every step tells you what it will do, and what it will cost per month, before it does it. The old platform is never touched: you test on a preview URL and switch DNS when you're ready. Every command is in <a href="/docs/commands/">the docs</a>.</p>
-    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,360px),1fr));gap:clamp(24px,4vw,56px);align-items:start">
-      <ol style="list-style:none;padding:0;margin:0;border-top:1.5px solid var(--ink)">
-        <li style="display:grid;grid-template-columns:36px 1fr;gap:4px 12px;padding:20px 0;border-bottom:1px solid var(--line)">
-          <span style="font-family:var(--mono);font-size:13.5px;color:var(--mut);padding-top:5px">01</span>
-          <div><code style="font-family:var(--mono);font-weight:600;font-size:clamp(19px,2.2vw,24px)">paasout analyze</code><p style="margin:6px 0 0;color:var(--mut)">Reads your app from the platform, read-only: what it runs, which secrets it needs, what the platform was quietly doing, and what it costs today.</p></div>
-        </li>
-        <li style="display:grid;grid-template-columns:36px 1fr;gap:4px 12px;padding:20px 0;border-bottom:1px solid var(--line)">
-          <span style="font-family:var(--mono);font-size:13.5px;color:var(--mut);padding-top:5px">02</span>
-          <div><code style="font-family:var(--mono);font-weight:600;font-size:clamp(19px,2.2vw,24px)">paasout plan</code><p style="margin:6px 0 0;color:var(--mut)">Lists every action, the monthly cost before and after, whether it fits on the server, and the preview URL you'll get.</p></div>
-        </li>
-        <li style="display:grid;grid-template-columns:36px 1fr;gap:4px 12px;padding:20px 0;border-bottom:1px solid var(--line)">
-          <span style="font-family:var(--mono);font-size:13.5px;color:var(--mut);padding-top:5px">03</span>
-          <div><code style="font-family:var(--mono);font-weight:600;font-size:clamp(19px,2.2vw,24px)">paasout approve</code><p style="margin:6px 0 0;color:var(--mut)">You read the plan and sign off. Nothing has changed anywhere until you do, and if anything changes after, the plan is refused.</p></div>
-        </li>
-        <li style="display:grid;grid-template-columns:36px 1fr;gap:4px 12px;padding:20px 0;border-bottom:1px solid var(--line)">
-          <span style="font-family:var(--mono);font-size:13.5px;color:var(--mut);padding-top:5px">04</span>
-          <div><code style="font-family:var(--mono);font-weight:600;font-size:clamp(19px,2.2vw,24px)">paasout apply</code><p style="margin:6px 0 0;color:var(--mut)">Sets up the server and deploys the app with a test copy of your data. The old app keeps running.</p></div>
-        </li>
-        <li style="display:grid;grid-template-columns:36px 1fr;gap:4px 12px;padding:20px 0;border-bottom:1px solid var(--line)">
-          <span style="font-family:var(--mono);font-size:13.5px;color:var(--mut);padding-top:5px">05</span>
-          <div><code style="font-family:var(--mono);font-weight:600;font-size:clamp(19px,2.2vw,24px)">paasout verify</code><p style="margin:6px 0 0;color:var(--mut)">Gives you a preview URL to click around with real data, and checks the containers, HTTP and DNS.</p></div>
-        </li>
-        <li style="display:grid;grid-template-columns:36px 1fr;gap:4px 12px;padding:20px 0;border-bottom:1px solid var(--line)">
-          <span style="font-family:var(--mono);font-size:13.5px;color:var(--mut);padding-top:5px">06</span>
-          <div><code style="font-family:var(--mono);font-weight:600;font-size:clamp(19px,2.2vw,24px)">paasout cutover</code><p style="margin:6px 0 0;color:var(--mut)">When the preview looks right, you approve the cutover. PaaSOut makes the final data copy, checks every table's row count, and lists the DNS records to change, plus what you're saving when it knows your bill. Then it steps away.</p></div>
-        </li>
+    <div class="how-grid">
+      <ol class="how-list" aria-label="The six commands; pick one to see it run in the terminal">
+        <li><button type="button" class="how-step" aria-controls="cli-term" aria-current="{{ cliCur0 }}" onClick="{{ cliGo0 }}">
+          <span class="how-n">01</span>
+          <span><code class="how-c">paasout analyze</code><span class="how-p">Reads your app from the platform, read-only: what it runs, which secrets it needs, what the platform was quietly doing, and what it costs today.</span></span>
+        </button></li>
+        <li><button type="button" class="how-step" aria-controls="cli-term" aria-current="{{ cliCur1 }}" onClick="{{ cliGo1 }}">
+          <span class="how-n">02</span>
+          <span><code class="how-c">paasout plan</code><span class="how-p">Lists every action, the monthly cost before and after, whether it fits on the server, and the preview URL you'll get.</span></span>
+        </button></li>
+        <li><button type="button" class="how-step" aria-controls="cli-term" aria-current="{{ cliCur2 }}" onClick="{{ cliGo2 }}">
+          <span class="how-n">03</span>
+          <span><code class="how-c">paasout approve</code><span class="how-p">You read the plan and sign off. Nothing has changed anywhere until you do, and if anything changes after, the plan is refused.</span></span>
+        </button></li>
+        <li><button type="button" class="how-step" aria-controls="cli-term" aria-current="{{ cliCur3 }}" onClick="{{ cliGo3 }}">
+          <span class="how-n">04</span>
+          <span><code class="how-c">paasout apply</code><span class="how-p">Sets up the server and deploys the app with a test copy of your data. The old app keeps running.</span></span>
+        </button></li>
+        <li><button type="button" class="how-step" aria-controls="cli-term" aria-current="{{ cliCur4 }}" onClick="{{ cliGo4 }}">
+          <span class="how-n">05</span>
+          <span><code class="how-c">paasout verify</code><span class="how-p">Gives you a preview URL to click around with real data, and checks the containers, HTTP and DNS.</span></span>
+        </button></li>
+        <li><button type="button" class="how-step" aria-controls="cli-term" aria-current="{{ cliCur5 }}" onClick="{{ cliGo5 }}">
+          <span class="how-n">06</span>
+          <span><code class="how-c">paasout cutover</code><span class="how-p">When the preview looks right, you approve the cutover. PaaS<b>Out</b> makes the final data copy, checks every table's row count, and lists the DNS records to change, plus what you're saving when it knows your bill. Then it steps away.</span></span>
+        </button></li>
       </ol>
-      <figure class="ui-win" style="margin:0">
-        <div class="ui-bar" aria-hidden="true"><span class="ui-dots"><i></i><i></i><i></i></span><span class="ui-url">127.0.0.1:52144/approve</span></div>
-        <img class="ui-light" src="/brand/ui/approve-light.png" width="1440" height="900" loading="lazy" decoding="async" alt="The Approve step in paasout ui: the plan for acme-shop, every action and the monthly cost before and after, waiting for a person to approve it.">
-        <img class="ui-dark" src="/brand/ui/approve-dark.png" width="1440" height="900" loading="lazy" decoding="async" alt="The Approve step in paasout ui: the plan for acme-shop, every action and the monthly cost before and after, waiting for a person to approve it.">
+      <figure class="term-wrap">
+        <div id="cli-term" class="term" ref="{{ cliRef }}" role="group" aria-roledescription="terminal" aria-label="{{ cliAria }}">
+          <div class="term-bar">
+            <span class="term-dots" aria-hidden="true"><i></i><i></i><i></i></span>
+            <span class="term-title">{{ cliLabel }}</span>
+            <button type="button" class="term-btn term-play" onClick="{{ cliToggle }}" aria-label="{{ cliPlayLabel }}" title="{{ cliPlayLabel }}"><sc-if value="{{ cliPlaying }}" hint-placeholder-val="{{ true }}"><svg viewBox="0 0 16 16" aria-hidden="true"><rect x="3.5" y="3" width="3" height="10" rx=".6"/><rect x="9.5" y="3" width="3" height="10" rx=".6"/></svg></sc-if><sc-if value="{{ cliPaused }}" hint-placeholder-val="{{ false }}"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4.5 2.8v10.4a.6.6 0 0 0 .9.5l8-5.2a.6.6 0 0 0 0-1l-8-5.2a.6.6 0 0 0-.9.5z"/></svg></sc-if></button>
+          </div>
+          <!--email_off--><div class="term-body" ref="{{ cliBody }}" tabIndex="0" aria-label="Command and output"></div><!--/email_off-->
+          <div class="term-nav">
+            <button type="button" class="term-btn term-step" onClick="{{ cliPrev }}" disabled="{{ cliAtStart }}" aria-label="Previous step"><span aria-hidden="true">‹</span><span class="term-lbl">Previous</span></button>
+            <span class="term-dotnav">
+              <sc-for list="{{ cliDots }}" as="d" hint-placeholder-count="6"><button type="button" class="term-dot" onClick="{{ d.go }}" aria-label="{{ d.label }}" aria-current="{{ d.cur }}"><i></i></button></sc-for>
+            </span>
+            <button type="button" class="term-btn term-step" onClick="{{ cliNext }}" aria-label="{{ cliNextAria }}"><span class="term-lbl">{{ cliNextLabel }}</span><span aria-hidden="true">{{ cliNextIcon }}</span></button>
+          </div>
+        </div>
+        <figcaption class="term-cap">A real run against a test server; addresses changed.</figcaption>
       </figure>
     </div>
   </div>
@@ -572,14 +635,150 @@ a.wk-t:focus-visible{outline-offset:-3px}
   <p style="max-width:1200px;margin:clamp(28px,4vw,40px) auto 0;padding-top:18px;border-top:1px solid var(--line);font-size:13px;line-height:1.5;color:var(--mut);text-wrap:pretty">Product names and logos are trademarks of their owners. PaaSOut is an independent open-source project, not affiliated with or endorsed by them.</p>
 </footer>
 </x-dc>
+<!--cli-steps-->
 <script type="text/x-dc" data-dc-script>
 class Component extends DCLogic {
   // The example the hero card shows until the visitor puts in their own numbers.
   typical = { from: 'app-platform', mode: 'services', web: 1, webSize: 1024, workers: 2, workerSize: 512, dbs: 1, moveDb: true, storage: true, to: 'hetzner' };
-  state = { prices: null, err: false, ...this.typical, bill: '', ram: 2048, copied: '', theme: null };
+  state = { prices: null, err: false, ...this.typical, bill: '', ram: 2048, copied: '', theme: null, cliStep: 0, cliPlaying: false };
   calcRef = React.createRef();
+  cliRef = React.createRef();
+  cliBody = React.createRef();
+
+  // "How it works" terminal: plays the recorded run (JSON from site/cli/*.txt, inlined by the build)
+  // one step at a time: types the command, reveals the output in chunks, holds, moves on. Only the
+  // step number goes through React; typing writes to the DOM directly. Auto-play pauses while the
+  // pointer or focus is on it or it's off screen, and stops for good once the visitor navigates.
+  cliInit() {
+    const root = this.cliRef.current, body = this.cliBody.current, el = document.getElementById('cli-steps');
+    if (!root || !body || !el) return;
+    try { this.cli = { steps: JSON.parse(el.textContent), auto: true, hover: false, focus: false, seen: false, timer: 0, pos: null }; } catch (e) { return; }
+    this.cli.stopAt = this.cli.steps.length - 1; // one lap, then it rests (and the CPU with it)
+    const c = this.cli;
+    c.still = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+    this.cliRender(0, !c.still);
+    if (!c.still) this.setState({ cliPlaying: true });
+    const held = () => { this.cliStop(); };
+    root.addEventListener('mouseenter', () => { c.hover = true; if (c.auto) held(); });
+    root.addEventListener('mouseleave', () => { c.hover = false; this.cliRun(); });
+    root.addEventListener('focusin', () => { c.focus = true; if (c.auto) held(); });
+    root.addEventListener('focusout', e => { if (!root.contains(e.relatedTarget)) { c.focus = false; this.cliRun(); } });
+    root.addEventListener('keydown', e => {
+      const k = { ArrowLeft: -1, ArrowRight: 1 }[e.key];
+      if (k) { e.preventDefault(); this.cliGo(this.state.cliStep + k, true); }
+      else if (e.key === 'Home' || e.key === 'End') { e.preventDefault(); this.cliGo(e.key === 'Home' ? 0 : c.steps.length - 1); }
+    });
+    let t0 = null;
+    body.addEventListener('touchstart', e => { const t = e.touches[0]; t0 = e.touches.length === 1 ? { x: t.clientX, y: t.clientY } : null; }, { passive: true });
+    body.addEventListener('touchend', e => {
+      if (!t0) return;
+      const t = e.changedTouches[0], dx = t.clientX - t0.x, dy = t.clientY - t0.y;
+      t0 = null;
+      if (Math.abs(dx) > 50 && Math.abs(dx) > 1.5 * Math.abs(dy)) this.cliGo(this.state.cliStep + (dx < 0 ? 1 : -1), dx < 0);
+    }, { passive: true });
+    if ('IntersectionObserver' in window) {
+      c.io = new IntersectionObserver(([en]) => { c.seen = en.isIntersecting; if (c.seen) this.cliRun(); else this.cliStop(); }, { threshold: 0.35 });
+      c.io.observe(root);
+    } else { c.seen = true; this.cliRun(); }
+  }
+
+  componentWillUnmount() { if (this.cli) { this.cliStop(); if (this.cli.io) this.cli.io.disconnect(); } }
+
+  // Shows step n: whole (static) or set up for typing (pos tracks where the animation is).
+  cliRender(n, animate) {
+    const c = this.cli, body = this.cliBody.current, step = c.steps[n];
+    const div = (cls, html) => { const d = document.createElement('div'); d.className = cls; if (html != null) d.innerHTML = html; return d; };
+    const prompt = () => { const d = div('pr ln'); d.innerHTML = '<span class="ps">$ </span><span class="cmd"></span>'; return d; };
+    body.textContent = '';
+    c.blocks = step.cmds.map((cm, b) => {
+      const pr = prompt(), out = div('out');
+      if (animate && b) pr.hidden = true;
+      pr.lastChild.textContent = animate ? '' : cm.cmd;
+      cm.lines.forEach(l => { const ln = div('ln', l); if (animate) ln.hidden = true; out.appendChild(ln); });
+      body.appendChild(pr);
+      if (animate) out.hidden = true;
+      body.appendChild(out);
+      return { pr, out, cmd: cm.cmd };
+    });
+    c.idle = prompt();
+    c.caret = document.createElement('span');
+    c.caret.className = 'caret';
+    c.caret.setAttribute('aria-hidden', 'true');
+    body.appendChild(c.idle);
+    if (animate) { c.idle.hidden = true; c.blocks[0].pr.appendChild(c.caret); } else c.idle.appendChild(c.caret);
+    c.pos = animate ? { b: 0, phase: 'type', i: 0 } : null;
+    body.scrollTop = 0;
+    if (this.state.cliStep !== n) this.setState({ cliStep: n });
+  }
+
+  cliStop() { if (this.cli) { clearTimeout(this.cli.timer); this.cli.timer = 0; } }
+
+  // Runs the animation when it should: playing, on screen, and (while auto) not held by hover or focus.
+  cliRun() {
+    const c = this.cli;
+    if (!c || !this.state.cliPlaying || !c.seen || (c.auto && (c.hover || c.focus)) || c.timer) return;
+    if (!c.pos) { c.timer = setTimeout(() => { c.timer = 0; this.cliNextStep(); }, c.still ? 6000 : 3500); return; }
+    c.timer = setTimeout(() => { c.timer = 0; this.cliTick(); }, 30);
+  }
+
+  cliNextStep() {
+    const c = this.cli;
+    if (this.state.cliStep === c.stopAt) { this.cliStop(); this.setState({ cliPlaying: false }); return; }
+    this.cliRender((this.state.cliStep + 1) % c.steps.length, !c.still);
+    this.cliRun();
+  }
+
+  cliTick() {
+    const c = this.cli, p = c.pos, bl = c.blocks[p.b], body = this.cliBody.current;
+    let wait = 30;
+    if (p.phase === 'type') {
+      p.i = Math.min(bl.cmd.length, p.i + 1 + (bl.cmd.length > 60 ? 1 : 0));
+      bl.pr.firstChild.nextSibling.textContent = bl.cmd.slice(0, p.i);
+      if (p.i >= bl.cmd.length) { p.phase = 'out'; p.i = 0; wait = 380; } else wait = 26 + Math.random() * 30;
+    } else {
+      const lines = bl.out.children;
+      bl.out.hidden = false;
+      if (p.i === 0) c.idle.appendChild(c.caret);
+      const n = Math.min(lines.length, p.i + 2);
+      for (; p.i < n; p.i++) lines[p.i].hidden = false;
+      body.scrollTop = body.scrollHeight;
+      wait = 70;
+      if (p.i >= lines.length) {
+        if (p.b + 1 < c.blocks.length) { p.b++; p.phase = 'type'; p.i = 0; c.blocks[p.b].pr.hidden = false; c.blocks[p.b].pr.appendChild(c.caret); wait = 700; }
+        else { c.idle.hidden = false; c.pos = null; this.cliRun(); return; }
+      }
+    }
+    c.timer = setTimeout(() => { c.timer = 0; if (c.pos) this.cliTick(); }, wait);
+    if (!this.state.cliPlaying || !c.seen || (c.auto && (c.hover || c.focus))) this.cliStop();
+  }
+
+  // The visitor picked a step: show it whole, and auto-play is over for good (play resumes on request).
+  cliGo(n, wrap) {
+    const c = this.cli;
+    if (!c) return;
+    const max = c.steps.length - 1;
+    n = n > max ? (wrap ? 0 : max) : n < 0 ? 0 : n;
+    this.cliStop();
+    c.auto = false;
+    this.cliRender(n, false);
+    if (this.state.cliPlaying) this.setState({ cliPlaying: false });
+    // On a phone the list sits above the terminal: bring the terminal into view.
+    const r = this.cliRef.current.getBoundingClientRect();
+    if (r.top > window.innerHeight * 0.6 || r.bottom < 80) this.cliRef.current.scrollIntoView({ behavior: c.still ? 'auto' : 'smooth', block: 'center' });
+  }
+
+  cliToggle() {
+    const c = this.cli;
+    if (!c) return;
+    if (this.state.cliPlaying) { this.cliStop(); this.setState({ cliPlaying: false }); return; }
+    c.auto = false; // pressed play: play now, even with the pointer on it
+    const n = c.steps.length;
+    c.stopAt = c.pos ? (this.state.cliStep + n - 1) % n : this.state.cliStep; // one full lap from here
+    this.setState({ cliPlaying: true }, () => { if (!c.pos) this.cliRender((this.state.cliStep + 1) % n, !c.still); this.cliRun(); });
+  }
 
   componentDidMount() {
+    this.cliInit();
     const q = new URLSearchParams(location.search), s = {};
     const int = (k, d) => q.has(k) ? Math.max(0, parseInt(q.get(k), 10) || 0) : d;
     if (q.has('from')) s.from = q.get('from');
@@ -661,8 +860,20 @@ class Component extends DCLogic {
     const gbl = mb => (mb >= 1024 ? mb / 1024 + ' GB' : mb + ' MB');
     const pl = (n, w) => n + ' ' + w + (n === 1 ? '' : 's');
     const RAM = [1024, 2048, 4096, 8192, 16384];
+    const CLI = ['analyze', 'plan', 'approve', 'apply', 'verify', 'cutover'], cs = s.cliStep, last = cs === CLI.length - 1;
     const v = {
       loaded: !!p, loadError: s.err,
+      cliRef: this.cliRef, cliBody: this.cliBody,
+      cliLabel: 'Step ' + (cs + 1) + ' of ' + CLI.length + ' · ' + CLI[cs],
+      cliAria: 'Terminal: a real PaaSOut run, step ' + (cs + 1) + ' of ' + CLI.length + ', paasout ' + CLI[cs] + '. Left and right arrow keys change the step.',
+      cliPlaying: s.cliPlaying, cliPaused: !s.cliPlaying,
+      cliPlayLabel: s.cliPlaying ? 'Pause the demo' : 'Play the demo',
+      cliToggle: () => this.cliToggle(),
+      cliPrev: () => this.cliGo(cs - 1), cliNext: () => this.cliGo(cs + 1, true), cliAtStart: cs === 0,
+      cliNextLabel: last ? 'Start again' : 'Next', cliNextIcon: last ? '↺' : '›',
+      cliNextAria: last ? 'Start again from step 1' : 'Next step: paasout ' + CLI[cs + 1],
+      cliDots: CLI.map((name, i) => ({ go: () => this.cliGo(i), label: 'Step ' + (i + 1) + ': paasout ' + name, cur: i === cs ? 'step' : 'false' })),
+      ...Object.fromEntries(CLI.flatMap((_, i) => [['cliGo' + i, () => this.cliGo(i)], ['cliCur' + i, i === cs ? 'step' : 'false']])),
       themeLabel: dark ? 'Light' : 'Dark',
       toggleTheme: () => { const t = this.isDark() ? 'light' : 'dark'; document.documentElement.dataset.theme = t; this.setState({ theme: t }); },
       goCalc: () => { const el = this.calcRef.current; if (el) window.scrollTo({ top: el.getBoundingClientRect().top + window.scrollY, behavior: 'smooth' }); },

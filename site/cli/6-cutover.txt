@@ -1,0 +1,37 @@
+$ paasout approve plan.json --cutover
+• reading acme-shop.yaml
+• inspecting root@203.0.113.10 (read-only)
+Cutover of acme-shop on apps-1 (root@203.0.113.10): final copy of db from postgres on 198.51.100.20:15432/shop.
+Has the old app stopped writing to its database (maintenance mode or scaled to zero), and do you want the final copy now? [y/N] y
+Approved: Cutover of acme-shop on apps-1 (root@203.0.113.10): final copy of db from postgres on 198.51.100.20:15432/shop. (plan_ae47163d1ed2b202)
+
+Next:
+  Run it (you or your agent)
+    paasout cutover plan.json
+
+$ paasout cutover plan.json
+• reading acme-shop.yaml
+• inspecting root@203.0.113.10 (read-only)
+• stopping acme-shop on the server for the final copy
+     Container paasout-acme-shop-worker-1  Stopping
+     Container paasout-acme-shop-web-1  Stopping
+     Container paasout-acme-shop-worker-1  Stopped
+     Container paasout-acme-shop-web-1  Stopped
+• copying db from postgres on 198.51.100.20:15432/shop (this can take a while for big databases)
+    copy complete
+• db: copied 3 tables, 1648 rows from postgres on 198.51.100.20:15432/shop; every table's row count matches.
+• starting acme-shop on the copied data
+     Container paasout-acme-shop-web-1  Restarting
+     Container paasout-acme-shop-worker-1  Restarting
+     Container paasout-acme-shop-worker-1  Started
+     Container paasout-acme-shop-web-1  Started
+db: copied 3 tables, 1648 rows from postgres on 198.51.100.20:15432/shop; every table's row count matches.
+Restarted acme-shop on apps-1.
+Now set DNS: shop.acme.example A → 203.0.113.10 (currently nothing).
+To roll back: take the old app out of maintenance and point DNS back to the values your DNS had before. Data written to the server's databases after cutover isn't in the old database: copy it back first if it matters (`paasout docs cutover` shows how).
+
+Next:
+  After changing DNS, check it points here and the site answers
+    paasout verify acme-shop --server apps-1
+  If you need to go back: DNS, and copying newer data back to the old database
+    paasout docs cutover
