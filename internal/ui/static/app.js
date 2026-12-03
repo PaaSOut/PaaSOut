@@ -357,6 +357,10 @@ async function doPlan() {
   S.planProgress = '';
   const { result, error } = await streaming(() => api('plan', planInput()));
   if (error) { S.error = error; render(); return; }
+  // Another plan (another app, or anything changed): the last one's deploy and cutover aren't its.
+  if (S.plan?.plan_id !== result.data.plan.plan_id) {
+    Object.assign(S, { run: null, outcome: null, verify: null, oldStopped: false, cutoverApproved: false, cutoverRun: null, cutover: null, share: '' });
+  }
   S.plan = result.data.plan;
   S.planFile = result.data.plan_file;
   S.approved = false;
