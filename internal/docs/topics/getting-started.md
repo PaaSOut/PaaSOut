@@ -3,6 +3,18 @@
 This page moves one app from its PaaS to a server you control, start to finish. PaaSOut never
 deletes anything on the old platform, and nothing on the server depends on PaaSOut afterwards.
 
+## Try it first: nothing changes
+
+Two read-only ways to see what PaaSOut does, before you set anything up:
+
+    paasout ui --demo        # every screen of the browser UI, on an example app
+    paasout analyze .        # in your app's repo: what moves, what needs you, the secrets
+
+`paasout analyze .` reads the spec file in the directory (`.do/app.yaml`, `fly.toml`,
+`render.yaml`, `netlify.toml`, a Compose file, ...) and needs no token. To read an app from its
+platform's API instead, export a read-only token and run `paasout sources apps <platform>`
+(`paasout docs sources`).
+
 ## Before you start
 
 You need:
@@ -22,12 +34,13 @@ approves the plan, and the old app keeps running until you switch DNS.
 
 ## The quick way: paasout migrate
 
-    paasout migrate do:acme-shop --new --server apps-1 --env-file shop.env
+    paasout migrate do:acme-shop --new --server apps-1 --env-file acme-shop.env
 
 `migrate` takes the same flags as `plan` and runs steps 1 to 5 of the table below in one go: it
 analyzes the app, writes and prints the plan, asks you to approve it (y/N), applies it and
 verifies the preview URL. It stops at the first thing that needs you: a blocker, a missing secret
-(it names it, e.g. "add DATABASE_URL to shop.env"), or your answer. Saying no changes nothing.
+(it names it, e.g. "add DATABASE_URL to acme-shop.env"), or your answer. Saying no changes
+nothing.
 
 - It never runs the cutover: once the preview looks right, you cut over yourself (section 7
   below, "Cut over and change DNS").
@@ -42,9 +55,9 @@ verifies the preview URL. It stops at the first thing that needs you: a blocker,
 
     paasout ui
 
-`paasout ui` runs the same steps as a page in your browser, on this machine only: pick the app,
-read the analysis, choose the server, approve the plan, watch the deploy, try the preview and cut
-over. The screenshots on this page are from it (`paasout docs ui`).
+`paasout ui` runs the same steps as a page in your browser, on this machine only, in nine steps:
+Source, Analyze, Target, Secrets, Plan, Approve, Deploy, Preview and Cutover. Unlike `migrate`, it
+takes you through the cutover too. The screenshots on this page are from it (`paasout docs ui`).
 
 The rest of this page walks through each step on its own.
 
@@ -61,9 +74,10 @@ The rest of this page walks through each step on its own.
 
 ## A worked example
 
-The app `acme-shop` runs on DigitalOcean App Platform: a web service, a worker, a Postgres
-database and the domain `shop.acme.example`. It moves to a new droplet called `apps-1`, with
-its database. Each step below is one command.
+The app `acme-shop` runs on DigitalOcean App Platform: a web service, two workers (`queue` and
+`scheduler`), a managed Postgres database, uploads on Spaces and the domain `shop.acme.example`.
+It moves to a new Hetzner server called `apps-1`, with its database; the uploads stay on Spaces.
+Each step below is one command, and the screenshots show the same app in `paasout ui`.
 
 ### 1. Analyze the app
 
@@ -86,20 +100,30 @@ Other platforms, and spec files instead of a token: `paasout docs sources`.
 
 Secret values are never in a spec, so you put them in an env file: one `KEY=VALUE` per line.
 
-    DATABASE_URL=postgres://acme:...@acme-pg.example:25060/shop
-    STRIPE_KEY=...
-    PAASOUT_GIT_TOKEN=...
+    DATABASE_URL=postgres://shop:...@acme-pg.db.example:25060/shop
+    SPACES_KEY=...
+    SPACES_SECRET=...
 
-`paasout export do:acme-shop` writes `secrets.env.example` with every key the app needs. With
-`--databases move`, the env file holds the old database's connection, which the data copy reads.
-Values never leave your machine except to go to the server (`paasout docs secrets`).
+Save it as `acme-shop.env`. `paasout export do:acme-shop` writes `secrets.env.example` with every
+key the app needs. With `--databases move`, the env file holds the old database's connection,
+which the data copy reads. A private repo also needs `PAASOUT_GIT_TOKEN`
+(`paasout docs deploy-on-push`). Values never leave your machine except to go to the server
+(`paasout docs secrets`).
+
+![The Secrets step in paasout ui: the three values acme-shop needs, by name only, all found in acme-shop.env](../../../docs/screenshots/04-secrets.png)
 
 ### 3. Make a plan
 
-    paasout plan do:acme-shop --new --server apps-1 --databases move --env-file shop.env
+    export HCLOUD_TOKEN=...
+    paasout plan do:acme-shop --new --provider hetzner --server apps-1 --databases move \
+      --current-cost 35.15 --env-file acme-shop.env
+
+`HCLOUD_TOKEN` lets PaaSOut price and later create the Hetzner server; without `--provider` it
+creates a DigitalOcean droplet (`paasout docs servers`). `--current-cost` is what the app costs
+you today, from your bill, so the plan can show the saving.
 
 This writes the plan file `paasout-plan-acme-shop.json` and prints it: what moves and what stays,
-every action (create the droplet, deploy, copy the data, nightly backups), the droplet's size,
+every action (create the server, deploy, copy the data, nightly backups), the server's size,
 region and monthly price, whether the apps fit in its memory, today's cost next to the new one,
 the preview URL and the gotchas. Nothing has changed anywhere yet.
 
@@ -122,21 +146,25 @@ If the plan has blockers, fix what each one says and plan again.
     paasout approve paasout-plan-acme-shop.json
 
 This shows the plan, asks you to confirm, and records your approval. You can skip it when you run
-`apply` yourself in a terminal: apply shows the plan and asks. An agent can never approve
-(`paasout docs approvals`).
+`apply` yourself in a terminal: apply shows the plan and asks. In `paasout ui`, the Approve step
+records the same approval. An agent can never approve (`paasout docs approvals`).
+
+![The Approve step in paasout ui: the plan id, what the plan creates and what it costs, a checkbox to confirm you've read it, and Approve and apply](../../../docs/screenshots/06-approve.png)
 
 ### 5. Apply
 
     paasout apply paasout-plan-acme-shop.json
 
 Apply recomputes the plan and refuses if anything changed since you approved it. Then it creates
-the droplet (with Docker, a firewall, swap, automatic security updates and key-only SSH), deploys
+the server (with Docker, a firewall, swap, automatic security updates and key-only SSH), deploys
 the app, makes a test copy of the database and counts every table on both sides, and installs the
 nightly backup. The old app keeps running and writing, so small differences in the test copy are
 expected.
 
+![The Deploy step in paasout ui: all seven actions done, with the live log from the server; acme-shop is running on apps-1 and the old app is untouched](../../../docs/screenshots/07-deploy.png)
+
 If apply fails, fix what the error says and run the same command again. A failed apply is safe to
-repeat and keeps its approval. If it says [PLAN_STALE](/docs/troubleshooting/#plan-stale), plan again and approve the new plan. Every
+repeat and keeps its approval. If it says `PLAN_STALE`, plan again and approve the new plan. Every
 error and its fix: `paasout docs troubleshooting`.
 
 ### 6. Verify on the preview URL
@@ -185,5 +213,6 @@ that too. See `paasout docs remove`.
 
 ## Let an agent run it
 
-Every command is also an MCP tool: `claude mcp add paasout -- paasout mcp`. An agent can do
-everything above except approve. See `paasout docs agents`.
+Every command is also an MCP tool: `claude mcp add paasout -- paasout mcp`, or in Claude Code the
+PaaSOut plugin, which adds a skill that walks the move. An agent can do everything above except
+approve. See `paasout docs agents`.
