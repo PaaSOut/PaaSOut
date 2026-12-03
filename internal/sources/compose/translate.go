@@ -13,6 +13,7 @@ import (
 
 	"github.com/hillelcoren/paasout/internal/model"
 	"github.com/hillelcoren/paasout/internal/sources/gitinfo"
+	"github.com/hillelcoren/paasout/internal/sources/imageref"
 	"gopkg.in/yaml.v3"
 )
 
@@ -124,8 +125,8 @@ func (t *translator) run() error {
 		if s.Build != nil || s.Image == "" {
 			continue
 		}
-		img := ParseImage(s.Image)
-		base := path.Base(img.Repository)
+		img := imageref.Parse(s.Image)
+		base := imageref.Base(img.Repository)
 		engine, ok := dbImages[base]
 		if !ok {
 			continue
@@ -232,7 +233,7 @@ func (t *translator) component(name string, s *Service, preDeploy bool) (*model.
 			t.app.Unmapped = append(t.app.Unmapped, "services."+name+".build.target")
 		}
 	case s.Image != "":
-		img := ParseImage(s.Image)
+		img := imageref.Parse(s.Image)
 		c.Build.Image = &img
 	default:
 		return nil, fmt.Errorf("service %s has neither build nor image", name)
@@ -597,22 +598,6 @@ func volumeTarget(v any) string {
 		}
 		return parts[0]
 	}
-}
-
-// ParseImage splits an image reference (registry/repo:tag@digest).
-func ParseImage(ref string) model.ImageRef {
-	var out model.ImageRef
-	if i := strings.Index(ref, "@"); i >= 0 {
-		ref, out.Digest = ref[:i], ref[i+1:]
-	}
-	if i := strings.LastIndex(ref, ":"); i >= 0 && !strings.Contains(ref[i:], "/") {
-		ref, out.Tag = ref[:i], ref[i+1:]
-	}
-	if first, rest, ok := strings.Cut(ref, "/"); ok && (strings.ContainsAny(first, ".:") || first == "localhost") {
-		out.Registry, ref = first, rest
-	}
-	out.Repository = ref
-	return out
 }
 
 // majorTag returns the leading version of an image tag ("16-alpine" -> "16", "8.4" -> "8.4").
