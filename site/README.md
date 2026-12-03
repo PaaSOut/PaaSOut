@@ -65,3 +65,18 @@ After changing a command, a flag or a gotcha rule, regenerate them and commit:
 - `brand/logo-light.png`, `brand/logo-dark.png`: the wordmark "PaaS" + "Out" in the green badge,
   the green arrow icon, then "PaaS" in ink and "Out" in green, in IBM Plex Sans 700 (as in the page header).
 - `og.png`: the 1200x630 social preview.
+- `brand/logos/*.svg`: other companies' marks for the landing page's "Will it work for my app?"
+  grid, unmodified from [Simple Icons](https://simpleicons.org) 16.39.0
+  (`https://cdn.jsdelivr.net/npm/simple-icons@16.39.0/icons/<slug>.svg`). The SVG files are CC0;
+  the trademarks belong to their owners. The page inlines the same paths with `fill="currentColor"`
+  so they render monochrome in our palette. Only use marks Simple Icons ships (it has none for
+  Heroku, Dokploy, Kamal, Dokku or Lightsail, so those show their name as text); never draw one.
+  Frame them as compatibility ("From", "Runs on", "Onto", "Works with"), never as partners,
+  customers or endorsements, and keep the trademark line in the footer.
+
+## Outbound links
+
+- Links to sites that aren't ours (anything but PaaSOut.com and github.com/hillelcoren/paasout)
+  use `rel="nofollow noopener noreferrer"`; the logo grid also opens them in a new tab.
+- An affiliate or paid link must use `rel="sponsored nofollow noopener"` and be labelled as one
+  on the page (the footer's provider links carry "Some provider links are affiliate links").
