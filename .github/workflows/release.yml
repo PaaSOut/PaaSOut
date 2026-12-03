@@ -20,7 +20,9 @@ jobs:
       - uses: goreleaser/goreleaser-action@v6
         with:
           version: "~> v2"
-          args: release --clean
+          # Homebrew needs the tap repo and its token; until HOMEBREW_TAP_GITHUB_TOKEN exists the
+          # release skips it (create the tap, add the secret, then re-run to publish the cask).
+          args: release --clean ${{ secrets.HOMEBREW_TAP_GITHUB_TOKEN == '' && '--skip=homebrew' || '' }}
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           # Write access to hillelcoren/homebrew-tap (GITHUB_TOKEN only reaches this repo).
