@@ -27,7 +27,7 @@ func init() {
 		Summary: "Move an app in one guided run: analyze, plan, your approval, apply and verify (cutover stays a separate step)",
 		Description: "Runs analyze, plan, approve, apply and verify in turn, with the same flags as plan, and stops at the first thing that needs you: a blocker, a missing secret, or your approval of the plan (a y/N prompt, or --yes). " +
 			"It records the same approval as `paasout approve`, so like approve it's CLI only and never an MCP tool: an agent runs analyze, plan and apply, and a person approves. " +
-			"Without a terminal (--json, --events, --non-interactive) and without --yes it stops after the plan (NEEDS_APPROVAL). Safe to run again after a failed apply; once the app is deployed it says so instead of applying again. It never runs cutover.",
+			"Without a terminal (--json, --events, --non-interactive) and without --yes it stops after the plan (NEEDS_APPROVAL). Safe to run again after a failed apply; once the app is deployed on that target it says so instead of applying again (another --server or --host plans for that server). It never runs cutover.",
 		Examples: []commands.Example{
 			{Description: "Move an app to a new droplet, asking before anything is created", CLI: "paasout migrate do:acme-shop --new --server apps-1 --env-file shop.env"},
 			{Description: "Add an app to a server you already have", CLI: "paasout migrate ../blog/.do/app.yaml --server apps-1 --env-file blog.env"},
@@ -60,7 +60,7 @@ func runMigrate(ctx context.Context, e *commands.Env, raw any) (*commands.Result
 		}
 		out = "paasout-plan-" + compose.Slug(name) + ".json"
 	}
-	if p := deployedPlan(out, in.Source); p != nil {
+	if p := deployedPlan(out, in.Source, in.targetFlags); p != nil {
 		return alreadyDeployed(p, out), nil
 	}
 	show(e, "analyze", analyzed.Summary)
@@ -195,14 +195,21 @@ func approveForMigrate(e *commands.Env, p *migrate.Plan, planFile string, yes bo
 	return nil
 }
 
-// deployedPlan returns the plan in path when it was made for this source and its app is
-// deployed on its server (apply succeeded), so migrate doesn't apply it again.
-func deployedPlan(path, source string) *migrate.Plan {
+// deployedPlan returns the plan in path when it was made for this source, for the target the
+// flags ask for, and its app is deployed on that server (apply succeeded), so migrate doesn't
+// apply it again. Another --server or --host is another target: migrate plans for it.
+func deployedPlan(path, source string, target targetFlags) *migrate.Plan {
 	if _, err := os.Stat(path); err != nil {
 		return nil
 	}
 	p, err := migrate.ReadPlan(path)
 	if err != nil || p.Inputs.Source != absRef(source) || p.Target.Server == "" {
+		return nil
+	}
+	if target.Server != "" && target.Server != p.Target.Server {
+		return nil
+	}
+	if target.Host != "" && target.Host != p.Target.Host && target.Host != p.Inputs.Host {
 		return nil
 	}
 	s, _ := state.FindServer(p.Target.Server)

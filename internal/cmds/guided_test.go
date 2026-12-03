@@ -167,6 +167,30 @@ func TestMigrateYesAppliesAndVerifies(t *testing.T) {
 	if len(m.calls) > 0 || !strings.Contains(res.Summary, "already deployed on apps-1") || res.Next[0].Tool != "verify" {
 		t.Errorf("re-run: %v %s", m.calls, res.Summary)
 	}
+	// Naming that server is the same target.
+	res, err = m.run(m.cli(nil), &migrateIn{targetFlags: targetFlags{Server: "apps-1", EnvFile: m.env}})
+	if err != nil || len(m.calls) > 0 || !strings.Contains(res.Summary, "already deployed on apps-1") {
+		t.Errorf("re-run with --server apps-1: %v %v", m.calls, err)
+	}
+}
+
+// Deployed on apps-1, the app can still move to another server: migrate with --server or --host
+// for another target plans and applies as usual instead of saying it's already deployed.
+func TestMigrateToAnotherTarget(t *testing.T) {
+	m := newMigrateTest(t)
+	if _, err := m.run(m.cli(nil), &migrateIn{targetFlags: targetFlags{New: true, EnvFile: m.env}, Yes: true}); err != nil {
+		t.Fatal(err)
+	}
+	for _, target := range []targetFlags{{Server: "apps-2"}, {Host: "root@198.51.100.7"}, {New: true, Server: "apps-3"}} {
+		target.EnvFile = m.env
+		res, err := m.run(m.cli(nil), &migrateIn{targetFlags: target, Yes: true})
+		if err != nil {
+			t.Fatalf("%+v: %v", target, err)
+		}
+		if strings.Contains(res.Summary, "already deployed") || !slices.Equal(m.calls, []string{"plan", "apply", "verify"}) {
+			t.Errorf("%+v: %v %s", target, m.calls, res.Summary)
+		}
+	}
 }
 
 func TestMigrateWithoutTerminalStopsAfterPlan(t *testing.T) {

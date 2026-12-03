@@ -354,7 +354,7 @@
   {
     "name": "migrate",
     "summary": "Move an app in one guided run: analyze, plan, your approval, apply and verify (cutover stays a separate step)",
-    "description": "Runs analyze, plan, approve, apply and verify in turn, with the same flags as plan, and stops at the first thing that needs you: a blocker, a missing secret, or your approval of the plan (a y/N prompt, or --yes). It records the same approval as `paasout approve`, so like approve it's CLI only and never an MCP tool: an agent runs analyze, plan and apply, and a person approves. Without a terminal (--json, --events, --non-interactive) and without --yes it stops after the plan (NEEDS_APPROVAL). Safe to run again after a failed apply; once the app is deployed it says so instead of applying again. It never runs cutover.",
+    "description": "Runs analyze, plan, approve, apply and verify in turn, with the same flags as plan, and stops at the first thing that needs you: a blocker, a missing secret, or your approval of the plan (a y/N prompt, or --yes). It records the same approval as `paasout approve`, so like approve it's CLI only and never an MCP tool: an agent runs analyze, plan and apply, and a person approves. Without a terminal (--json, --events, --non-interactive) and without --yes it stops after the plan (NEEDS_APPROVAL). Safe to run again after a failed apply; once the app is deployed on that target it says so instead of applying again (another --server or --host plans for that server). It never runs cutover.",
     "effect": "approve",
     "examples": [
       {
