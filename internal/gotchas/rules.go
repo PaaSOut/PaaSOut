@@ -139,9 +139,12 @@ func checkDeployOnPush(in Input) []Finding {
 	switch in.Runtime {
 	case "coolify", "dokploy":
 		return nil // the runtime's own plan says exactly how to connect its webhook
-	default:
-		f.Fix = "Redeploy with `ssh <server> /opt/paasout/apps/<app>/deploy.sh`, add the generated GitHub Action (extras/github-actions-deploy.yml in the app's files; `paasout export` writes it), or choose the coolify runtime."
+	case "dokku":
+		f.Detail = "On the platform, every push to the branch deployed automatically. Dokku deploys on a `git push` to the server, but nothing watches your repo."
+	case "kamal":
+		f.Detail = "On the platform, every push to the branch deployed automatically. Kamal deploys only when it's run."
 	}
+	f.Fix = "Redeploy with `ssh <server> /opt/paasout/apps/<app>/deploy.sh`, add the generated GitHub Action (extras/github-actions-deploy.yml in the app's files; `paasout export` writes it), or choose the coolify runtime."
 	return []Finding{f}
 }
 

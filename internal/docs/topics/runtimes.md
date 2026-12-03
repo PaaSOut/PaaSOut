@@ -116,6 +116,83 @@ started from Dokploy or a push don't run them. Health checks and memory limits a
 `/sshKey.create`; a token in the clone URL would show in Dokploy's deploy logs. `dokploy.json`
 records every API call, without secrets.
 
+## Dokku
+
+`--runtime dokku` hands the app to [Dokku](https://dokku.com/docs), the single-server
+Heroku-style PaaS. Afterwards it's an ordinary Dokku app: `dokku ps:report <app>`,
+`dokku logs <app> -t`, `dokku run <app> <command>`.
+
+- **Install**: on a server without Dokku, deploy.sh runs the official bootstrap script, pinned
+  (`DOKKU_TAG=v0.38.34`). Ubuntu or Debian only. A server where PaaSOut's compose edge, Coolify,
+  Dokploy or Kamal owns ports 80/443 is a blocker.
+- **One Dokku app per PaaS app**: the main service is the `web` process; workers are further
+  process types in a generated Procfile (`ps:scale` sets their counts). Dockerfile apps get a
+  Procfile too: Dokku reads it from the source tree. The web line is left out when the service had
+  no run command, so the image's own CMD runs. Builder: `dockerfile` (with `dockerfile-path`) or
+  `herokuish` for buildpack apps; `build-dir` for monorepo source dirs. Image apps deploy from a
+  one-line `FROM <image>` Dockerfile.
+- **app.json**: pre-deploy jobs become `scripts.dokku.predeploy`, post-deploy jobs
+  `scripts.dokku.postdeploy`, scheduled jobs `cron`, the health check `healthchecks.web`. PaaSOut
+  puts app.json and the Procfile in `.paasout/` of the commit it deploys and points Dokku at them
+  (`app-json:set appjson-path`, `ps:set procfile-path`), so files in your repo are untouched.
+- **Code**: deploy.sh fetches the branch on the server (a private repo's `PAASOUT_GIT_TOKEN`
+  travels as an HTTP header in git's environment, never in argv or on disk), commits the
+  `.paasout/` files on top, and runs `dokku git:sync --build <app> <that checkout> paasout-deploy`.
+  Dokku keeps the running containers when the build, predeploy task or health check fails.
+- **Env**: plain values with `config:set --no-restart`. Secret values never go on a command
+  line: on Dokku 0.39+ they're piped to `config:import`; before that (0.38, the current release)
+  they go in `/opt/paasout/apps/<app>/dokku.env` (0600, owned by dokku) passed with
+  `docker-options:add <app> deploy,run --env-file`, so they don't show in `dokku config` and
+  buildpack builds don't see them.
+- **Dev databases**: the official dokku-postgres, -mysql and -redis plugins (installed pinned if
+  missing), one service per database named `<app>-<db>`. `<plugin>:link --env-var KEY` sets the
+  variable that was `${db.DATABASE_URL}` / `${db.REDIS_URL}`; other bindings (HOSTNAME,
+  PASSWORD, ...) are read from `<plugin>:info --dsn` and treated as secrets.
+- **Domains and HTTPS**: `domains:set` with your domains and the preview
+  `<app>.<server-ip>.sslip.io`; `ports:set http:80:<port>`. With `DOKKU_LETSENCRYPT_EMAIL` in the
+  env file, dokku-letsencrypt gets a certificate covering every domain (so run it again once DNS
+  points here; Let's Encrypt rate-limits sslip.io).
+- **Not carried over** (listed in `NOT-MIGRATED.md` and as a plan warning): static sites, components
+  built from a different source than the main one, routes' path prefixes, extra services' routes,
+  `${component.PRIVATE_URL}` bindings (they must come from the env file).
+- **Redeploy**: `ssh <server> /opt/paasout/apps/<app>/deploy.sh`, or the generated GitHub Action.
+
+## Kamal
+
+`--runtime kamal` sets the app up as a normal [Kamal 2](https://kamal-deploy.org/docs) project:
+`config/deploy.yml`, `.kamal/secrets`, `.kamal/hooks/`. Copy those into your repo to run Kamal
+from a laptop or CI later.
+
+- **Where Kamal runs**: on the server, from Kamal's official image
+  (`ghcr.io/basecamp/kamal:v2.12.0`, via `bin/kamal`), with the server's Docker socket. Kamal
+  reaches its "host" over ssh to the server itself, with a key made for that in
+  `/opt/paasout/kamal/ssh` (added to root's authorized_keys; an ssh config there maps the public
+  IP to 127.0.0.1). Nothing is installed on your machine; root login by key must be allowed.
+- **Registry**: Kamal pushes images to a registry and pulls them on each host. Its built-in local
+  registry (`server: localhost:5555`) forwards a port from the deploying machine to each host,
+  which can't bind when both are the same machine, so PaaSOut runs `registry:3` on the server
+  (container `paasout-registry`, bound to 127.0.0.1:5555) and sets `registry: server:
+  127.0.0.1:5555`. Builds use `builder: driver: docker` so the daemon pushes. No Docker Hub.
+- **deploy.yml**: one role per long-running component (`cmd` = its run command, memory limits as
+  `options`); the main service is the primary role behind kamal-proxy (`proxy.hosts` = your
+  domains and the sslip.io preview, `app_port`, `ssl: true`, the health check path, `/` if the
+  PaaS had none). Buildpack apps use `builder: pack` (heroku/builder:24); PaaSOut adds the pack CLI
+  to Kamal's image on the server. Values known only on the server (IP, CPU, commit) come through
+  ERB (`ENV.fetch`).
+- **Secrets**: the bundle's `.kamal/secrets` names variables only (`KEY=$KEY`). On the server
+  deploy.sh writes the real one (0600) from secrets.env, generated passwords and values built from
+  them; it never leaves the server.
+- **Jobs**: pre-deploy jobs run in `.kamal/hooks/pre-deploy` with `kamal app exec --version
+  $KAMAL_VERSION` (a new container of the new version; a failure stops the deploy). On the first
+  deploy Kamal hasn't written the app's env file yet, so they run from the post-deploy hook that
+  once. Scheduled jobs: `/etc/cron.d/paasout-<app>` runs `bin/kamal app exec`.
+- **Dev databases**: accessories (postgres/mysql/redis/valkey) with a data directory, booted once by
+  `kamal setup`; passwords generated on the server and passed as aliased secrets.
+- **Not carried over** (`NOT-MIGRATED.md`, plan warning): static sites, components built from a
+  different source, more than one instance per role, `${component.PRIVATE_URL}` bindings.
+- **Redeploy**: `ssh <server> /opt/paasout/apps/<app>/deploy.sh` (fetch, `kamal setup`), or the
+  generated GitHub Action. Rollback: `bin/kamal rollback <commit>`.
+
 ## Moving between runtimes
 
 A plan for an app already on the server with another runtime is blocked; deploy a copy with
