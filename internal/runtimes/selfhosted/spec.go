@@ -424,10 +424,10 @@ func (b *builder) routes() {
 			continue
 		}
 		rs := c.Routes
-		if !anyRoutes && first {
+		if !anyRoutes && first && !c.Private { // no routes anywhere: the first public HTTP component is the site
 			rs = []model.Route{{Path: "/"}}
+			first = false
 		}
-		first = false
 		strip := map[bool]bool{}
 		for _, r := range rs {
 			p := strings.TrimSuffix(r.Path, "/")

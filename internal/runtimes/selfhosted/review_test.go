@@ -11,6 +11,23 @@ import (
 	"github.com/hillelcoren/paasout/internal/runtimes/selfhosted/fake"
 )
 
+// A private service (Render's pserv) must never become the public site.
+func TestPrivateServiceIsNotTheSite(t *testing.T) {
+	app := &model.App{Name: "acme", Components: []model.Component{
+		{Name: "internal", Kind: model.KindService, HTTPPort: 9000, Private: true, Build: model.Build{Image: &model.ImageRef{Repository: "i"}}},
+		{Name: "web", Kind: model.KindService, HTTPPort: 3000, Build: model.Build{Image: &model.ImageRef{Repository: "w"}}},
+	}}
+	s, err := Build(app, runtimes.Options{}, Options{Platform: "coolify", Title: "Coolify"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, a := range s.Applications {
+		if a.Component == "internal" && len(a.Domains) > 0 || a.Component == "web" && len(a.Domains) == 0 {
+			t.Errorf("%s: domains %v", a.Component, a.Domains)
+		}
+	}
+}
+
 // Finding: the git token's header went to any git host; it's a GitHub token.
 func TestGitHeadsTokenOnlyForGitHub(t *testing.T) {
 	srv := fake.New()

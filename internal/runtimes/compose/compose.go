@@ -520,8 +520,8 @@ func (g *gen) routes() []route {
 			continue
 		}
 		rs := c.Routes
-		if !any && len(out) == 0 {
-			rs = []model.Route{{Path: "/"}} // no routes anywhere: the first HTTP component is the site
+		if !any && len(out) == 0 && !c.Private {
+			rs = []model.Route{{Path: "/"}} // no routes anywhere: the first public HTTP component is the site
 		}
 		for _, r := range rs {
 			rt := route{domain: r.Domain, path: strings.TrimSuffix(r.Path, "/"), strip: !r.PreservePathPrefix, comp: c}
