@@ -75,6 +75,9 @@ need. `paasout targets` lists the providers. PaaSOut never prints credentials.
   links its list). Otherwise PaaSOut picks the cheapest shared-CPU x86 size offered in the
   region with enough memory for the app plus about 1 GB for the system, and never less than
   2 GB (image builds want the headroom). A size not offered in the region is refused.
+  `paasout targets sizes --provider hetzner --region fsn1 --memory-mb 3072` lists the sizes it
+  chooses from, cheapest first, marking which fit and which it would pick (read-only; needs the
+  provider's token).
 - **SSH key**: your public key (`~/.ssh/id_ed25519.pub`, `id_ecdsa.pub` or `id_rsa.pub`, or
   `--ssh-key path.pub`) is added to your provider account unless it's there already.
 

@@ -925,6 +925,52 @@
     "fields": null
   },
   {
+    "name": "targets sizes",
+    "summary": "List a provider's server sizes for a new server, cheapest first, with which fit and which plan picks (read-only; needs the provider's token)",
+    "effect": "read",
+    "examples": [
+      {
+        "description": "Hetzner sizes for an app that needs 3 GB",
+        "cli": "paasout targets sizes --provider hetzner --region fsn1 --memory-mb 3072"
+      }
+    ],
+    "tool": "targets_sizes",
+    "fields": [
+      {
+        "name": "provider",
+        "flag": "provider",
+        "positional": false,
+        "type": "string",
+        "required": false,
+        "doc": "provider for --new: digitalocean (default), hetzner, vultr, linode, lightsail or scaleway; see paasout targets"
+      },
+      {
+        "name": "region",
+        "flag": "region",
+        "positional": false,
+        "type": "string",
+        "required": false,
+        "doc": "region in the provider's own naming, e.g. fsn1 on Hetzner (default: the provider's region nearest to --near)"
+      },
+      {
+        "name": "near",
+        "flag": "near",
+        "positional": false,
+        "type": "string",
+        "required": false,
+        "doc": "the app's current region in its platform's words, e.g. nyc, to pick the nearest region when --region isn't given, as plan does"
+      },
+      {
+        "name": "memory_mb",
+        "flag": "memory-mb",
+        "positional": false,
+        "type": "int",
+        "required": false,
+        "doc": "RAM the server needs in MB, e.g. analyze's suggested_server_memory_mb (at least 2048, as plan asks)"
+      }
+    ]
+  },
+  {
     "name": "ui",
     "summary": "Move an app in your browser: a local page for analyze, plan, your approval, apply, preview and cutover",
     "description": "Serves a page on 127.0.0.1 only, opens your browser at it with a one-time session token, and runs until you stop it (Ctrl-C). Every button runs the same commands as the CLI, so nothing in it is new engine logic. Because the person at the browser approves plans there (recorded exactly as `paasout approve` records them), it's CLI only, like approve and migrate: an agent can't start it.",

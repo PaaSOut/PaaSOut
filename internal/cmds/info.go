@@ -9,6 +9,7 @@ import (
 	"github.com/hillelcoren/paasout/internal/commands"
 	"github.com/hillelcoren/paasout/internal/docs"
 	"github.com/hillelcoren/paasout/internal/gotchas"
+	"github.com/hillelcoren/paasout/internal/migrate"
 	"github.com/hillelcoren/paasout/internal/providers"
 	"github.com/hillelcoren/paasout/internal/runtimes"
 	"github.com/hillelcoren/paasout/internal/sources"
@@ -17,6 +18,13 @@ import (
 
 type schemaIn struct {
 	Command string `json:"command" cli:"arg" jsonschema:"a command name (e.g. plan, servers list) or MCP tool name (servers_list)"`
+}
+
+type targetSizesIn struct {
+	Provider string `json:"provider,omitempty" jsonschema:"provider for --new: digitalocean (default), hetzner, vultr, linode, lightsail or scaleway; see paasout targets"`
+	Region   string `json:"region,omitempty" jsonschema:"region in the provider's own naming, e.g. fsn1 on Hetzner (default: the provider's region nearest to --near)"`
+	Near     string `json:"near,omitempty" jsonschema:"the app's current region in its platform's words, e.g. nyc, to pick the nearest region when --region isn't given, as plan does"`
+	MemoryMB int    `json:"memory_mb,omitempty" jsonschema:"RAM the server needs in MB, e.g. analyze's suggested_server_memory_mb (at least 2048, as plan asks)"`
 }
 
 type docsIn struct {
@@ -59,6 +67,41 @@ func init() {
 				fmt.Fprintf(&b, "  new %s server: --new --provider %s (token: %s)\n", p.Title, p.Name, p.TokenEnv[0])
 			}
 			return &commands.Result{OK: true, Summary: strings.TrimRight(b.String(), "\n"), Data: map[string]any{"runtimes": rts, "providers": provs}}, nil
+		},
+	})
+
+	commands.Register(&commands.Command{
+		Name: "targets sizes", Effect: commands.EffectRead,
+		Summary:  "List a provider's server sizes for a new server, cheapest first, with which fit and which plan picks (read-only; needs the provider's token)",
+		Examples: []commands.Example{{Description: "Hetzner sizes for an app that needs 3 GB", CLI: "paasout targets sizes --provider hetzner --region fsn1 --memory-mb 3072"}},
+		Input:    &targetSizesIn{},
+		Run: func(ctx context.Context, e *commands.Env, raw any) (*commands.Result, error) {
+			in := raw.(*targetSizesIn)
+			if in.Provider == "" {
+				in.Provider = "digitalocean" // plan's default
+			}
+			e.Progress("sizes", "reading %s server sizes", in.Provider)
+			l, err := migrate.Sizes(ctx, in.Provider, in.Region, in.Near, in.MemoryMB)
+			if err != nil {
+				return nil, err
+			}
+			var b strings.Builder
+			fmt.Fprintf(&b, "%s sizes in %s for %d MB RAM (shared CPU, x86), cheapest first:\n", l.Provider, l.Region, l.NeedMB)
+			for _, s := range l.Sizes {
+				note := ""
+				switch {
+				case s.Suggested:
+					note = "  <- plan picks this"
+				case !s.Fits:
+					note = "  (too small)"
+				}
+				fmt.Fprintf(&b, "  %-14s %6d MB  %2d vCPU  %4d GB  $%.2f/month%s\n", s.Slug, s.MemoryMB, s.VCPUs, s.DiskGB, s.PriceMonthly, note)
+			}
+			if len(l.Sizes) == 0 {
+				b.WriteString("  none here: try another --region\n")
+			}
+			return &commands.Result{OK: true, Summary: strings.TrimRight(b.String(), "\n"), Data: l,
+				Next: []commands.Next{{Why: "Plan with the suggested size, or pass --size", CLI: "paasout plan <source> --new --provider " + l.Provider + " --region " + l.Region}}}, nil
 		},
 	})
 
