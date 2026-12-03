@@ -230,6 +230,16 @@ type AppStopper interface {
 	Stop(ctx context.Context, d *Deployment) error
 }
 
+// Remover is implemented by runtimes that can take a deployed app off a server (paasout remove).
+// d.Bundle names the app and its directory only (no files). Remove stops and removes what the
+// runtime set up for the app (containers, routes, its applications in the platform), keeps the
+// app's data (databases, volumes) unless deleteData, and returns where the kept data is, one
+// line each. It never touches another app, the shared edge or the runtime itself. The caller
+// removes the rest: cron files, backups, the app's directory, the inventory entry.
+type Remover interface {
+	Remove(ctx context.Context, d *Deployment, deleteData bool) (kept []string, err error)
+}
+
 var registry = map[string]Runtime{}
 
 // Register adds a runtime.
