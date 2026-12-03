@@ -4,6 +4,11 @@ package cmds
 // CLI, the MCP tools, `paasout sources` and `paasout targets`. One line per adapter.
 import (
 	_ "github.com/hillelcoren/paasout/internal/providers/digitalocean"
+	_ "github.com/hillelcoren/paasout/internal/providers/hetzner"
+	_ "github.com/hillelcoren/paasout/internal/providers/lightsail"
+	_ "github.com/hillelcoren/paasout/internal/providers/linode"
+	_ "github.com/hillelcoren/paasout/internal/providers/scaleway"
+	_ "github.com/hillelcoren/paasout/internal/providers/vultr"
 	_ "github.com/hillelcoren/paasout/internal/runtimes/compose"
 	_ "github.com/hillelcoren/paasout/internal/sources/digitalocean"
 )

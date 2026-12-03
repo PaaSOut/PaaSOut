@@ -14,8 +14,22 @@ Secret values are never in a spec: put them in an env file (KEY=VALUE lines) and
 
 ## New server or existing server
 
-- `--new [--server NAME] [--region nyc1] [--size s-2vcpu-4gb]` creates a DigitalOcean droplet
-  (needs `DIGITALOCEAN_TOKEN`). The plan shows the monthly price before anything is created.
+- `--new [--provider NAME] [--server NAME] [--region nyc1] [--size s-2vcpu-4gb]` creates a
+  server (Ubuntu 24.04) at a cloud provider; the default is DigitalOcean. The plan shows the
+  monthly price before anything is created, and picks the region nearest the app and the
+  cheapest shared-CPU size that fits unless you pass `--region`/`--size`. Credentials:
+
+  | `--provider`   | Cloud            | Credentials (env vars)                                                       |
+  |----------------|------------------|------------------------------------------------------------------------------|
+  | `digitalocean` | DigitalOcean     | `DIGITALOCEAN_TOKEN`                                                         |
+  | `hetzner`      | Hetzner Cloud    | `HCLOUD_TOKEN` (prices in EUR, shown as about-USD)                           |
+  | `vultr`        | Vultr            | `VULTR_API_KEY`                                                              |
+  | `linode`       | Akamai Linode    | `LINODE_TOKEN`                                                               |
+  | `lightsail`    | Amazon Lightsail | `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` (+ `AWS_SESSION_TOKEN`, `AWS_REGION`); ssh user `ubuntu` |
+  | `scaleway`     | Scaleway         | `SCW_SECRET_KEY`, `SCW_DEFAULT_PROJECT_ID` (prices in EUR, shown as about-USD) |
+
+  When they're missing, the plan says where to create them and which permissions they need
+  (`paasout targets` lists the providers). PaaSOut never prints credentials.
 - `--host user@address [--server NAME]` uses a server you already have, over ssh with your keys.
   The plan inspects it read-only first.
 - `--server NAME` alone targets a server already in your inventory (`paasout servers list`).
