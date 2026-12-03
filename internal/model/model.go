@@ -17,6 +17,9 @@ type App struct {
 	Domains    []Domain    `json:"domains,omitempty"`
 	// Unmapped lists source settings PaaSOut read but has no equivalent for (dotted paths).
 	Unmapped []string `json:"unmapped,omitempty"`
+	// SourceReadable lists env keys whose values the source can read at apply (kept here too,
+	// because --databases move rewrites some of those variables into bindings).
+	SourceReadable []string `json:"source_readable,omitempty"`
 	// Extra holds source facts that gotcha rules read (e.g. "vpc", "log_destinations").
 	Extra map[string]string `json:"extra,omitempty"`
 }
@@ -219,6 +222,12 @@ type Database struct {
 	DBUser      string `json:"db_user,omitempty"`
 	// Inferred is true when the database wasn't declared but read from env vars (DB_HOST, ...).
 	Inferred bool `json:"inferred,omitempty"`
+	// EnvKeys maps connection fields (url, host, port, database, user, password) to the app's
+	// env keys that carry them, for databases the app reaches through its own variables.
+	EnvKeys map[string]string `json:"env_keys,omitempty"`
+	// Moved is true when the database is to be recreated on the server and its data copied
+	// there (--databases move); the source connection then comes from the old values of EnvKeys.
+	Moved bool `json:"moved,omitempty"`
 }
 
 // Domain is a hostname the app answers on.

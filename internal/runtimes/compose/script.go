@@ -36,6 +36,9 @@ func (g *gen) deployScript() string {
 	for _, d := range g.app.Databases {
 		if _, ok := g.dbSvc[d.Name]; ok && (d.Engine == model.EnginePostgres || d.Engine == model.EngineMySQL || d.Engine == model.EngineMongo) {
 			w("gen %s", dbPasswordVar(d.Name))
+			if d.Engine == model.EngineMySQL {
+				w("gen %s", dbRootPasswordVar(d.Name))
+			}
 		}
 	}
 	w("set -a; . ./secrets.env; . ./paasout.env; . ./generated.env; set +a")

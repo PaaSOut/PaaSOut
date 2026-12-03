@@ -144,7 +144,14 @@ func (r *Report) Text() string {
 		if d.Managed {
 			kind = "managed cluster (stays attached)"
 		}
-		fmt.Fprintf(&b, "  - database %s [%s] %s\n", d.Name, d.Engine, kind)
+		engine := string(d.Engine)
+		if d.Engine == model.EngineOther {
+			engine = "engine unknown"
+		}
+		if d.Inferred {
+			kind += ", found through " + strings.Join(keyList(d.EnvKeys), ", ")
+		}
+		fmt.Fprintf(&b, "  - database %s [%s] %s\n", d.Name, engine, kind)
 	}
 	if len(r.Domains) > 0 {
 		fmt.Fprintf(&b, "Domains: %s\n", strings.Join(r.Domains, ", "))

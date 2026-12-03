@@ -11,10 +11,12 @@ import (
 	"strings"
 
 	"github.com/hillelcoren/paasout/internal/commands"
+	"github.com/hillelcoren/paasout/internal/dbenv"
 	"github.com/hillelcoren/paasout/internal/gotchas"
 	"github.com/hillelcoren/paasout/internal/migrate"
 	"github.com/hillelcoren/paasout/internal/pricing"
 	"github.com/hillelcoren/paasout/internal/runtimes"
+	"github.com/hillelcoren/paasout/internal/secrets"
 	"github.com/hillelcoren/paasout/internal/state"
 )
 
@@ -41,6 +43,8 @@ type targetFlags struct {
 	EnvFile     string  `json:"env_file,omitempty" jsonschema:"path to a .env file with the secret values; values go only to the server and are never shown"`
 	Repo        string  `json:"repo,omitempty" jsonschema:"path to a local checkout of the app's code, for code-level gotcha checks"`
 	CurrentCost float64 `json:"current_cost,omitempty" jsonschema:"what the app costs per month on its PaaS today, in USD (from your bill), for the savings line; otherwise estimated when the PaaS publishes prices"`
+	Databases   string  `json:"databases,omitempty" jsonschema:"attach (default: managed databases stay where they are) or move (recreate Postgres/MySQL/Redis on the server and copy the data; the old connection comes from your env file)"`
+	DBEngine    string  `json:"db_engine,omitempty" jsonschema:"mysql or postgres, when PaaSOut can't tell which engine a DB_HOST-style database is"`
 }
 
 type planIn struct {
@@ -87,6 +91,11 @@ func init() {
 			if err != nil {
 				return nil, commands.Errorf("ENV_FILE", commands.ExitUsage, "check the path and KEY=VALUE format", "cannot read the env file: %v", err)
 			}
+			values := map[string]string{}
+			if in.EnvFile != "" {
+				values, _ = secrets.ReadEnvFile(in.EnvFile) // only to tell a database's engine apart
+			}
+			dbenv.Infer(app, values)
 			runtime := in.Runtime
 			if runtime == "" {
 				runtime = "compose"
@@ -308,7 +317,8 @@ func approved(e *commands.Env, p *migrate.Plan, cliYes bool, planPath string) er
 // toInputs builds plan inputs with absolute paths, so the plan works from any directory.
 func toInputs(source string, f targetFlags) migrate.Inputs {
 	return migrate.Inputs{Source: absRef(source), Runtime: f.Runtime, Name: f.Name, Server: f.Server, Host: f.Host, New: f.New,
-		Provider: f.Provider, Region: f.Region, Size: f.Size, SSHKey: absPath(f.SSHKey), VPC: f.VPC, EnvFile: absPath(f.EnvFile), Repo: absPath(f.Repo), CurrentCost: f.CurrentCost}
+		Provider: f.Provider, Region: f.Region, Size: f.Size, SSHKey: absPath(f.SSHKey), VPC: f.VPC, EnvFile: absPath(f.EnvFile), Repo: absPath(f.Repo), CurrentCost: f.CurrentCost,
+		Databases: f.Databases, DBEngine: f.DBEngine}
 }
 
 func absPath(p string) string {

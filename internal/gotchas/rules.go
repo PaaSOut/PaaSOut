@@ -229,10 +229,24 @@ func checkManagedDB(in Input) []Finding {
 				Fix:    "Keep it hosted (or move it to a hosted service) and put its connection values in --env-file; then mark it production/managed in the spec."})
 			continue
 		}
+		if d.Moved {
+			out = append(out, Finding{Severity: Info, Handled: true,
+				Detail: fmt.Sprintf("Database %q (%s) moves onto the server: PaaSOut creates it there, points the app at it, and copies the data (a test copy now, the final one at `paasout cutover`).", d.Name, d.Engine),
+				Fix:    "The old database must accept connections from the server during the copy (add the server to its trusted sources)."})
+			continue
+		}
 		if d.Managed {
+			what := fmt.Sprintf("Database %q (%s, cluster %q) is a managed cluster outside the app.", d.Name, d.Engine, d.ClusterName)
+			if d.Inferred {
+				engine := string(d.Engine)
+				if d.Engine == model.EngineOther {
+					engine = "(MySQL or Postgres: pass an env file with its values, or --db-engine)"
+				}
+				what = fmt.Sprintf("The app connects to a database %s through %s, set outside the spec (likely a managed cluster).", engine, strings.Join(envKeyList(d.EnvKeys), ", "))
+			}
 			out = append(out, Finding{Severity: Warning,
-				Detail: fmt.Sprintf("Database %q (%s, cluster %q) is a managed cluster outside the app. By default it stays where it is and the new server connects to it.", d.Name, d.Engine, d.ClusterName),
-				Fix:    "Add the server to the cluster's trusted sources (or the same VPC), and put its connection values in --env-file. Moving the data onto the server comes with `paasout data` (planned)."})
+				Detail: what + " By default it stays where it is and the new server connects to it.",
+				Fix:    "Either keep it: add the server to its trusted sources (or the same VPC) and put its connection values in --env-file; or plan with --databases move to recreate it on the server and copy the data."})
 		} else {
 			out = append(out, Finding{Severity: Info, Handled: true,
 				Detail: fmt.Sprintf("Database %q (%s) was a dev database. PaaSOut runs %s on the server, with its data on a Docker volume, and wires ${%s.*} to it. It starts empty: dev databases hold no data worth moving.", d.Name, d.Engine, d.Engine, d.Name)})
@@ -399,6 +413,19 @@ func checkUnmapped(in Input) []Finding {
 	return []Finding{{Severity: Warning,
 		Detail: "These settings were read but have no equivalent yet: " + strings.Join(in.App.Unmapped, ", ") + ".",
 		Fix:    "Check whether the app depends on them; open an issue if PaaSOut should support one."}}
+}
+
+func envKeyList(m map[string]string) []string {
+	seen := map[string]bool{}
+	var out []string
+	for _, k := range m {
+		if !seen[k] {
+			seen[k] = true
+			out = append(out, k)
+		}
+	}
+	sort.Strings(out)
+	return out
 }
 
 func join(m map[string]bool) string {

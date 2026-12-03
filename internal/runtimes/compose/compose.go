@@ -41,7 +41,7 @@ type Runtime struct{}
 
 func (Runtime) Info() runtimes.Info {
 	return runtimes.Info{
-		Name: "compose", Title: "Docker Compose + Caddy",
+		Name: "compose", Title: "Docker Compose + Caddy", DataMove: true,
 		Notes: "Plain files on the server, one Compose project per app, one shared Caddy with automatic HTTPS. Redeploy with deploy.sh. Nothing to install or log in to.",
 		Needs: []string{"PAASOUT_GIT_TOKEN (private repos)", "PAASOUT_REGISTRY_USER / PAASOUT_REGISTRY_PASSWORD (private images)"},
 	}
@@ -149,6 +149,7 @@ func (Runtime) Generate(app *model.App, opts runtimes.Options) (*runtimes.Bundle
 	add("paasout.json", append(manifest, '\n'), 0o644)
 	add("README.md", []byte(g.readme(b)), 0o644)
 	b.Summary = g.summary()
+	g.endpoints(b)
 	return b, nil
 }
 
@@ -465,7 +466,7 @@ func (g *gen) dbService(d model.Database, svc string) (service, string) {
 		set("MYSQL_DATABASE", dbName(d))
 		set("MYSQL_USER", dbUser(d))
 		set("MYSQL_PASSWORD", pw)
-		set("MYSQL_RANDOM_ROOT_PASSWORD", "yes")
+		set("MYSQL_ROOT_PASSWORD", "${"+dbRootPasswordVar(d.Name)+"}") // for full restores (triggers, routines)
 		s.Volumes = []string{vol + ":/var/lib/mysql"}
 		s.Healthcheck = map[string]any{"test": []string{"CMD-SHELL", "mysqladmin ping -h 127.0.0.1 --silent"}, "interval": "5s", "retries": 30}
 	case model.EngineValkey:
@@ -683,6 +684,30 @@ func secretsExample(keys []string) string {
 	return b.String()
 }
 
+// endpoints records how a container reaches each dev database on the server: the app's own
+// Compose network, the service name, and (for a full restore) the superuser.
+func (g *gen) endpoints(b *runtimes.Bundle) {
+	for _, d := range g.app.Databases {
+		svc, ok := g.dbSvc[d.Name]
+		if !ok || (d.Engine != model.EnginePostgres && d.Engine != model.EngineMySQL) {
+			continue
+		}
+		if b.DBEndpoints == nil {
+			b.DBEndpoints, b.DBPasswordVars = map[string]runtimes.DBEndpoint{}, map[string]string{}
+		}
+		ep := runtimes.DBEndpoint{Engine: d.Engine, Network: "paasout-" + g.name + "_default", Host: svc, Database: dbName(d)}
+		switch d.Engine {
+		case model.EnginePostgres:
+			ep.Version, ep.Port, ep.User = orDefault(majorVersion(d.Version), "17"), "5432", dbUser(d)
+			b.DBPasswordVars[d.Name] = dbPasswordVar(d.Name)
+		case model.EngineMySQL:
+			ep.Version, ep.Port, ep.User = orDefault(d.Version, "8.4"), "3306", "root"
+			b.DBPasswordVars[d.Name] = dbRootPasswordVar(d.Name)
+		}
+		b.DBEndpoints[d.Name] = ep
+	}
+}
+
 // runsOnServer reports whether the compose runtime can run a dev database of this engine.
 func runsOnServer(e model.Engine) bool {
 	switch e {
@@ -703,6 +728,10 @@ func dbByName(app *model.App, name string) model.Database {
 
 func dbPasswordVar(name string) string {
 	return "PAASOUT_DB_" + strings.ToUpper(strings.ReplaceAll(Slug(name), "-", "_")) + "_PASSWORD"
+}
+
+func dbRootPasswordVar(name string) string {
+	return strings.TrimSuffix(dbPasswordVar(name), "_PASSWORD") + "_ROOT_PASSWORD"
 }
 
 func dbUser(d model.Database) string { return orDefault(d.DBUser, "app") }

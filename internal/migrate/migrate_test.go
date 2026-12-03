@@ -25,6 +25,7 @@ import (
 	"github.com/hillelcoren/paasout/internal/state"
 
 	_ "github.com/hillelcoren/paasout/internal/runtimes/compose"
+	_ "github.com/hillelcoren/paasout/internal/runtimes/dokploy"
 	_ "github.com/hillelcoren/paasout/internal/sources/digitalocean"
 )
 
@@ -397,4 +398,39 @@ func hasRule(p *Plan, rule string) bool {
 		}
 	}
 	return false
+}
+
+func TestPlanMoveDatabases(t *testing.T) {
+	_, facts := setup(t)
+	facts["root@203.0.113.5"] = readyFacts(8192)
+	env := envFile(t, laravelEnv+"DB_CONNECTION=mysql\nDB_DATABASE=shop\nDB_USERNAME=doadmin\n")
+	b, err := BuildPlan(context.Background(), Inputs{Source: laravel, Host: "root@203.0.113.5", EnvFile: env, Databases: "move"}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	p := b.Plan
+	if len(p.DataCopies) != 1 || p.DataCopies[0].Engine != "mysql" || p.DataCopies[0].From != "mysql on db.internal:3306/shop" {
+		t.Fatalf("copies %+v", p.DataCopies)
+	}
+	if !strings.Contains(actionIDs(p), "copy-data-db") || p.Blockers != 0 {
+		t.Errorf("actions %s blockers %d %+v", actionIDs(p), p.Blockers, p.Gotchas)
+	}
+	for _, k := range p.SecretKeys {
+		if strings.HasPrefix(k, "DB_") {
+			t.Errorf("%s must point at the new database, not come from secrets", k)
+		}
+	}
+	if ep := b.Bundle.DBEndpoints["db"]; ep.Engine != "mysql" || ep.User != "root" || ep.Network != "paasout-acme-shop_default" {
+		t.Errorf("endpoint %+v", ep)
+	}
+	// Without the engine: a blocker naming --db-engine.
+	b2, _ := BuildPlan(context.Background(), Inputs{Source: laravel, Host: "root@203.0.113.5", EnvFile: envFile(t, laravelEnv), Databases: "move"}, nil)
+	if !hasRule(b2.Plan, "db-engine-unknown") {
+		t.Error("unknown engine not flagged")
+	}
+	// A runtime without data moves blocks.
+	b3, _ := BuildPlan(context.Background(), Inputs{Source: laravel, Host: "root@203.0.113.5", EnvFile: env, Databases: "move", Runtime: "dokploy"}, nil)
+	if b3 != nil && !hasRule(b3.Plan, "data-move-runtime") {
+		t.Error("runtime without data moves not flagged")
+	}
 }

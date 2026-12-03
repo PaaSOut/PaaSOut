@@ -22,6 +22,7 @@ import (
 	"github.com/hillelcoren/paasout/internal/providers/ssh"
 	"github.com/hillelcoren/paasout/internal/runtimes"
 	"github.com/hillelcoren/paasout/internal/runtimes/compose"
+	"github.com/hillelcoren/paasout/internal/secrets"
 	"github.com/hillelcoren/paasout/internal/state"
 )
 
@@ -43,6 +44,19 @@ type Inputs struct {
 	Repo     string `json:"repo,omitempty"`
 	// CurrentCost is the app's monthly bill on its PaaS today (USD), for the savings line.
 	CurrentCost float64 `json:"current_cost,omitempty"`
+	// Databases is "attach" (default: managed databases stay where they are) or "move" (recreate
+	// them on the server and copy their data).
+	Databases string `json:"databases,omitempty"`
+	// DBEngine names the engine of a database PaaSOut can't identify (mysql, postgres).
+	DBEngine string `json:"db_engine,omitempty"`
+}
+
+// DataCopy is one database whose data apply copies onto the server.
+type DataCopy struct {
+	Database string       `json:"database"`
+	Engine   model.Engine `json:"engine"`
+	From     string       `json:"from"`     // the old database, without credentials
+	EnvKeys  []string     `json:"env_keys"` // where its old connection comes from
 }
 
 // Target is the server the app goes to.
@@ -99,6 +113,8 @@ type Plan struct {
 	Blockers       int               `json:"blockers"`
 	Capacity       *Capacity         `json:"capacity,omitempty"`
 	PreviewURL     string            `json:"preview_url,omitempty"`
+	// DataCopies are the databases whose data apply copies onto the server (--databases move).
+	DataCopies []DataCopy `json:"data_copies,omitempty"`
 	// Savings compares today's cost with the new one (estimate; not part of the plan id).
 	Savings     *pricing.Savings `json:"savings,omitempty"`
 	ServerFacts *runtimes.Facts  `json:"server_facts,omitempty"`
@@ -138,6 +154,16 @@ func BuildPlan(ctx context.Context, in Inputs, progress func(string)) (*Built, e
 	if err != nil {
 		return nil, sourceError(err)
 	}
+	values := map[string]string{}
+	if in.EnvFile != "" {
+		if values, err = secrets.ReadEnvFile(in.EnvFile); err != nil {
+			return nil, commands.Errorf("ENV_FILE", commands.ExitUsage, "check the path and KEY=VALUE format", "cannot read the env file: %v", err)
+		}
+	}
+	copies, dbFindings, err := prepareDatabases(app, in, values)
+	if err != nil {
+		return nil, err
+	}
 	bundle, err := rt.Generate(app, runtimes.Options{AppName: in.Name})
 	if err != nil {
 		return nil, err
@@ -151,7 +177,16 @@ func BuildPlan(ctx context.Context, in Inputs, progress func(string)) (*Built, e
 	p := &Plan{
 		SchemaVersion: commands.SchemaVersion, CreatedAt: time.Now().UTC(), Inputs: in,
 		App: bundle.App, Source: app.Source, Runtime: in.Runtime,
-		SecretKeys: bundle.SecretKeys, FromSource: report.FromSource, MissingSecrets: report.MissingSecrets, Gotchas: report.Gotchas,
+		SecretKeys: bundle.SecretKeys, FromSource: report.FromSource, MissingSecrets: report.MissingSecrets, Gotchas: append(dbFindings, report.Gotchas...),
+		DataCopies: copies,
+	}
+	missingDB, readableDB := sourceKeyStatus(app, copies, values)
+	p.MissingSecrets = append(p.MissingSecrets, missingDB...)
+	p.FromSource = append(p.FromSource, readableDB...)
+	if len(copies) > 0 && !rt.Info().DataMove {
+		p.Gotchas = append(p.Gotchas, gotchas.Finding{Rule: "data-move-runtime", Severity: gotchas.Blocker, Title: "This runtime can't take a data copy yet",
+			Detail: "Copying database data is supported on " + strings.Join(dataMoveRuntimes(), ", ") + ".",
+			Fix:    "Use one of those runtimes, or --databases attach to keep the database where it is."})
 	}
 	for _, f := range bundle.Files {
 		sum := sha256.Sum256(f.Content)
@@ -166,6 +201,11 @@ func BuildPlan(ctx context.Context, in Inputs, progress func(string)) (*Built, e
 	}
 	sp := rt.PlanServer(runtimes.ServerState{New: p.Target.New, Facts: p.ServerFacts, Bundle: bundle, Settings: settings})
 	p.Actions = append(p.Actions, sp.Actions...)
+	for _, c := range copies {
+		p.Actions = append(p.Actions, Action{ID: "copy-data-" + c.Database, Effect: commands.EffectCreate,
+			Title:  fmt.Sprintf("Copy the data of %s (%s) onto the server", c.Database, c.From),
+			Detail: "A test copy, then a row-count check of every table. The old app keeps running and writing to the old database; `paasout cutover` makes the final copy when you switch. Needs the old database to accept connections from the server (trusted sources / firewall)."})
+	}
 	p.Gotchas = append(sp.Findings, p.Gotchas...)
 	sortFindings(p.Gotchas)
 	for _, g := range p.Gotchas {

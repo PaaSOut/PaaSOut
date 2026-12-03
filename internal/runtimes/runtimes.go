@@ -36,6 +36,22 @@ type Info struct {
 	Notes string `json:"notes,omitempty"`
 	// Needs lists env-file settings the runtime may use (e.g. COOLIFY_API_TOKEN), for docs.
 	Needs []string `json:"needs,omitempty"`
+	// DataMove is true when Deploy reports Deployment.DBEndpoints, so PaaSOut can copy a
+	// database's data onto the server (--databases move).
+	DataMove bool `json:"data_move,omitempty"`
+}
+
+// DBEndpoint is how a container on the server reaches one of the app's databases there, with
+// credentials allowed to restore a full dump (create tables, triggers, routines).
+type DBEndpoint struct {
+	Engine   model.Engine `json:"engine"`
+	Version  string       `json:"version,omitempty"` // major version, for the client image
+	Network  string       `json:"network"`           // Docker network to join
+	Host     string       `json:"host"`
+	Port     string       `json:"port"`
+	User     string       `json:"user"`
+	Password string       `json:"-"`
+	Database string       `json:"database"`
 }
 
 // Options shape the generated files.
@@ -64,6 +80,10 @@ type Bundle struct {
 	SecretKeys []string `json:"secret_keys"`
 	// Manifest summarises the app for server-level checks (capacity, clashes).
 	Manifest Manifest `json:"manifest"`
+	// DBEndpoints are the app's databases on the server as the runtime will create them (no
+	// passwords; DBPasswordVars names the server-side variable holding each one).
+	DBEndpoints    map[string]DBEndpoint `json:"db_endpoints,omitempty"`
+	DBPasswordVars map[string]string     `json:"-"`
 	// Summary says in one line what deploying does, for the plan (e.g. "Builds images on the
 	// server, runs migrate first, then starts web, worker").
 	Summary string `json:"summary,omitempty"`
@@ -164,6 +184,9 @@ type Deployment struct {
 	// Progress reports a step; Output reports a line of remote output (redacted by the caller).
 	Progress func(step, message string)
 	Output   io.Writer
+	// DBEndpoints is filled by runtimes with DataMove: binding name → how to reach that
+	// database on the server after Deploy.
+	DBEndpoints map[string]DBEndpoint
 	// AddSecret registers values the runtime creates or learns on the server (database
 	// passwords, API tokens, keys) so the caller scrubs them from all output too. May be nil.
 	AddSecret func(values ...string)

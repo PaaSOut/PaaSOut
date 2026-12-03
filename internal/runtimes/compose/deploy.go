@@ -89,7 +89,46 @@ func (Runtime) Deploy(ctx context.Context, d *runtimes.Deployment) error {
 		}
 	}
 	d.Progress("deploy", "building and starting "+b.App+" (this takes a few minutes the first time)")
-	return srv.Run(ctx, b.Dir+"/deploy.sh\n", d.Output)
+	if err := srv.Run(ctx, b.Dir+"/deploy.sh\n", d.Output); err != nil {
+		return err
+	}
+	return reportDatabases(ctx, d)
+}
+
+// reportDatabases tells PaaSOut how to reach the app's databases on the server (for --databases
+// move), reading their generated passwords from generated.env.
+func reportDatabases(ctx context.Context, d *runtimes.Deployment) error {
+	b := d.Bundle
+	if len(b.DBEndpoints) == 0 {
+		return nil
+	}
+	capture, ok := d.Server.(interface {
+		Output(ctx context.Context, script string) (string, error)
+	})
+	if !ok {
+		return fmt.Errorf("can't read the databases' passwords from this server")
+	}
+	out, err := capture.Output(ctx, "cat "+b.Dir+"/generated.env\n")
+	if err != nil {
+		return err
+	}
+	values, err := secrets.ParseEnv(out)
+	if err != nil {
+		return err
+	}
+	if d.DBEndpoints == nil {
+		d.DBEndpoints = map[string]runtimes.DBEndpoint{}
+	}
+	for name, ep := range b.DBEndpoints {
+		if v := b.DBPasswordVars[name]; v != "" {
+			ep.Password = values[v]
+			if d.AddSecret != nil {
+				d.AddSecret(ep.Password)
+			}
+		}
+		d.DBEndpoints[name] = ep
+	}
+	return nil
 }
 
 func (g *gen) summary() string {

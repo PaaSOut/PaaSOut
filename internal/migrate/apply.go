@@ -11,6 +11,9 @@ import (
 	"time"
 
 	"github.com/hillelcoren/paasout/internal/commands"
+	"github.com/hillelcoren/paasout/internal/datamove"
+	"github.com/hillelcoren/paasout/internal/dbenv"
+	"github.com/hillelcoren/paasout/internal/model"
 	"github.com/hillelcoren/paasout/internal/providers"
 	"github.com/hillelcoren/paasout/internal/providers/ssh"
 	"github.com/hillelcoren/paasout/internal/runtimes"
@@ -30,6 +33,8 @@ type Outcome struct {
 	AppDir     string   `json:"app_dir"`
 	// LogTail is the last lines of the deploy output (redacted).
 	LogTail []string `json:"log_tail,omitempty"`
+	// Data are the database copies made (a test copy at apply, the final one at cutover).
+	Data []*datamove.Result `json:"data,omitempty"`
 }
 
 // Verify recomputes the plan from its inputs and checks it still matches.
@@ -134,12 +139,13 @@ func Apply(ctx context.Context, e *commands.Env, built *Built) (*Outcome, error)
 		}
 	}
 	tail := &tailWriter{max: 40, emit: func(l string) { e.Output("deploy", l) }}
-	err := built.Runtime.Deploy(ctx, &runtimes.Deployment{
+	dep := &runtimes.Deployment{
 		Server: srv, Bundle: b, AppEnv: appEnv, Settings: settings, Address: t.Address,
 		Progress:  func(step, msg string) { e.Progress(step, "%s", msg) },
 		Output:    tail,
 		AddSecret: e.Redactor.Add,
-	})
+	}
+	err := built.Runtime.Deploy(ctx, dep)
 	if err != nil {
 		if ce, ok := err.(*commands.Error); ok {
 			return nil, ce
@@ -150,11 +156,48 @@ func Apply(ctx context.Context, e *commands.Env, built *Built) (*Outcome, error)
 	}
 	_ = state.AddApp(t.Server, p.App)
 	out := &Outcome{App: p.App, Server: t.Server, Host: t.Host, Address: t.Address, AppDir: b.Dir,
-		Domains: b.Manifest.Domains, LogTail: tail.lines(e.Redactor)}
+		Domains: b.Manifest.Domains}
+	for _, c := range p.DataCopies {
+		res, err := copyData(ctx, e, srv, built.App, c, values, dep.DBEndpoints)
+		if err != nil {
+			return nil, err
+		}
+		out.Data = append(out.Data, res)
+	}
+	out.LogTail = tail.lines(e.Redactor)
 	if t.Address != "" {
 		out.PreviewURL = "https://" + p.App + "." + t.Address + ".sslip.io"
 	}
 	return out, nil
+}
+
+// copyData copies one database's data onto the server and checks it.
+func copyData(ctx context.Context, e *commands.Env, srv runtimes.Server, app *model.App, c DataCopy, values map[string]string, eps map[string]runtimes.DBEndpoint) (*datamove.Result, error) {
+	dst, ok := eps[c.Database]
+	if !ok {
+		return nil, commands.Errorf("DATA_TARGET", commands.ExitRemote, "", "the runtime didn't report where database %s is on the server", c.Database)
+	}
+	var keys map[string]string
+	for _, d := range app.Databases {
+		if d.Name == c.Database {
+			keys = d.EnvKeys
+		}
+	}
+	src, err := dbenv.SourceConn(c.Engine, keys, values)
+	if err != nil {
+		return nil, commands.Errorf("DATA_SOURCE", commands.ExitBlocked, "put the old database's connection values in the env file, then plan again", "%s: %v", c.Database, err)
+	}
+	e.Redactor.Add(src.Password)
+	e.Progress("copy-data-"+c.Database, "copying %s from %s (this can take a while for big databases)", c.Database, src.Redacted())
+	tail := &tailWriter{max: 20, emit: func(l string) { e.Output("copy-data-"+c.Database, l) }}
+	res, err := datamove.Copy(ctx, srv, c.Database, src, dst, tail)
+	if err != nil {
+		return nil, commands.Errorf("DATA_COPY_FAILED", commands.ExitRemote,
+			"check the old database accepts connections from the server (trusted sources, firewall or VPC); the app on the server keeps its previous data. Safe to retry with `paasout apply`",
+			"%v\n%s", err, strings.Join(tail.lines(e.Redactor), "\n"))
+	}
+	e.Progress("copy-data-"+c.Database, "%s", res.Text())
+	return res, nil
 }
 
 // settingPrefixes mark env-file keys that configure PaaSOut or a runtime rather than the app.
