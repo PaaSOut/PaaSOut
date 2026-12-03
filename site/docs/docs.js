@@ -75,7 +75,86 @@
     heads.forEach(function (h) { io.observe(h); });
   }
 
-  // Search over page titles and headings: opened with "/" or Cmd+K / Ctrl+K.
+  // Search over every page and section: by its title and by what it says.
+  // Words are stemmed lightly ("approvals", "approve" and "approved" match each other), a few
+  // synonyms widen a query ("cost" finds "Savings", "rollback" finds "Roll back"), and a word
+  // matches as a prefix, so results show while you type.
+  var SUFFIXES = [['ations', 'ation', 'ing', 'ed', 'es', 's'], ['al', 'e']];
+  var SYN = {
+    rollback: ['roll', 'undo'], undo: ['roll', 'remov'], cost: ['pric', 'saving', 'bill', 'money'], pric: ['cost', 'saving'],
+    saving: ['cost'], sav: ['cost'], bill: ['cost', 'saving'], dns: ['domain'], domain: ['dns'], agent: ['mcp'], mcp: ['agent'],
+    ai: ['agent', 'mcp'], claude: ['agent', 'mcp'], uninstall: ['remov'], delet: ['remov'], env: ['secret'],
+    secret: ['env'], password: ['secret'], token: ['credential'], credential: ['token'], https: ['ssl', 'certificat'],
+    ssl: ['https', 'certificat'], cron: ['schedul'], schedul: ['cron'], error: ['fail', 'troubleshoot'],
+    fail: ['error', 'troubleshoot'], troubleshoot: ['fail', 'error'], upgrad: ['updat'], updat: ['upgrad'],
+    migrat: ['mov'], disk: ['volum'], upload: ['volum'], droplet: ['server'], vps: ['server']
+  };
+  function stem(w) {
+    SUFFIXES.forEach(function (group) {
+      for (var i = 0; i < group.length; i++) {
+        var x = group[i];
+        if (w.length - x.length >= 3 && w.slice(-x.length) === x) { w = w.slice(0, -x.length); return; }
+      }
+    });
+    return w;
+  }
+  function toks(s) { return (s || '').toLowerCase().split(/[^a-z0-9_]+/).filter(Boolean).map(stem); }
+  function alts(w) { var s = stem(w); return [s].concat(SYN[s] || SYN[w] || []); }
+  // How well a list of tokens matches a query word: 1 for the same word, 0.6 when one starts with
+  // the other (an index word must be 5+ letters and close in length to count as the shorter one,
+  // so "back" doesn't match "backup"), 0 for no match.
+  function has(tokens, as) {
+    var best = 0;
+    for (var i = 0; i < tokens.length; i++) for (var j = 0; j < as.length; j++) {
+      var t = tokens[i], a = as[j], w = j ? 0.7 : 1;  // a synonym counts for less than the word itself
+      if (t === a) best = Math.max(best, w);
+      else if (t.indexOf(a) === 0 || (t.length >= 5 && a.length - t.length <= 4 && a.indexOf(t) === 0)) best = Math.max(best, 0.6 * w);
+    }
+    return best;
+  }
+  var prepared = null;
+  function prepare() {
+    prepared = (window.DOCS_INDEX || []).map(function (e) {
+      var title = e.h || ((e.t || '') + ' ' + e.p);
+      return { e: e, page: !e.h, rule: e.u.indexOf('#rule-') >= 0, title: title.toLowerCase(), H: toks(title), P: toks(e.p), K: toks(e.k) };
+    });
+  }
+  function search(q) {
+    if (!prepared) prepare();
+    q = q.toLowerCase().trim();
+    var words = q.split(/\s+/).filter(Boolean);
+    if (!words.length) return prepared.filter(function (x) { return x.page; }).slice(0, 12).map(function (x) { return x.e; });
+    var scored = [];
+    prepared.forEach(function (x) {
+      var s = 0, inTitle = true;
+      for (var i = 0; i < words.length; i++) {
+        var as = alts(words[i]), m;
+        if ((m = has(x.H, as))) s += 10 * m;
+        else if ((m = has(x.K, as))) { s += 3 * m; inTitle = false; }
+        else if ((m = has(x.P, as))) { s += m; inTitle = false; }
+        else return;
+        if (!x.page) s += 2 * has(x.P, as);  // a section of a page that's about the word
+      }
+      if (x.title === q) s += 40;
+      else if (x.title.indexOf(q) === 0) s += 15;
+      else if (x.title.indexOf(q) >= 0) s += 5;
+      if (x.page && inTitle) s += 8;
+      if (x.rule) s -= 3;
+      scored.push([s, x.e]);
+    });
+    scored.sort(function (a, b) { return b[0] - a[0]; });
+    // Keep the top of the list varied: at most three results per page before the rest.
+    var top = [], rest = [], per = {};
+    scored.forEach(function (x) {
+      var p = x[1].p;
+      per[p] = (per[p] || 0) + 1;
+      (per[p] <= 3 ? top : rest).push(x[1]);
+    });
+    return top.concat(rest).slice(0, 30);
+  }
+  window.DOCS_SEARCH = search;
+
+  // The search dialog: opened with "/" or Cmd+K / Ctrl+K.
   var dlg = document.querySelector('.sdlg');
   if (!dlg || !window.DOCS_INDEX) return;
   var input = dlg.querySelector('input'), list = dlg.querySelector('ul'), sel = 0, results = [];
@@ -94,44 +173,36 @@
   function hl(s, words) {
     var out = esc(s);
     words.forEach(function (w) {
-      if (!w) return;
-      var re = new RegExp('(' + esc(w).replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + ')', 'ig');
-      out = out.replace(/(^|>)([^<]*)/g, function (m, a, b) { return a + b.replace(re, '<mark>$1</mark>'); });
+      alts(w.toLowerCase()).forEach(function (a) {
+        if (a.length < 2) return;
+        var re = new RegExp('\\b(' + a.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '[\\w-]*)', 'ig');
+        out = out.replace(/(^|>)([^<]*)/g, function (m, p, b) { return p + b.replace(re, '<mark>$1</mark>'); });
+      });
     });
     return out;
   }
-  function search(q) {
-    var words = q.toLowerCase().split(/\s+/).filter(Boolean);
-    if (!words.length) return window.DOCS_INDEX.filter(function (e) { return !e.h; }).slice(0, 12);
-    var scored = [];
-    window.DOCS_INDEX.forEach(function (e) {
-      var h = (e.h || '').toLowerCase(), p = e.p.toLowerCase(), hay = h + ' ' + p + ' ' + (e.k || '').toLowerCase();
-      for (var i = 0; i < words.length; i++) if (hay.indexOf(words[i]) < 0) return;
-      var s = 0, main = e.h ? h : p;
-      if (main === q.toLowerCase()) s += 100;
-      if (main.indexOf(words[0]) === 0) s += 40;
-      if (main.indexOf(q.toLowerCase()) >= 0) s += 30;
-      if (!e.h) s += 20;
-      words.forEach(function (w) { if (main.indexOf(w) >= 0) s += 5; });
-      scored.push([s, e]);
-    });
-    scored.sort(function (a, b) { return b[0] - a[0]; });
-    return scored.slice(0, 30).map(function (x) { return x[1]; });
-  }
   function render() {
-    var q = input.value.trim(), words = q.split(/\s+/);
+    var q = input.value.trim(), words = q.split(/\s+/).filter(Boolean);
     results = search(q); sel = 0;
-    if (!results.length) { list.innerHTML = '<li class="empty">No matches for “' + esc(q) + '”</li>'; return; }
+    if (!results.length) {
+      list.innerHTML = '<li class="empty">No matches for “' + esc(q) + '”. Try a command (<code>apply</code>), a platform (<code>heroku</code>) or a task (<code>restore</code>).</li>';
+      input.removeAttribute('aria-activedescendant');
+      return;
+    }
     list.innerHTML = results.map(function (e, i) {
       var main = e.h ? e.h : e.p, sub = e.h ? e.p : 'Page';
-      return '<li><a href="' + esc(e.u) + '" id="sr' + i + '" role="option" aria-selected="' + (i === sel) + '">' + hl(main, words) + '<small>' + esc(sub) + '</small></a></li>';
+      return '<li><a href="' + esc(e.u) + '" id="sr' + i + '" role="option" aria-selected="' + (i === sel) + '">' +
+        '<span class="st">' + hl(main, words) + '</span><small>' + esc(sub) + '</small>' +
+        (e.s ? '<span class="sn">' + hl(e.s, words) + '</span>' : '') + '</a></li>';
     }).join('');
+    input.setAttribute('aria-activedescendant', 'sr0');
   }
   function move(d) {
     if (!results.length) return;
     var cur = list.querySelector('#sr' + sel); if (cur) cur.setAttribute('aria-selected', 'false');
     sel = (sel + d + results.length) % results.length;
     var nx = list.querySelector('#sr' + sel); nx.setAttribute('aria-selected', 'true'); nx.scrollIntoView({ block: 'nearest' });
+    input.setAttribute('aria-activedescendant', 'sr' + sel);
   }
   input.addEventListener('input', render);
   input.addEventListener('keydown', function (e) {
