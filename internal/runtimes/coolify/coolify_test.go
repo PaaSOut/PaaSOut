@@ -393,6 +393,8 @@ func (f *fakeCoolify) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 }
 
 func (f *fakeCoolify) count(method, prefix string) int {
+	f.mu.Lock()
+	defer f.mu.Unlock()
 	n := 0
 	for _, c := range f.calls {
 		if c.Method == method && strings.HasPrefix(c.Path, prefix) {
@@ -642,7 +644,7 @@ func TestDataMoveAgainstFakeCoolify(t *testing.T) {
 				t.Errorf("%s: find %d: %+v %v", c.b.App, i, again.DBEndpoints, err)
 			}
 		}
-		for _, call := range fc.calls {
+		for _, call := range fc.snapshot() {
 			if call.Method != "GET" {
 				t.Errorf("FindDatabases changed something: %s %s", call.Method, call.Path)
 			}
@@ -677,7 +679,7 @@ func TestDataMoveAgainstFakeCoolify(t *testing.T) {
 // restarted reports whether n restarts were requested and every deployment was polled to the end.
 func restarted(fc *fakeCoolify, n int) bool {
 	restarts := 0
-	for _, c := range fc.calls {
+	for _, c := range fc.snapshot() {
 		if c.Method == "POST" && strings.HasSuffix(c.Path, "/restart") {
 			restarts++
 		}
@@ -688,4 +690,11 @@ func restarted(fc *fakeCoolify, n int) bool {
 		}
 	}
 	return restarts == n
+}
+
+// snapshot returns the calls so far, under the lock the fake server holds while serving.
+func (f *fakeCoolify) snapshot() []call {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return append([]call(nil), f.calls...)
 }

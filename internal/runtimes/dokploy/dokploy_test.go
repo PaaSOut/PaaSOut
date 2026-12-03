@@ -323,6 +323,8 @@ func (f *fakeDokploy) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 }
 
 func (f *fakeDokploy) count(call string) int {
+	f.mu.Lock()
+	defer f.mu.Unlock()
 	n := 0
 	for _, c := range f.calls {
 		if c == call {
@@ -533,7 +535,7 @@ func TestDataMoveAgainstFakeDokploy(t *testing.T) {
 				t.Errorf("%s: find %d: %+v %v", b.App, i, again.DBEndpoints, err)
 			}
 		}
-		for _, c := range fd.calls {
+		for _, c := range fd.snapshot() {
 			if strings.HasPrefix(c, "POST") {
 				t.Errorf("FindDatabases changed something: %s", c)
 			}
@@ -552,4 +554,11 @@ func TestDataMoveAgainstFakeDokploy(t *testing.T) {
 		}
 		ts.Close()
 	}
+}
+
+// snapshot returns the calls so far, under the lock the fake server holds while serving.
+func (f *fakeDokploy) snapshot() []string {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return append([]string(nil), f.calls...)
 }
