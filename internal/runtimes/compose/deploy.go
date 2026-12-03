@@ -3,6 +3,7 @@ package compose
 import (
 	"context"
 	"fmt"
+	"sort"
 	"strings"
 
 	"github.com/hillelcoren/paasout/internal/commands"
@@ -158,5 +159,15 @@ func (Runtime) FindDatabases(ctx context.Context, d *runtimes.Deployment) error 
 
 // Restart restarts the app's containers (runtimes.DataRuntime).
 func (Runtime) Restart(ctx context.Context, d *runtimes.Deployment) error {
-	return d.Server.Run(ctx, "cd "+d.Bundle.Dir+" && docker compose restart\n", d.Output)
+	// The app's own services only: the databases keep running (they hold the copied data).
+	var skip []string
+	for _, ep := range d.Bundle.DBEndpoints {
+		skip = append(skip, "-e "+shq("^"+ep.Host+"$"))
+	}
+	filter := ""
+	if len(skip) > 0 {
+		sort.Strings(skip)
+		filter = " | grep -v " + strings.Join(skip, " ")
+	}
+	return d.Server.Run(ctx, "cd "+d.Bundle.Dir+" && docker compose restart $(docker compose config --services"+filter+")\n", d.Output)
 }
