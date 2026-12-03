@@ -14,6 +14,7 @@
 - `paasout apply <plan>`: sets up the server (installs the runtime if missing), deploys with a test copy of the data, preview URL https://<app>.<ip>.sslip.io
 - `paasout verify <app> --server NAME`: health, preview URL, DNS
 - `paasout approve <plan> --cutover`, then `paasout cutover <plan>`: final data copy with a row-count check per table, restarts the app, lists the DNS records to change
+- For a person: `paasout migrate <source> ...` runs analyze to verify in one guided terminal run; `paasout ui` runs the same steps as a page in their browser, on their machine only. Both are CLI only, never MCP tools.
 
 Sources: a config file (`.do/app.yaml`, `render.yaml`, `fly.toml`, `railway.json`, `app.json`/`Procfile`, `vercel.json`, `netlify.toml`, `compose.yaml`) or an API reference (`do:<app>`, `heroku:<app>`, `render:<service>`, `railway:<project>`, `fly:<app>`, `vercel:<project>`, `netlify:<site>`) with a token, read-only where the platform offers one.
 
@@ -27,7 +28,7 @@ Sources: a config file (`.do/app.yaml`, `render.yaml`, `fly.toml`, `railway.json
 Pre-deploy and release commands, workers and cron, secrets held by the platform, bindable/platform-provided variables, managed databases on private networks (VPCs), apps calling the PaaS's own API, real-IP headers, deploy on push, buildpack builds, volumes, scale-to-zero, edge functions, plus platform-specific checks (`paasout gotchas` lists every rule).
 
 ## Rules for agents
-- An agent can analyze, plan, apply an approved plan and verify. Only a person can approve a plan or a cutover; ask the user to run `paasout approve`.
+- An agent can analyze, plan, apply an approved plan and verify. Only a person can approve a plan or a cutover; ask the user to run `paasout approve` (or to approve in `paasout ui`).
 - Secret values never appear in output or reach the agent. Tokens stay on the user's machine, except what goes to their server.
 - With the Compose runtime, a release that crash-loops is rolled back automatically.
 

@@ -513,7 +513,7 @@ def pager(flat, slug):
 
 def footer():
     return """<footer class="foot"><div>
-  <span>PaaSOut is free and open source (Apache-2.0).</span>
+  <span>PaaSOut: Get off your PaaS. Keep the app, lose the bill. Free and open source (Apache-2.0).</span>
   <span><a href="/">PaaSOut.com</a> &nbsp; <a href="%s">GitHub</a> &nbsp; <a href="/llms.txt">llms.txt</a></span>
 </div></footer>
 """ % REPO
@@ -748,7 +748,7 @@ def home_page(order, flat, topics_meta):
 </div>
 <section aria-labelledby="flow-h">
   <h2 id="flow-h">The flow</h2>
-  <p class="sec-intro">Six steps. The first two only read. Nothing changes on a server until a person approves the plan, and the old platform is never touched.</p>
+  <p class="sec-intro">Six steps. The first two only read. Nothing changes on a server until a person approves the plan, and the old platform is never touched. Prefer a browser? <a href="/docs/ui/"><code>paasout ui</code></a> runs the same steps.</p>
   <ol class="flow">%s</ol>
 </section>
 <section aria-labelledby="topics-h">
