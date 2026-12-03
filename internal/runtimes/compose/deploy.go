@@ -53,6 +53,10 @@ func (Runtime) PlanServer(s runtimes.ServerState) runtimes.ServerPlan {
 			Detail: fmt.Sprintf("compose.yml, Caddyfile, deploy.sh, and secrets.env with %d values (never shown). Inspect them with `paasout export`.", len(b.SecretKeys))},
 		runtimes.Action{ID: "deploy", Effect: commands.EffectCreate, Title: "Build and start " + b.App, Detail: b.Summary},
 	)
+	if b.AutoDeploy != "" {
+		plan.Actions = append(plan.Actions, runtimes.Action{ID: "deploy-on-push", Effect: commands.EffectCreate, Title: b.AutoDeploy,
+			Detail: "A cron job (" + AutodeployCronFile(b.App) + ") asks the git host for the branch's head every minute and runs deploy.sh when it moves: no webhook, open port or new key. A commit whose deploy fails isn't retried until the next push. Log: " + b.Dir + "/autodeploy.log. Leave it out with --skip deploy-on-push."})
+	}
 	return plan
 }
 

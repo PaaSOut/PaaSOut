@@ -130,7 +130,7 @@ func TestPlanNewOnEachProvider(t *testing.T) {
 			if p.Target.Provider != tc.name || p.Target.Region != tc.region || p.Target.Size != tc.size || p.Target.MonthlyUSD != tc.usd || p.Target.SSHUser != tc.user || !p.Target.New {
 				t.Errorf("target %+v", p.Target)
 			}
-			if ids := actionIDs(p); ids != "ssh-key,create-server,edge,upload,deploy" {
+			if ids := actionIDs(p); ids != "ssh-key,create-server,edge,upload,deploy,deploy-on-push" {
 				t.Errorf("actions %s", ids)
 			}
 			create := p.Actions[1]

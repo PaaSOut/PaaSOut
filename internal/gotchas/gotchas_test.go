@@ -44,7 +44,7 @@ func TestTriggers(t *testing.T) {
 	}{
 		{"app-calls-paas-api", laravel, Warning},
 		{"managed-database", laravel, Warning},
-		{"deploy-on-push", laravel, Warning},
+		{"deploy-on-push", laravel, Info}, // compose checks the branch every minute
 		{"release-jobs", laravel, Info},
 		{"real-ip-header", laravel, Info},
 		{"health-checks", laravel, Info},
@@ -92,6 +92,40 @@ func TestCoolifyHandlesDeployOnPush(t *testing.T) {
 	got := byRule(Check(Input{App: fixture(t, "laravel-multi.yaml"), Runtime: "coolify"}))
 	if _, ok := got["deploy-on-push"]; ok {
 		t.Errorf("deploy-on-push on coolify must be left to the runtime's own plan finding")
+	}
+}
+
+func TestDeployOnPushPerRuntime(t *testing.T) {
+	app := fixture(t, "laravel-multi.yaml")
+	find := func(in Input) Finding {
+		t.Helper()
+		for _, f := range Check(in) {
+			if f.Rule == "deploy-on-push" {
+				return f
+			}
+		}
+		t.Fatalf("no deploy-on-push finding for %+v", in.Runtime)
+		return Finding{}
+	}
+	if f := find(Input{App: app, Runtime: "compose"}); f.Severity != Info || !f.Handled || !strings.Contains(f.Detail, "main") {
+		t.Errorf("compose: %+v", f)
+	}
+	if f := find(Input{App: app, Runtime: "compose", Skip: []string{"deploy-on-push"}}); f.Severity != Warning || f.Handled || !strings.Contains(f.Fix, "deploy.sh") {
+		t.Errorf("compose with --skip deploy-on-push: %+v", f)
+	}
+	if f := find(Input{App: app, Runtime: "kamal"}); f.Severity != Warning || !strings.Contains(f.Fix, "`kamal deploy`") {
+		t.Errorf("kamal: %+v", f)
+	}
+	if f := find(Input{App: app, Runtime: "dokku"}); f.Severity != Warning || !strings.Contains(f.Fix, "git push dokku") {
+		t.Errorf("dokku: %+v", f)
+	}
+	for i := range app.Components {
+		if g := app.Components[i].Build.Git; g != nil {
+			g.DeployOnPush, g.DeployOnPushUnknown = false, true
+		}
+	}
+	if f := find(Input{App: app, Runtime: "compose"}); f.Severity != Warning || !strings.Contains(f.Detail, "leaves deploy on push off") {
+		t.Errorf("unknown: %+v", f)
 	}
 }
 

@@ -8,6 +8,7 @@ package runtimes
 import (
 	"context"
 	"io"
+	"slices"
 	"sort"
 
 	"github.com/hillelcoren/paasout/internal/commands"
@@ -60,7 +61,15 @@ type Options struct {
 	ServerIP string
 	// AppName overrides the app's name on the server (must be unique per server).
 	AppName string
+	// Skip names the features the plan opts out of (--skip), such as FeatureDeployOnPush.
+	Skip []string
 }
+
+// Skipped reports whether the options opt out of a feature.
+func (o Options) Skipped(feature string) bool { return slices.Contains(o.Skip, feature) }
+
+// FeatureDeployOnPush is the --skip name for redeploying when the app's branch changes.
+const FeatureDeployOnPush = "deploy-on-push"
 
 // File is one generated file. Paths are relative to the app's directory on the server.
 type File struct {
@@ -90,6 +99,9 @@ type Bundle struct {
 	// Summary says in one line what deploying does, for the plan (e.g. "Builds images on the
 	// server, runs migrate first, then starts web, worker").
 	Summary string `json:"summary,omitempty"`
+	// AutoDeploy says what redeploys the app on a push, for the plan (e.g. "Redeploy on push
+	// to main, checked every minute"); empty when nothing on the server does.
+	AutoDeploy string `json:"auto_deploy,omitempty"`
 }
 
 // Root is PaaSOut's directory on every server; every runtime keeps each app's files (at least

@@ -23,6 +23,7 @@ func (g *gen) deployScript() string {
 	w("# pre-deploy jobs, restarts the containers and reloads the server's Caddy.")
 	w("set -euo pipefail")
 	w(`cd "$(dirname "$0")"`)
+	writeDeployLock(w)
 	w("APP=%s", shq(g.name))
 	w(`log() { printf '==> %%s\n' "$*"; }`)
 	w(`fail() { printf 'paasout: %%s\n' "$*" >&2; exit 1; }`)
@@ -53,10 +54,8 @@ func (g *gen) deployScript() string {
 	w("# subshell: never on a command line, never on disk, and sent to github.com only.")
 	w("fetch() { # dir url branch")
 	w(`  local dir=$1 url=$2 branch=$3`)
-	w(`  ( if [ -n "${PAASOUT_GIT_TOKEN:-}" ]; then`)
-	w(`      export GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=%s`, runtimes.GitHubHeaderKey)
-	w(`      GIT_CONFIG_VALUE_0="Authorization: Basic $(printf 'x-access-token:%%s' "$PAASOUT_GIT_TOKEN" | base64 | tr -d '\n')"; export GIT_CONFIG_VALUE_0`)
-	w(`    fi`)
+	w("  (")
+	gitTokenEnv(w, "    ")
 	w(`    if [ -d "$dir/.git" ]; then git -C "$dir" fetch -q --depth 1 origin "$branch" && git -C "$dir" checkout -qf FETCH_HEAD`)
 	w(`    else git clone -q --depth 1 --branch "$branch" "$url" "$dir"; fi )`)
 	w("}")
@@ -173,6 +172,7 @@ func (g *gen) deployScript() string {
 	w("chmod 600 .env")
 	w("# Keep this release's compose file: a later failed deploy rolls back to it, with its image.")
 	w("mkdir -p release && cp compose.yml release/compose.yml")
+	g.writeCommits(w)
 	w("echo %s > release/services", shq(strings.Join(g.longRunning(), " ")))
 	for _, grp := range g.groups {
 		w(`docker tag %s:$TAG %s:current`, grp.Image, grp.Image)
@@ -185,6 +185,7 @@ func (g *gen) deployScript() string {
 		w("docker compose run --rm %s", j)
 	}
 	w(`if [ -f crontab ]; then $SUDO install -m 644 crontab /etc/cron.d/paasout-$APP; else $SUDO rm -f /etc/cron.d/paasout-$APP; fi`)
+	g.writeAutodeployCron(w)
 	w("")
 	w("# Keep the two previous builds of each image for a quick rollback; remove older ones.")
 	for _, grp := range g.groups {
@@ -363,6 +364,9 @@ func (g *gen) readme(b *runtimes.Bundle) string {
 	s.WriteString("| `compose.yml` | Every component as a Compose service; jobs use the `jobs` profile |\n")
 	s.WriteString("| `Caddyfile.tmpl` | The app's routes and domains (deploy.sh fills in the server IP for the preview hostname) |\n")
 	s.WriteString("| `deploy.sh` | Build, run pre-deploy jobs, start, reload Caddy. Run it again to redeploy |\n")
+	if b.AutoDeploy != "" {
+		s.WriteString("| `autodeploy.sh` | Deploy on push: run every minute by `" + AutodeployCronFile(g.name) + "`; runs deploy.sh when the branch moves (log: `autodeploy.log`) |\n")
+	}
 	s.WriteString("| `secrets.env` | Secret values (0600). Not generated: copied from your --env-file. See `secrets.env.example` |\n")
 	s.WriteString("| `paasout.json` | What this app is, so later migrations to the same server can plan around it |\n\n")
 	s.WriteString("Everyday commands, run in this directory on the server:\n\n")

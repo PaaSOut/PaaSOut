@@ -194,7 +194,7 @@ func buildPlan(ctx context.Context, in Inputs, progress func(string), forceNew b
 	if in.Skipped("volumes") {
 		mounted = withoutVolumes(app)
 	}
-	bundle, err := rt.Generate(mounted, runtimes.Options{AppName: in.Name})
+	bundle, err := rt.Generate(mounted, runtimes.Options{AppName: in.Name, Skip: in.Skip})
 	if err != nil {
 		return nil, err
 	}

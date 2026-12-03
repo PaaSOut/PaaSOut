@@ -119,6 +119,11 @@ func (Runtime) Generate(app *model.App, opts runtimes.Options) (*runtimes.Bundle
 	}
 	b.SecretKeys = g.secretKeys()
 	add("secrets.env.example", []byte(secretsExample(b.SecretKeys)), 0o644)
+	if srcs := g.pushSources(); len(srcs) > 0 {
+		add("autodeploy.sh", []byte(g.autodeployScript(srcs)), 0o755)
+		add("autodeploy.cron", []byte(g.autodeployCron()), 0o644)
+		b.AutoDeploy = autoDeployTitle(srcs)
+	}
 	if wf := g.githubAction(); wf != "" {
 		add("extras/github-actions-deploy.yml", []byte(wf), 0o644)
 	}

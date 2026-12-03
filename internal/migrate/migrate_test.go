@@ -124,7 +124,7 @@ func TestExistingServerWithOtherApps(t *testing.T) {
 	}
 	p := b.Plan
 	ids := actionIDs(p)
-	if strings.Contains(ids, "install-docker") || strings.Contains(ids, "edge") || ids != "upload,deploy" {
+	if strings.Contains(ids, "install-docker") || strings.Contains(ids, "edge") || ids != "upload,deploy,deploy-on-push" {
 		t.Errorf("actions %s", ids)
 	}
 	if p.Capacity.Fits || p.Capacity.OtherAppsMB != 1024 || p.Capacity.OtherApps[0] != "blog" {
@@ -157,7 +157,7 @@ func TestFreshExistingServer(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if ids := actionIDs(b.Plan); ids != "install-docker,edge,upload,deploy" {
+	if ids := actionIDs(b.Plan); ids != "install-docker,edge,upload,deploy,deploy-on-push" {
 		t.Errorf("actions %s", ids)
 	}
 	f2 := readyFacts(8192)
@@ -390,7 +390,7 @@ func TestNewServerThenAddApp(t *testing.T) {
 	if p.Target.Size != "s-2vcpu-4gb" || p.Target.Region != "nyc1" || p.Target.MonthlyUSD != 24 {
 		t.Errorf("target %+v", p.Target)
 	}
-	if ids := actionIDs(p); ids != "ssh-key,create-server,edge,upload,deploy" {
+	if ids := actionIDs(p); ids != "ssh-key,create-server,edge,upload,deploy,deploy-on-push" {
 		t.Errorf("actions %s", ids)
 	}
 	if p.Actions[1].Effect != commands.EffectCostsMoney || !strings.Contains(p.Actions[1].Title, "$24.00/month") || p.Target.SSHUser != "root" {

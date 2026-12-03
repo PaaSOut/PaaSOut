@@ -126,27 +126,66 @@ func checkScheduled(in Input) []Finding {
 }
 
 func checkDeployOnPush(in Input) []Finding {
-	var comps []string
+	var comps, branches, unknown []string
 	for _, c := range in.App.Components {
-		if c.Build.Git != nil && c.Build.Git.DeployOnPush {
+		switch g := c.Build.Git; {
+		case g == nil:
+		case g.DeployOnPush:
 			comps = append(comps, c.Name)
+			if !slices.Contains(branches, g.Branch) {
+				branches = append(branches, g.Branch)
+			}
+		case g.DeployOnPushUnknown:
+			unknown = append(unknown, c.Name)
 		}
 	}
+	var out []Finding
+	if len(unknown) > 0 {
+		out = append(out, Finding{Severity: Warning, Title: "Deploy on push is off", Components: unknown,
+			Detail: "The source doesn't say whether a push to the branch deployed the app (Heroku's API and railway.json don't record it), so PaaSOut leaves deploy on push off.",
+			Fix:    "Redeploy after a push: " + redeployHow(in.Runtime) + "."})
+	}
 	if len(comps) == 0 {
-		return nil
+		return out
 	}
-	f := Finding{Severity: Warning, Components: comps,
-		Detail: "On the platform, every push to the branch deployed automatically. Plain Docker Compose has no git watcher."}
+	was := "On the platform, every push to " + strings.Join(branches, ", ") + " deployed automatically."
+	skipped := slices.Contains(in.Skip, "deploy-on-push")
+	switch {
+	case in.Runtime == "coolify" || in.Runtime == "dokploy":
+		return out // the runtime turns on its own auto-deploy, and its plan says how to connect the webhook
+	case (in.Runtime == "" || in.Runtime == "compose") && !skipped:
+		return append(out, Finding{Severity: Info, Handled: true, Components: comps,
+			Detail: was + " On the server, a cron job checks the branch every minute (git ls-remote: no webhook, open port or new key) and runs deploy.sh when it moves; a commit whose deploy fails isn't retried until the next push. Log: /opt/paasout/apps/<app>/autodeploy.log.",
+			Fix:    "To leave it out, plan with --skip deploy-on-push."})
+	}
+	f := Finding{Severity: Warning, Components: comps, Detail: was}
 	switch in.Runtime {
-	case "coolify", "dokploy":
-		return nil // the runtime's own plan says exactly how to connect its webhook
-	case "dokku":
-		f.Detail = "On the platform, every push to the branch deployed automatically. Dokku deploys on a `git push` to the server, but nothing watches your repo."
 	case "kamal":
-		f.Detail = "On the platform, every push to the branch deployed automatically. Kamal deploys only when it's run."
+		f.Detail += " Kamal deploys only when it's run."
+	case "dokku":
+		f.Detail += " Dokku deploys on a `git push` to the server, but nothing watches your repo."
+	default:
+		f.Detail += " --skip deploy-on-push leaves it off."
 	}
-	f.Fix = "Redeploy with `ssh <server> /opt/paasout/apps/<app>/deploy.sh`, add the generated GitHub Action (extras/github-actions-deploy.yml in the app's files; `paasout export` writes it), or choose the coolify runtime."
-	return []Finding{f}
+	f.Fix = "Redeploy after a push: " + redeployHow(in.Runtime) + "; or add the generated GitHub Action (extras/github-actions-deploy.yml in the app's files; `paasout export` writes it)."
+	if in.Runtime == "kamal" || in.Runtime == "dokku" {
+		f.Fix += " The compose runtime checks the branch every minute and redeploys by itself."
+	}
+	return append(out, f)
+}
+
+// redeployHow says how to redeploy an app by hand on a runtime.
+func redeployHow(runtime string) string {
+	const script = "`ssh <server> /opt/paasout/apps/<app>/deploy.sh`"
+	switch runtime {
+	case "kamal":
+		return "`kamal deploy` from your checkout (with the generated config/deploy.yml and .kamal/ copied in), or " + script
+	case "dokku":
+		return script + ", which fetches the branch and hands it to Dokku with the generated app.json and Procfile (a plain `git push dokku` from your checkout deploys too, but without them)"
+	case "coolify", "dokploy":
+		return "turn on auto-deploy for the app in " + strings.ToUpper(runtime[:1]) + runtime[1:] + ", or press Redeploy there"
+	}
+	return script
 }
 
 func checkRepoAccess(in Input) []Finding {

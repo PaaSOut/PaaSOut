@@ -5,11 +5,16 @@ import (
 	"strings"
 
 	"github.com/hillelcoren/paasout/internal/commands"
+	"github.com/hillelcoren/paasout/internal/runtimes"
 )
 
 // Features PaaSOut adds on the server that a person may opt out of with --skip NAME. Each
 // feature registers its name and a one-line description here (in an init or a var block).
 var Features = map[string]string{}
+
+func init() {
+	Features[runtimes.FeatureDeployOnPush] = "redeploy when the app's branch changes (checked every minute)"
+}
 
 // SkipNames tidies --skip values (comma lists split, blanks and duplicates dropped, sorted) and
 // refuses unknown names.

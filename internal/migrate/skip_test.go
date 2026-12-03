@@ -90,3 +90,45 @@ func TestVolumesAndSkip(t *testing.T) {
 		t.Error("--skip volumes must change the plan id")
 	}
 }
+
+// The plan shows deploy on push as an action; --skip deploy-on-push drops it and its files, and
+// the gotcha goes back to a warning.
+func TestPlanDeployOnPush(t *testing.T) {
+	_, facts := setup(t)
+	facts["root@198.51.100.7"] = readyFacts(8192)
+	for _, skip := range []bool{false, true} {
+		in := Inputs{Source: laravel, Host: "root@198.51.100.7"}
+		if skip {
+			in.Skip = []string{"deploy-on-push"}
+		}
+		b, err := BuildPlan(context.Background(), in, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		title := ""
+		for _, a := range b.Plan.Actions {
+			if a.ID == "deploy-on-push" {
+				title = a.Title
+			}
+		}
+		script := false
+		for _, f := range b.Plan.Files {
+			script = script || f.Path == "autodeploy.sh"
+		}
+		var g gotchas.Finding
+		for _, f := range b.Plan.Gotchas {
+			if f.Rule == "deploy-on-push" {
+				g = f
+			}
+		}
+		if skip {
+			if title != "" || script || g.Severity != gotchas.Warning {
+				t.Errorf("skipped: action %q, autodeploy.sh %v, finding %+v", title, script, g)
+			}
+			continue
+		}
+		if title != "Redeploy on push to main, checked every minute" || !script || g.Severity != gotchas.Info || !g.Handled {
+			t.Errorf("action %q, autodeploy.sh %v, finding %+v", title, script, g)
+		}
+	}
+}
