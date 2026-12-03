@@ -214,7 +214,7 @@ func BuildPlan(ctx context.Context, in Inputs, progress func(string)) (*Built, e
 			p.Blockers++
 		}
 	}
-	p.PlanID = planID(p)
+	p.PlanID = planID(p, settingsDigest(values))
 	p.Savings = savings(ctx, app, p)
 	return &Built{Plan: p, App: app, Bundle: bundle, Runtime: rt}, nil
 }
@@ -480,8 +480,22 @@ func hostAddress(host string) string {
 	return host
 }
 
-// planID hashes everything that defines what apply will do (not volatile facts like free RAM).
-func planID(p *Plan) string {
+// settingsDigest hashes the env file's settings (IsSetting keys: COOLIFY_URL, DOKPLOY_URL,
+// PAASOUT_REGISTRY_*, PAASOUT_GIT_TOKEN...), which decide where apply deploys and as whom. Only
+// the digest goes into the plan id; the values never reach the plan.
+func settingsDigest(values map[string]string) string {
+	h := sha256.New()
+	for _, k := range secrets.Keys(values) {
+		if IsSetting(k) {
+			fmt.Fprintf(h, "%s=%q\n", k, values[k])
+		}
+	}
+	return hex.EncodeToString(h.Sum(nil))
+}
+
+// planID hashes everything that defines what apply will do (not volatile facts like free RAM),
+// including the digest of the env file's settings.
+func planID(p *Plan, settings string) string {
 	type rule struct{ Rule, Severity string }
 	var gs []rule
 	for _, g := range p.Gotchas {
@@ -489,14 +503,15 @@ func planID(p *Plan) string {
 	}
 	in := p.Inputs
 	data, _ := json.Marshal(struct {
-		Inputs  Inputs
-		Target  Target
-		Actions []Action
-		Files   []FileRef
-		Secrets []string
-		Missing []string
-		Gotchas []rule
-	}{in, p.Target, p.Actions, p.Files, p.SecretKeys, p.MissingSecrets, gs})
+		Inputs   Inputs
+		Target   Target
+		Actions  []Action
+		Files    []FileRef
+		Secrets  []string
+		Missing  []string
+		Gotchas  []rule
+		Settings string
+	}{in, p.Target, p.Actions, p.Files, p.SecretKeys, p.MissingSecrets, gs, settings})
 	sum := sha256.Sum256(data)
 	return "plan_" + hex.EncodeToString(sum[:])[:16]
 }

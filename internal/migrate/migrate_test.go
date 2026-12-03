@@ -199,6 +199,38 @@ func TestPlanIDAndStale(t *testing.T) {
 	}
 }
 
+// Settings in the env file (PAASOUT_*, COOLIFY_URL, DOKPLOY_URL...) decide where apply deploys
+// and as whom, so changing one after approval must change the plan id; app secrets don't.
+func TestPlanIDCoversSettingValues(t *testing.T) {
+	_, facts := setup(t)
+	facts["root@203.0.113.5"] = readyFacts(8192)
+	path := envFile(t, laravelEnv)
+	id := func(env string) string {
+		if err := os.WriteFile(path, []byte(env), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		b, err := BuildPlan(context.Background(), Inputs{Source: laravel, Host: "root@203.0.113.5", EnvFile: path}, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		data, _ := json.Marshal(b.Plan)
+		if strings.Contains(string(data), "ghp_") || strings.Contains(string(data), "registry.example") {
+			t.Errorf("a setting value reached the plan: %s", data)
+		}
+		return b.Plan.PlanID
+	}
+	base := id(laravelEnv)
+	if other := id(strings.Replace(laravelEnv, "ghp_tokentokentoken", "ghp_othertokenother", 1)); other == base {
+		t.Error("a different PAASOUT_GIT_TOKEN kept the plan id")
+	}
+	if other := id(laravelEnv + "PAASOUT_REGISTRY_USER=someone@registry.example\n"); other == base {
+		t.Error("an added registry setting kept the plan id")
+	}
+	if same := id(strings.Replace(laravelEnv, "hunter2hunter2", "hunter3hunter3", 1)); same != base {
+		t.Error("an app secret's value changed the plan id")
+	}
+}
+
 func TestMissingTarget(t *testing.T) {
 	setup(t)
 	_, err := BuildPlan(context.Background(), Inputs{Source: laravel}, nil)

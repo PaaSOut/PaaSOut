@@ -45,7 +45,7 @@ func Verify(ctx context.Context, p *Plan, progress func(string)) (*Built, error)
 	}
 	if built.Plan.PlanID != p.PlanID {
 		return nil, commands.Errorf("PLAN_STALE", commands.ExitStalePlan,
-			"something changed since the plan was made (the source, the env file's keys, or the server); review a fresh plan",
+			"something changed since the plan was made (the source, the env file's keys or PaaSOut/runtime settings, or the server); review a fresh plan",
 			"plan %s is out of date: it now computes as %s", p.PlanID, built.Plan.PlanID)
 	}
 	return built, nil
