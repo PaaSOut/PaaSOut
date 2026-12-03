@@ -489,6 +489,45 @@ func TestRetryNewServerApplyAfterFailure(t *testing.T) {
 	}
 }
 
+// A PaaSOut server of the plan's name already at the provider (an interrupted apply, or another
+// plan) is reused only if it's what the person approved: another size or region is refused,
+// and what's saved is what the provider reports.
+func TestApplyRefusesReusingAnotherServer(t *testing.T) {
+	setup(t)
+	do, api := fakeDOState(t)
+	key := useFakeDO(t, api.URL)
+	b, err := BuildPlan(context.Background(), Inputs{Source: laravel, New: true, Server: "apps-1", SSHKey: key, EnvFile: envFile(t, laravelEnv)}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	set := func(region, size string, memory int) {
+		do.mu.Lock()
+		do.creates, do.name, do.region, do.size, do.memory = 1, "apps-1", region, size, memory
+		do.mu.Unlock()
+	}
+	set("nyc1", "s-4vcpu-8gb", 8192)
+	env, _ := testEnv()
+	_, err = Apply(context.Background(), env, b)
+	if err == nil || commands.AsError(err).Code != "SERVER_MISMATCH" {
+		t.Fatalf("reused an s-4vcpu-8gb server for an s-2vcpu-4gb plan: %v", err)
+	}
+	if s, _ := state.FindServer("apps-1"); s != nil {
+		t.Errorf("the mismatched server was saved: %+v", s)
+	}
+	set("sfo3", "s-2vcpu-4gb", 4096)
+	if _, err := Apply(context.Background(), env, b); err == nil || commands.AsError(err).Code != "SERVER_MISMATCH" {
+		t.Errorf("reused a server in another region: %v", err)
+	}
+	// The right size and region: reused, and saved as the provider reports it.
+	set("nyc1", "s-2vcpu-4gb", 4000)
+	if _, err := Apply(context.Background(), env, b); err != nil {
+		t.Fatal(err)
+	}
+	if s, _ := state.FindServer("apps-1"); s == nil || s.Size != "s-2vcpu-4gb" || s.Region != "nyc1" || s.MemoryMB != 4000 {
+		t.Errorf("inventory %+v", s)
+	}
+}
+
 // Nor if the server in the inventory isn't the size the plan created.
 func TestRetryNewServerRefusesAnotherServer(t *testing.T) {
 	servers, facts := setup(t)

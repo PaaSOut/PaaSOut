@@ -345,7 +345,11 @@ func createServer(ctx context.Context, e *commands.Env, p *Plan) (host, addr str
 	if err != nil {
 		return "", "", err
 	}
-	if s != nil {
+	reused := s != nil
+	if reused {
+		if err := sameServer(t, s); err != nil {
+			return "", "", err
+		}
 		e.Progress("create-server", "reusing server %s (%s)", s.Name, s.ID)
 	} else {
 		e.Progress("create-server", "creating %s server %s (%s, %s)", info.Title, t.Server, t.Size, t.Region)
@@ -361,14 +365,30 @@ func createServer(ctx context.Context, e *commands.Env, p *Plan) (host, addr str
 	if err != nil {
 		return "", "", err
 	}
+	if reused {
+		if err := sameServer(t, s); err != nil {
+			return "", "", err
+		}
+	}
 	addr = s.PublicIP
 	user := t.SSHUser
 	if user == "" {
 		user = info.SSHUser
 	}
 	host = user + "@" + addr
-	if err := state.SaveServer(state.Server{Name: t.Server, Host: host, Address: addr, Provider: info.Name,
-		ID: s.ID, Region: t.Region, Size: t.Size, MemoryMB: t.MemoryMB, CreatedBy: "paasout", PlanID: p.PlanID}); err != nil {
+	// Save the server as the provider reports it (the plan's values where it reports nothing).
+	saved := state.Server{Name: t.Server, Host: host, Address: addr, Provider: info.Name, ID: s.ID,
+		Region: s.Region, Size: s.Size, MemoryMB: s.MemoryMB, CreatedBy: "paasout", PlanID: p.PlanID}
+	if saved.Region == "" {
+		saved.Region = t.Region
+	}
+	if saved.Size == "" {
+		saved.Size = t.Size
+	}
+	if saved.MemoryMB == 0 {
+		saved.MemoryMB = t.MemoryMB
+	}
+	if err := state.SaveServer(saved); err != nil {
 		return "", "", err
 	}
 	e.Progress("create-server", "server is up at %s; waiting for ssh and first-boot setup", addr)
@@ -382,6 +402,17 @@ func createServer(ctx context.Context, e *commands.Env, p *Plan) (host, addr str
 		return "", "", err
 	}
 	return host, addr, nil
+}
+
+// sameServer refuses a provider server that isn't the one the plan describes: another size or
+// region than the person approved. Fields the provider didn't report aren't compared.
+func sameServer(t Target, s *providers.Server) error {
+	if (s.Size != "" && s.Size != t.Size) || (s.Region != "" && !sameRegion(t.Region, s.Region)) {
+		return commands.Errorf("SERVER_MISMATCH", commands.ExitStalePlan,
+			"the plan was made for "+t.Size+" in "+t.Region+": choose another --server name and plan again, or remove that server at the provider; nothing was created",
+			"%s already has a PaaSOut server named %s, but it's %s in %s", t.Provider, t.Server, s.Size, s.Region)
+	}
+	return nil
 }
 
 const installScript = `set -e
