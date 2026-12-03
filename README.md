@@ -4,96 +4,177 @@
 
 **Get off your PaaS. Keep the app, lose the bill.**
 
-PaaSOut is an open-source migration engine. It reads an app from a PaaS (DigitalOcean App
-Platform, Heroku, Render, Railway, Fly.io, Vercel, Netlify, or a Docker Compose file), finds what
-the platform was doing silently, and moves the app onto a cheap server: **a new one it creates, or
-a server you already have**, alone or next to your other apps. Then it steps away. Your app runs on tools you
-already trust (plain Docker Compose + Caddy, Coolify, Dokploy, Kamal or Dokku), not on PaaSOut.
+PaaSOut is a free, open-source migration engine. It reads an app from DigitalOcean App Platform,
+Heroku, Render, Railway, Fly.io, Vercel, Netlify or a Docker Compose file, finds what the platform
+was doing silently, and moves the app onto a cheap server: a new one it creates, or one you already
+have, alone or next to your other apps. Then it steps away. Your app runs on tools you already
+trust (Docker Compose + Caddy, Coolify, Dokploy, Kamal or Dokku), not on PaaSOut.
 
-It's built to be used equally by a person or an agent: every command is also an MCP tool.
+![The Plan step in paasout ui: acme-shop moves from App Platform to a new Hetzner server, $35.15 a month down to $20.09, with every action listed before anything changes](docs/screenshots/05-plan.png)
+
+Two easy ways in, both on your machine:
+
+- **`paasout migrate`** walks the move in your terminal: it analyzes, plans, asks you to approve,
+  applies and verifies, and stops at anything that needs you.
+- **`paasout ui`** opens the same steps in your browser. `paasout ui --demo` shows every screen on
+  an example app first.
+
+Every command is also an MCP tool, so an agent can run the move with you (see [For agents](#for-agents)).
+Website and docs: [PaaSOut.com](https://paasout.com).
+
+## How a move works
+
+Six commands. The first two only read; nothing changes on a server until a person approves the
+plan, and the old platform is never touched. The screenshots are `paasout ui`, which runs the same
+commands as its nine steps (Source, Analyze, Target, Secrets, Plan, Approve, Deploy, Preview,
+Cutover).
+
+### 1. Analyze
+
+Reads the app, read-only: what moves, what needs you, the secrets it needs (names only), the
+gotchas the platform handled silently, and what it costs today.
+
+![The Analyze step: acme-shop's web service, two workers and Postgres database all move, with 3 secrets to supply and 2 warnings](docs/screenshots/02-analyze.png)
 
 ```sh
-paasout sources apps do                                        # your App Platform apps (read-only token)
-paasout analyze do:acme-shop                                   # what moves, what needs you, the cost today
-paasout plan do:acme-shop --new --server apps-1 --runtime coolify --databases move --env-file shop.env
-paasout apply paasout-plan-acme-shop.json                      # shows the plan, asks, does it
-paasout verify acme-shop --server apps-1                       # preview URL, health, DNS
-paasout approve paasout-plan-acme-shop.json --cutover          # once the old app is in maintenance
-paasout cutover paasout-plan-acme-shop.json                    # final data copy, then switch DNS
-
-# The next app goes onto the same droplet:
-paasout plan ../blog/.do/app.yaml --server apps-1 --env-file blog.env
+paasout sources apps do              # your App Platform apps (read-only token)
+paasout analyze do:acme-shop
 ```
 
-Or in one guided run: `paasout migrate do:acme-shop --new --server apps-1 --env-file shop.env`
-analyzes, plans, asks you to approve the plan, applies it and verifies the preview. It stops at
-anything that needs you, and leaves the cutover to you.
+### 2. Plan
 
-Prefer a browser? `paasout ui` opens the same steps as a local page on your machine
-(`paasout docs ui`); `paasout ui --demo` shows every screen with example data.
+Choose where it goes (a new server, or one you have) and what it runs on, and give it your env
+file. The plan lists every action, the monthly cost before and after, whether the app fits, and
+the preview URL. It's a file on your machine; nothing has changed yet.
+
+![The Target step: a new Hetzner server named apps-1, the cpx22 size picked for the app's 4 GB, and Docker Compose + Caddy as the runtime](docs/screenshots/03-target.png)
+
+```sh
+paasout plan do:acme-shop --new --provider hetzner --server apps-1 --databases move --env-file acme-shop.env
+```
+
+### 3. Approve
+
+A person approves that exact plan, bound to its plan id: if anything changes, it needs a new
+approval. Agents can't approve.
+
+![The Approve step: approving the plan by its id; it creates a Hetzner server at about $20.09 a month; the old app keeps running](docs/screenshots/06-approve.png)
+
+```sh
+paasout approve paasout-plan-acme-shop.json
+```
+
+### 4. Apply
+
+Creates or prepares the server, deploys the app, makes a test copy of the data and checks every
+table. A failed apply is safe to run again.
+
+![The Deploy step: all seven actions done, with the live log from the server; acme-shop is running on apps-1 and the old app is untouched](docs/screenshots/07-deploy.png)
+
+```sh
+paasout apply paasout-plan-acme-shop.json
+```
+
+### 5. Verify
+
+Try the app on its preview URL with real data. Verify checks the containers, HTTP and DNS. Your
+domain still points at the old platform.
+
+![The Preview step: the preview URL https://acme-shop.203.0.113.24.sslip.io, HTTP checks passing, four containers running, and DNS still on the old platform](docs/screenshots/08-preview.png)
+
+```sh
+paasout verify acme-shop --server apps-1
+```
+
+### 6. Cutover
+
+Put the old app in maintenance and approve the cutover. PaaSOut makes the final data copy, refuses
+to finish unless every table's row count matches, and lists the DNS records to change next to
+their old values, so you can always point back.
+
+![The Cutover step: acme-shop is ready on apps-1, the final copy matched table by table, and one DNS record to change, with what it was before](docs/screenshots/09-cutover.png)
+
+```sh
+paasout approve paasout-plan-acme-shop.json --cutover
+paasout cutover paasout-plan-acme-shop.json
+paasout savings paasout-plan-acme-shop.json  # a short text to share what you saved
+```
+
+The next app can go onto the same server: `paasout plan do:acme-blog --server apps-1 --env-file blog.env`.
+The whole walkthrough is in `paasout docs getting-started`.
+
+## Install
+
+```sh
+curl -fsSL https://PaaSOut.com/install.sh | sh
+# or: brew install hillelcoren/tap/paasout
+# or: go install github.com/hillelcoren/paasout/cmd/paasout@latest
+```
 
 ## Why it's safe to try
 
 - **Runs on your machine.** Tokens and secret values never leave it, except to go to your server.
-- **Plans before it acts.** Every change is in a plan file with a `plan_id`; `apply` recomputes
-  it and refuses if anything changed. Anything that creates servers or costs money needs a
-  person's approval.
+  `paasout ui` listens on 127.0.0.1 only, behind a session token.
+- **Plans before it acts.** Every change is in a plan file with a `plan_id`; `apply` recomputes it
+  and refuses if anything changed. Anything that creates servers or costs money needs a person's
+  approval.
 - **Never touches the old platform.** Test on the preview URL (`https://<app>.<ip>.sslip.io`),
   switch DNS when you're happy, keep the old app paused until you're sure.
 - **Plain files.** `paasout export` shows exactly what goes on the server: `compose.yml`, a
   `Caddyfile`, a readable `deploy.sh` (or the Coolify, Dokploy, Kamal or Dokku setup). Nothing on
   the server depends on PaaSOut.
-- **A way back.** Changed your mind? `paasout remove <app> --server <name>` takes the app off the
-  server and keeps its data (databases, volumes, backups), saying where; `--delete-data` removes
-  that too. Other apps on the server are untouched.
-- **Deploys that don't stay up roll back.** With the compose runtime, a new release that
-  crash-loops or doesn't answer HTTP is replaced by the previous one automatically.
+- **Bad releases roll back.** With the compose runtime, a release that crash-loops or doesn't
+  answer HTTP is replaced by the previous one automatically.
+- **A way back.** `paasout remove <app> --server <name>` takes the app off the server and keeps
+  its data (databases, volumes, backups), saying where; `--delete-data` removes that too. Other
+  apps on the server are untouched.
+
+## See the savings first
+
+Every plan shows today's cost next to the new server's: App Platform's own prices, or your bill
+with `--current-cost`. The app in the screenshots (a web service, two workers and managed Postgres
+on App Platform) goes from $35.15 to $20.09 a month on a Hetzner server with its database moved:
+about $181 a year. Several apps sharing one server save more.
 
 ## Databases, moved for you
 
 Keep a managed database where it is, or add `--databases move`: PaaSOut recreates Postgres, MySQL
 or Redis on the server, points the app at it, copies the data (a test copy first, the final one at
-cutover) and checks every table's row count. The copy runs on the server; data never passes through
-your machine.
+cutover) and checks every table's row count. The copy runs on the server; data never passes
+through your machine.
 
-## See the savings first
+Every Postgres and MySQL database PaaSOut runs gets a nightly gzipped dump, 7 days kept on the
+server, and a copy in any S3-compatible bucket (Spaces, S3, R2) when you set `PAASOUT_BACKUP_S3_*`
+in the env file. `paasout backup <app> --server <name>` runs one now; `paasout docs backups` shows
+how to restore.
 
-Every plan shows today's cost next to the new server's: App Platform's own prices, or your bill
-with `--current-cost`. A typical small app (web, workers, database, file storage) saves about
-30–40% with its database moved; several apps sharing one server save more.
+## Keep parts where they are
 
-## What it handles
-
-Workers, pre-deploy jobs (migrations), scheduled jobs (cron), bindable variables
-(`${_self.COMMIT_HASH}`, `${db.DATABASE_URL}`, ...), health checks, path routes, dev databases,
-buildpack apps (Cloud Native Buildpacks), static sites, custom domains with automatic HTTPS,
-persistent disks and volumes (mounted at the same path on the server and kept across deploys, with
-the commands to copy their files across), deploy on push (the server checks the branch every
-minute: no webhook, no open port), and several apps sharing one server with capacity and clash
-checks. `paasout gotchas` lists every
-rule it checks, from managed databases on private networks to apps that call the PaaS's own API.
-
-### Database backups
-
-A managed database came with daily backups; on your server, PaaSOut sets them up. Every Postgres
-and MySQL database it runs there (moved or dev) gets a nightly gzipped dump, 7 days kept on the
-server, and a copy in any S3-compatible bucket (Spaces, S3, R2) when you set
-`PAASOUT_BACKUP_S3_*` in the env file. `paasout backup <app> --server <name>` runs one now and
-lists the dumps; `paasout docs backups` shows how to restore. `--skip backups` opts out.
-
-### Keep parts where they are
-
-Opt out part by part. `--keep NAME` leaves a component (a service, worker, job or static site) on
-the old platform, or a database where it is, while the rest moves:
+`--keep NAME` leaves a component (a service, worker, job or static site) on the old platform, or a
+database where it is, while the rest moves. `--skip` leaves out a feature (`backups`,
+`deploy-on-push`, `security-updates`, `volumes`).
 
 ```sh
-paasout plan do:acme-shop --new --databases move --keep cache --keep docs --env-file shop.env
+paasout plan do:acme-shop --new --databases move --keep cache --keep docs --env-file acme-shop.env
 ```
 
 This moves every database except `cache` and leaves the `docs` site on App Platform. The plan
-lists each part as moving or staying, and warns when a kept part shares a domain with what moves
-or is reached over the platform's private network. File storage such as DigitalOcean Spaces
-always stays where it is, with its CDN; the app keeps the same credentials.
+lists each part as moving or staying, and warns when a kept part shares a domain with what moves.
+File storage such as DigitalOcean Spaces always stays where it is, with the same credentials.
+
+## What it handles
+
+Workers, pre-deploy jobs (migrations), cron jobs, bindable variables (`${db.DATABASE_URL}`, ...),
+health checks, path routes, buildpack apps, static sites, custom domains with automatic HTTPS,
+persistent volumes, deploy on push (the server checks the branch every minute: no webhook, no open
+port), and several apps on one server with capacity and domain-clash checks. `paasout gotchas`
+lists every rule it checks.
+
+| | Supported |
+|---|---|
+| Inputs | DigitalOcean App Platform (spec file or API), Heroku, Render, Railway, Fly.io, Vercel, Netlify, Docker Compose files |
+| Runtimes | Docker Compose + Caddy, Coolify, Dokploy, Kamal, Dokku |
+| Servers | Any server over SSH; new servers on DigitalOcean, Hetzner, Vultr, Linode, Lightsail, Scaleway |
 
 ## For agents
 
@@ -106,34 +187,16 @@ analyze to cutover (ask "move my Heroku app to my server", or type `/paasout:mig
 ```
 
 Or from your shell: `claude plugin install paasout --marketplace hillelcoren/paasout`. The plugin
-runs `paasout mcp`, so the `paasout` binary must be on your `PATH` (see Install below).
-
-Any MCP client, or Claude Code without the plugin:
+runs `paasout mcp`, so the `paasout` binary must be on your `PATH`. Any other MCP client:
 
 ```sh
 claude mcp add paasout -- paasout mcp
 ```
 
 Every command is an MCP tool with a JSON Schema, structured results with `next` steps, and
-structured errors with hints. Read `paasout docs agents`. An agent can analyze, plan, apply an
-approved plan and verify; only a person can approve (`paasout approve <plan>`), unless you start
-the server with `--approve=auto`.
-
-## Inputs and outputs
-
-| | Supported |
-|---|---|
-| Inputs | DigitalOcean App Platform (spec file or API), Heroku, Render, Railway, Fly.io, Vercel, Netlify, Docker Compose files |
-| Runtimes | Docker Compose + Caddy, Coolify, Dokploy, Kamal, Dokku |
-| Servers | Any server over SSH; new servers on DigitalOcean, Hetzner, Vultr, Linode, Lightsail, Scaleway |
-
-## Install
-
-```sh
-curl -fsSL https://PaaSOut.com/install.sh | sh
-# or: brew install hillelcoren/tap/paasout
-# or: go install github.com/hillelcoren/paasout/cmd/paasout@latest
-```
+structured errors with hints (`paasout docs agents`). An agent can analyze, plan, apply an approved
+plan and verify; only a person can approve, with `paasout approve` or in `paasout ui`, unless you
+start the server with `--approve=auto`.
 
 ## License
 
