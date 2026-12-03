@@ -9,6 +9,7 @@ import (
 	"net"
 	"os"
 	"regexp"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -350,6 +351,10 @@ func planNewServer(ctx context.Context, p *Plan, app *model.App, r *Report, prog
 	if in.Size != "" {
 		if size, ok = providers.FindSize(sizes, in.Size); !ok {
 			return commands.Errorf("UNKNOWN_SIZE", commands.ExitUsage, "size slugs: "+info.SizeHelp, "%s has no size %q", info.Title, in.Size)
+		}
+		if len(size.Regions) > 0 && !slices.Contains(size.Regions, region) {
+			return commands.Errorf("SIZE_NOT_IN_REGION", commands.ExitUsage, "choose a --region where it's offered ("+strings.Join(size.Regions, ", ")+") or another --size",
+				"%s doesn't offer size %s in %s", info.Title, in.Size, region)
 		}
 	} else {
 		need := r.SuggestedServerMB

@@ -345,6 +345,32 @@ func TestNewServerThenAddApp(t *testing.T) {
 	}
 }
 
+// A --size the provider doesn't offer in the plan's region must fail planning, not apply.
+func TestPlanSizeNotInRegion(t *testing.T) {
+	setup(t)
+	api := fakeDO(t)
+	t.Setenv("DIGITALOCEAN_TOKEN", "t")
+	getProvider = func(name string) (providers.Provider, bool) {
+		if name == "digitalocean" {
+			return digitalocean.Provider{BaseURL: api.URL}, true
+		}
+		return providers.Get(name)
+	}
+	t.Cleanup(func() { getProvider = providers.Get })
+	key := filepath.Join(t.TempDir(), "id.pub")
+	_ = os.WriteFile(key, []byte("ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl me@laptop\n"), 0o600)
+	_, err := BuildPlan(context.Background(), Inputs{Source: laravel, New: true, Server: "apps-1", Size: "s-2vcpu-4gb", Region: "sfo3", SSHKey: key}, nil)
+	if err == nil {
+		t.Fatal("planned a size the region doesn't offer")
+	}
+	if e := commands.AsError(err); e.Code != "SIZE_NOT_IN_REGION" || !strings.Contains(e.Hint, "nyc1") {
+		t.Errorf("want SIZE_NOT_IN_REGION naming where it is offered: %+v", e)
+	}
+	if _, err := BuildPlan(context.Background(), Inputs{Source: laravel, New: true, Server: "apps-1", Size: "s-2vcpu-4gb", Region: "nyc1", SSHKey: key}, nil); err != nil {
+		t.Errorf("offered in nyc1: %v", err)
+	}
+}
+
 func fakeDO(t *testing.T) *httptest.Server {
 	created := false
 	mux := http.NewServeMux()
