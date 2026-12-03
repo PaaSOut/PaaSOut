@@ -26,7 +26,7 @@ type docsIn struct {
 func init() {
 	commands.Register(&commands.Command{
 		Name: "sources", Effect: commands.EffectRead,
-		Summary: "List the inputs PaaSOut can read apps from (available and planned)",
+		Summary: "List the platforms and files PaaSOut can read apps from, with their reference forms and tokens",
 		Input:   &noIn{},
 		Run: func(ctx context.Context, e *commands.Env, _ any) (*commands.Result, error) {
 			all := sources.All()

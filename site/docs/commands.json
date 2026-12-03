@@ -890,7 +890,7 @@
   },
   {
     "name": "sources",
-    "summary": "List the inputs PaaSOut can read apps from (available and planned)",
+    "summary": "List the platforms and files PaaSOut can read apps from, with their reference forms and tokens",
     "effect": "read",
     "tool": "sources",
     "fields": null
