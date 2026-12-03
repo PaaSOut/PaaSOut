@@ -96,4 +96,17 @@ func TestNetlifyRules(t *testing.T) {
 	if withRepo["netlify-functions"] != Blocker {
 		t.Errorf("functions in the checkout: %q", withRepo["netlify-functions"])
 	}
+
+	// ... and in the functions directory the site's build settings name.
+	repo := t.TempDir()
+	if err := os.MkdirAll(filepath.Join(repo, "api"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(repo, "api", "hello.mjs"), []byte("export default () => new Response('hi')\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	custom, _ := netlify.Translate(&netlify.Spec{Name: "acme", Git: git, Extra: map[string]string{"netlify_api": "set", "netlify_functions_dir": "api"}})
+	if got := byRule(Check(Input{App: custom, RepoDir: repo}))["netlify-functions"]; got != Blocker {
+		t.Errorf("functions in the site's functions directory: %q", got)
+	}
 }

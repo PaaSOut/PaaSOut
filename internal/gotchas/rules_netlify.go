@@ -48,11 +48,15 @@ func netlifyGrep(in Input, re *regexp.Regexp, exts ...string) string {
 	return grepFiles(dir, re, append(exts, webExts...)...)
 }
 
-// netlifyFunctionDirs finds Netlify's default functions directories in a checkout (an API
-// analysis with --repo).
+// netlifyFunctionDirs finds Netlify's default functions directories, and the one the site's
+// build settings name, in a checkout (an API analysis with --repo).
 func netlifyFunctionDirs(in Input) []string {
 	var out []string
-	for _, d := range []string{"netlify/functions", "netlify/edge-functions"} {
+	dirs := []string{"netlify/functions", "netlify/edge-functions"}
+	if d := strings.Trim(in.App.Extra["netlify_functions_dir"], "/"); d != "" && d != dirs[0] {
+		dirs = append(dirs, d)
+	}
+	for _, d := range dirs {
 		for _, root := range projectDirs(in) {
 			if entries, err := os.ReadDir(filepath.Join(root, filepath.FromSlash(d))); err == nil && len(entries) > 0 {
 				rel, _ := filepath.Rel(in.RepoDir, filepath.Join(root, filepath.FromSlash(d)))
