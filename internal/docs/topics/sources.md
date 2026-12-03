@@ -31,14 +31,17 @@ There are two kinds:
 | Fly.io config | `fly.toml`, a repo directory | none |
 | Vercel (REST API) | `vercel:<project-id-or-name>` | `VERCEL_TOKEN` |
 | Vercel config | `vercel.json`, a repo directory | none |
+| Netlify (API) | `netlify:<site-id-or-name>` | `NETLIFY_AUTH_TOKEN` |
+| Netlify config | `netlify.toml`, a repo directory | none |
 | Docker Compose | `compose.yaml`, `docker-compose.yml`, a repo directory | none |
 
 Given a directory, PaaSOut uses the first spec file in it that a source reads: `.do/app.yaml`,
 `.do/app.yml` or `.do/deploy.template.yaml` first, then the other sources' files (`fly.toml`,
-`railway.json`, `railway.toml`, `vercel.json`, `app.json`, `heroku.yml`, `Procfile`,
-`compose.yaml`, `compose.yml`, `docker-compose.yaml`, `docker-compose.yml`, `render.yaml`,
-`render.yml`). A file no source reads (an Expo `app.json`, say) doesn't hide another. When a repo
-holds several, pass the file you mean.
+`railway.json`, `railway.toml`, `vercel.json`, `netlify.toml`, `app.json`, `heroku.yml`,
+`Procfile`, `compose.yaml`, `compose.yml`, `docker-compose.yaml`, `docker-compose.yml`,
+`render.yaml`, `render.yml`). A file no source reads (an Expo `app.json`, say) doesn't hide
+another, and a repo with both `vercel.json` and `netlify.toml` is read as a Vercel project. When a
+repo holds several, pass the file you mean.
 
 ## Tokens for API sources
 
@@ -62,6 +65,9 @@ never prints a token, never stores it, and never sends it anywhere but the platf
   `FLY_ORG` picks the organization `sources apps fly` lists (default `personal`).
 - **Vercel**: `VERCEL_TOKEN`, from Account Settings > Tokens, scoped to the project's team. Set
   `VERCEL_TEAM_ID` for a team's projects.
+- **Netlify**: `NETLIFY_AUTH_TOKEN` (the variable the Netlify CLI reads), a personal access token
+  from User settings > Applications > Personal access tokens. Netlify tokens can't be limited to
+  read-only, so PaaSOut only ever sends GET requests with it. It sees every team its user is in.
 
 Example:
 
@@ -73,7 +79,7 @@ Example:
 
 `paasout sources apps <source>` lists the apps an API token can see, each with the reference to
 pass to `analyze` or `plan`. It takes a prefix or a source name: `do`, `heroku`, `render`,
-`railway`, `fly`, `vercel`.
+`railway`, `fly`, `vercel`, `netlify`.
 
     paasout sources apps render
 
@@ -95,6 +101,10 @@ File sources have nothing to list: pass the file or directory directly.
   read. `fly ssh console -C env` prints them from a running Machine. `fly.toml` holds no secrets.
 - **Vercel API**: plain variables are read as values, encrypted ones at apply, and sensitive
   ones are write-only on Vercel, so you supply those. Only production variables are read.
+- **Netlify API**: variable values are read at apply (the production value, or the one for all
+  contexts). Variables marked Contains secret values can't be read back, so you supply those, and
+  so are the team's shared variables, which aren't read. `netlify.toml` holds only build
+  variables (`[build.environment]`), which are committed and read as values, for the build only.
 - **Docker Compose**: variables whose names look like credentials (PASSWORD, SECRET, TOKEN, KEY),
   values with credentials in a URL, values interpolated from your shell (`${VAR}`) and
   `env_file` keys are read as names only; supply their values with `--env-file`.
@@ -110,6 +120,12 @@ When the source can read a value and the env file has it too, the env file wins.
   (a directory with app.json or a Procfile) reads the repo from its git remote instead.
 - **Whether pushes deployed.** Heroku's API and railway.json don't record it, so deploy on push
   stays off for those (`paasout docs deploy-on-push`).
+- **Netlify's base directory.** The API doesn't return it, so a site built from a subdirectory of
+  a monorepo is read as building at the repo root. Analyze its `netlify.toml` (with `base` set)
+  instead, or check the build in the plan.
+- **What Netlify ran besides the files.** Functions, Edge Functions, scheduled functions, Forms,
+  Identity, Blobs, Image CDN and build plugins aren't moved; the gotchas list the ones the site
+  uses (the API can't see functions, so pass `--repo` to look in the checkout).
 - **Several Render services as one app.** Render has no app grouping: list the services together,
   `render:<web-id>,<worker-id>,<cron-id>`.
 

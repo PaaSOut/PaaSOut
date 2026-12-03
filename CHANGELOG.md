@@ -6,7 +6,9 @@ First public release.
 
 - **Sources:** DigitalOcean App Platform (spec file or API, `do:<app>`), Heroku (API and
   app.json/Procfile), Render (API and render.yaml), Railway (API and railway.json/toml), Fly.io
-  (Machines API and fly.toml), Vercel (API and vercel.json), Docker Compose files.
+  (Machines API and fly.toml), Vercel (API and vercel.json), Netlify (API and netlify.toml;
+  static sites and Node apps, with functions, forms and other Netlify-only features flagged),
+  Docker Compose files.
   `paasout sources apps <source>` lists an account's apps.
 - **Runtimes:** Docker Compose + Caddy (default), Coolify, Dokploy, Kamal, Dokku; PaaSOut installs
   the runtime on the server when it's missing.

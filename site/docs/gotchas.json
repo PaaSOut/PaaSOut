@@ -221,6 +221,104 @@
     "title": "Managed database"
   },
   {
+    "id": "netlify-adapter",
+    "title": "Framework built with a Netlify adapter",
+    "sources": [
+      "netlify"
+    ]
+  },
+  {
+    "id": "netlify-blobs",
+    "title": "Netlify Blobs",
+    "sources": [
+      "netlify"
+    ]
+  },
+  {
+    "id": "netlify-build-plugins",
+    "title": "Netlify build plugins",
+    "sources": [
+      "netlify"
+    ]
+  },
+  {
+    "id": "netlify-deploy-previews",
+    "title": "Deploy Previews and branch deploys",
+    "sources": [
+      "netlify"
+    ]
+  },
+  {
+    "id": "netlify-env-contexts",
+    "title": "Variable scopes, deploy contexts and secret values",
+    "sources": [
+      "netlify"
+    ]
+  },
+  {
+    "id": "netlify-forms",
+    "title": "Netlify Forms",
+    "sources": [
+      "netlify"
+    ]
+  },
+  {
+    "id": "netlify-functions",
+    "title": "Netlify Functions, Edge Functions and scheduled functions",
+    "sources": [
+      "netlify"
+    ]
+  },
+  {
+    "id": "netlify-identity",
+    "title": "Netlify Identity",
+    "sources": [
+      "netlify"
+    ]
+  },
+  {
+    "id": "netlify-image-cdn",
+    "title": "Netlify Image CDN",
+    "sources": [
+      "netlify"
+    ]
+  },
+  {
+    "id": "netlify-redirects",
+    "title": "Redirects, rewrites, proxies and headers",
+    "sources": [
+      "netlify"
+    ]
+  },
+  {
+    "id": "netlify-split-testing",
+    "title": "Split testing",
+    "sources": [
+      "netlify"
+    ]
+  },
+  {
+    "id": "netlify-static-toolchain",
+    "title": "Static generator that isn't Node",
+    "sources": [
+      "netlify"
+    ]
+  },
+  {
+    "id": "netlify-system-env",
+    "title": "Netlify's read-only build variables",
+    "sources": [
+      "netlify"
+    ]
+  },
+  {
+    "id": "netlify-toml-only",
+    "title": "netlify.toml holds no site variables or domains",
+    "sources": [
+      "netlify"
+    ]
+  },
+  {
     "id": "object-storage",
     "title": "File storage stays where it is"
   },

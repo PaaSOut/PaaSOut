@@ -40,7 +40,7 @@ Two rules cover most failures:
 | Error | What it means | What to do |
 |---|---|---|
 | `SOURCE_UNREADABLE` | PaaSOut can't read the app from that reference | Pass a spec file, a repo directory or an API reference such as `do:<app>`. `paasout sources` lists every form. For an API source, check its token is exported in this shell |
-| `UNKNOWN_SOURCE` | `sources apps` doesn't know that source | Use a prefix from `paasout sources`: `do`, `heroku`, `render`, `railway`, `fly` or `vercel` |
+| `UNKNOWN_SOURCE` | `sources apps` doesn't know that source | Use a prefix from `paasout sources`: `do`, `heroku`, `render`, `railway`, `fly`, `vercel` or `netlify` |
 | `NOT_LISTABLE` | A file source has no account to list | Pass the spec file or the repo directory to `analyze` directly |
 | `ENV_FILE` | The env file can't be read | Check the path, and that every line is `KEY=VALUE` |
 | `SOURCE_ERROR` | `sources apps` couldn't list the account's apps: the platform's API refused or failed | Follow the hint, usually about the token: check it's exported and can read the account |

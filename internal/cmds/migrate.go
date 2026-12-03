@@ -21,7 +21,7 @@ import (
 )
 
 type analyzeIn struct {
-	Source      string   `json:"source" cli:"arg" jsonschema:"the app to read: a spec file or repo directory (.do/app.yaml, render.yaml, fly.toml, railway.json, app.json/Procfile, vercel.json, compose.yaml) or an API reference such as do:<app> or heroku:<app>; see paasout sources"`
+	Source      string   `json:"source" cli:"arg" jsonschema:"the app to read: a spec file or repo directory (.do/app.yaml, render.yaml, fly.toml, railway.json, app.json/Procfile, vercel.json, netlify.toml, compose.yaml) or an API reference such as do:<app> or heroku:<app>; see paasout sources"`
 	Runtime     string   `json:"runtime,omitempty" jsonschema:"target runtime, to tailor the gotchas: compose (default), coolify, dokploy, kamal or dokku"`
 	EnvFile     string   `json:"env_file,omitempty" jsonschema:"path to a .env file with secret values; only its keys are read, to report which secrets are missing"`
 	Repo        string   `json:"repo,omitempty" jsonschema:"path to a local checkout of the app's code, for code-level gotcha checks"`

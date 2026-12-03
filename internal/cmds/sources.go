@@ -10,7 +10,7 @@ import (
 )
 
 type sourceAppsIn struct {
-	Source string `json:"source" cli:"arg" jsonschema:"an API source name or prefix, e.g. do, heroku, render, railway, fly, vercel"`
+	Source string `json:"source" cli:"arg" jsonschema:"an API source name or prefix, e.g. do, heroku, render, railway, fly, vercel, netlify"`
 }
 
 func init() {

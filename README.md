@@ -5,9 +5,9 @@
 **Get off your PaaS. Keep the app, lose the bill.**
 
 PaaSOut is an open-source migration engine. It reads an app from a PaaS (DigitalOcean App
-Platform, Heroku, Render, Railway, Fly.io, Vercel, or a Docker Compose file), finds what the platform
-was doing silently, and moves the app onto a cheap server: **a new one it creates, or a server you
-already have**, alone or next to your other apps. Then it steps away. Your app runs on tools you
+Platform, Heroku, Render, Railway, Fly.io, Vercel, Netlify, or a Docker Compose file), finds what
+the platform was doing silently, and moves the app onto a cheap server: **a new one it creates, or
+a server you already have**, alone or next to your other apps. Then it steps away. Your app runs on tools you
 already trust (plain Docker Compose + Caddy, Coolify, Dokploy, Kamal or Dokku), not on PaaSOut.
 
 It's built to be used equally by a person or an agent: every command is also an MCP tool.
@@ -120,7 +120,7 @@ the server with `--approve=auto`.
 
 | | Supported |
 |---|---|
-| Inputs | DigitalOcean App Platform (spec file or API), Heroku, Render, Railway, Fly.io, Vercel, Docker Compose files |
+| Inputs | DigitalOcean App Platform (spec file or API), Heroku, Render, Railway, Fly.io, Vercel, Netlify, Docker Compose files |
 | Runtimes | Docker Compose + Caddy, Coolify, Dokploy, Kamal, Dokku |
 | Servers | Any server over SSH; new servers on DigitalOcean, Hetzner, Vultr, Linode, Lightsail, Scaleway |
 

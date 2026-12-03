@@ -41,8 +41,8 @@ neither. A dev database can't be kept: it lives inside the app on the platform. 
 1. `paasout plan ... --databases move --env-file app.env`: the env file holds the OLD database's
    connection (the app's own `DATABASE_URL` or `DB_*` values); the plan shows `copy-data` actions.
    Pass `--db-engine mysql|postgres` if PaaSOut can't tell the engine (it's a blocker until
-   you do). With an API source that returns variable values (Heroku, Render, Railway, Vercel),
-   the old connection can come from the source at apply instead.
+   you do). With an API source that returns variable values (Heroku, Render, Railway, Vercel,
+   Netlify), the old connection can come from the source at apply instead.
 2. `paasout apply`: deploys, then makes a **test copy** and counts every table on both sides.
    The old app keeps running and writing; small differences are expected here.
 3. Check the app on its preview URL, with real data.

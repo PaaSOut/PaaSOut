@@ -26,7 +26,7 @@ from everything the server prints back.
 ## Values read from the source
 
 Some API sources return secret values: Heroku config vars, Render env vars, Railway variables,
-Vercel's encrypted variables. For those, PaaSOut reads the values itself at apply and sends them
+Vercel's encrypted variables, Netlify's variables (except those marked secret). For those, PaaSOut reads the values itself at apply and sends them
 straight to the server; you don't need an env file for them. `analyze` lists them under "Read
 from ... at apply". When the env file has the same key, the env file wins. See
 `paasout docs sources`.

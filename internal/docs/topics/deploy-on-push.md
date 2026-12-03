@@ -19,6 +19,7 @@ keeps it going on the server where the runtime allows. How it works depends on t
 | Render | the service's auto-deploy setting (`autoDeploy`, `autoDeployTrigger`) |
 | Railway API | a service connected to a repo branch |
 | Vercel | always (Vercel deploys every push to the production branch) |
+| Netlify | the site's production branch, unless builds are stopped (`stop_builds`); netlify.toml: always. Deploy Previews and branch deploys aren't kept |
 | Heroku, railway.json | unknown: the API and the file don't record it, so it stays off |
 
 When the source can't tell, analyze warns "Deploy on push is off" and says how to redeploy by

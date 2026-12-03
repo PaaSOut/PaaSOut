@@ -26,7 +26,7 @@
         "positional": true,
         "type": "string",
         "required": true,
-        "doc": "the app to read: a spec file or repo directory (.do/app.yaml, render.yaml, fly.toml, railway.json, app.json/Procfile, vercel.json, compose.yaml) or an API reference such as do:\u003capp\u003e or heroku:\u003capp\u003e; see paasout sources"
+        "doc": "the app to read: a spec file or repo directory (.do/app.yaml, render.yaml, fly.toml, railway.json, app.json/Procfile, vercel.json, netlify.toml, compose.yaml) or an API reference such as do:\u003capp\u003e or heroku:\u003capp\u003e; see paasout sources"
       },
       {
         "name": "runtime",
@@ -905,7 +905,7 @@
         "positional": true,
         "type": "string",
         "required": true,
-        "doc": "an API source name or prefix, e.g. do, heroku, render, railway, fly, vercel"
+        "doc": "an API source name or prefix, e.g. do, heroku, render, railway, fly, vercel, netlify"
       }
     ]
   },
