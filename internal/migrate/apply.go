@@ -319,7 +319,7 @@ func (w *tailWriter) lines(r *secrets.Redactor) []string {
 	}
 	out := make([]string, len(w.tail))
 	for i, l := range w.tail {
-		out[i] = r.Redact(l)
+		out[i] = r.Redact(commands.StripANSI(l))
 	}
 	return out
 }

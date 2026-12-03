@@ -2,6 +2,7 @@ package commands
 
 import (
 	"fmt"
+	"regexp"
 	"time"
 
 	"github.com/hillelcoren/paasout/internal/secrets"
@@ -52,7 +53,13 @@ func (e *Env) Progress(step, format string, a ...any) {
 	e.Emit(Event{Time: time.Now().UTC(), Step: step, Message: fmt.Sprintf(format, a...), Level: "info"})
 }
 
-// Output emits a line of remote output (already redacted).
+// ansiRe matches terminal colour and cursor codes, which remote tools print even without a TTY.
+var ansiRe = regexp.MustCompile(`\x1b\[[0-9;?]*[A-Za-z]|\x1b\][^\x07]*\x07|\r`)
+
+// Output emits a line of remote output: colour codes stripped, secrets redacted.
 func (e *Env) Output(step, line string) {
-	e.Emit(Event{Time: time.Now().UTC(), Step: step, Message: e.Redactor.Redact(line), Level: "output"})
+	e.Emit(Event{Time: time.Now().UTC(), Step: step, Message: e.Redactor.Redact(ansiRe.ReplaceAllString(line, "")), Level: "output"})
 }
+
+// StripANSI removes terminal codes from s.
+func StripANSI(s string) string { return ansiRe.ReplaceAllString(s, "") }
