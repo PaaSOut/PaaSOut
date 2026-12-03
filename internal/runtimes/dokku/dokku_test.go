@@ -382,7 +382,7 @@ func TestDataMove(t *testing.T) {
 		if err := (Runtime{}).Restart(context.Background(), dep); err != nil {
 			t.Fatal(err)
 		}
-		if len(srv.scripts) != 1 || srv.scripts[0] != "dokku ps:restart '"+c.b.App+"'\n" {
+		if len(srv.scripts) != 1 || srv.scripts[0] != "dokku ps:start '"+c.b.App+"' && dokku ps:restart '"+c.b.App+"'\n" {
 			t.Errorf("restart ran %q", srv.scripts)
 		}
 		if strings.Contains(out.String(), "pass") {

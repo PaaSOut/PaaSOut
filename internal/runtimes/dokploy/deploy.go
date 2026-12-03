@@ -226,8 +226,35 @@ func (Runtime) Restart(ctx context.Context, d *runtimes.Deployment) error {
 			return err
 		}
 		dp.progress("restart", "restarting %s", a.Name)
+		// application.start first: after Stop the service is down, and reload alone may not
+		// bring it back; starting a running application is harmless.
+		_ = dp.api.Do(ctx, "POST", "/application.start", map[string]any{"applicationId": id}, nil)
 		if err := dp.api.Do(ctx, "POST", "/application.reload", map[string]any{"applicationId": id, "appName": one.AppName}, nil); err != nil {
 			return err
+		}
+	}
+	return nil
+}
+
+// Stop stops the app's applications through the API; its databases keep running
+// (runtimes.AppStopper).
+func (Runtime) Stop(ctx context.Context, d *runtimes.Deployment) error {
+	dp, flush, err := newDeployer(d)
+	if err != nil {
+		return err
+	}
+	defer flush()
+	if err := dp.connect(ctx, false); err != nil {
+		return err
+	}
+	for _, a := range dp.spec.Applications {
+		for _, x := range dp.env.Applications {
+			if x.Name == a.Name {
+				dp.progress("stop", "stopping %s", a.Name)
+				if err := dp.api.Do(ctx, "POST", "/application.stop", map[string]any{"applicationId": x.ApplicationID}, nil); err != nil {
+					return err
+				}
+			}
 		}
 	}
 	return nil

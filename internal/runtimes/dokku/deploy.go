@@ -121,7 +121,13 @@ func (Runtime) FindDatabases(ctx context.Context, d *runtimes.Deployment) error 
 
 // Restart restarts the app's processes; the plugin databases keep running (runtimes.DataRuntime).
 func (Runtime) Restart(ctx context.Context, d *runtimes.Deployment) error {
-	return d.Server.Run(ctx, "dokku ps:restart "+shq(d.Bundle.App)+"\n", d.Output)
+	// ps:start first: after Stop the app isn't running, and starting a running app is a no-op.
+	return d.Server.Run(ctx, "dokku ps:start "+shq(d.Bundle.App)+" && dokku ps:restart "+shq(d.Bundle.App)+"\n", d.Output)
+}
+
+// Stop stops the app's processes; its databases (plugin services) keep running.
+func (Runtime) Stop(ctx context.Context, d *runtimes.Deployment) error {
+	return d.Server.Run(ctx, "dokku ps:stop "+shq(d.Bundle.App)+"\n", d.Output)
 }
 
 // findDatabases asks the datastore plugins where each Postgres and MySQL service is. A copy

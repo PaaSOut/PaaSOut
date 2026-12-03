@@ -467,3 +467,15 @@ func (noDataRuntime) PlanServer(runtimes.ServerState) runtimes.ServerPlan {
 	return runtimes.ServerPlan{}
 }
 func (noDataRuntime) Deploy(context.Context, *runtimes.Deployment) error { return nil }
+
+func TestForSecretsRemarksMovedKeys(t *testing.T) {
+	app := &model.App{Name: "a", SourceReadable: []string{"DATABASE_URL"},
+		Env: []model.EnvVar{{Key: "DATABASE_URL", Value: "${db.DATABASE_URL}", Bindings: []string{"db.DATABASE_URL"}}}}
+	c := forSecrets(app)
+	if !c.Env[0].FromSource || !c.Env[0].Secret {
+		t.Error("the moved key isn't readable from the source")
+	}
+	if app.Env[0].FromSource {
+		t.Error("the app itself must keep pointing at the new database")
+	}
+}

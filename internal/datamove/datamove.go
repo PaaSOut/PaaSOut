@@ -12,7 +12,6 @@ import (
 	"encoding/hex"
 	"fmt"
 	"io"
-	"net/url"
 	"sort"
 	"strconv"
 	"strings"
@@ -121,46 +120,51 @@ func count(n int64, ok bool) string {
 	return strconv.FormatInt(n, 10)
 }
 
-func pgURL(user, pw, host, port, db string, params url.Values) string {
-	u := url.URL{Scheme: "postgresql", User: url.UserPassword(user, pw), Host: host + ":" + port, Path: "/" + db}
-	if len(params) > 0 {
-		u.RawQuery = params.Encode()
+// copyScript returns the env (secret) and the shell script (not secret) for a copy.
+// pgSSLMode is the only connection parameter passed on from the old database's URL: others
+// (Prisma's schema=, connection_limit=, pgbouncer=) aren't libpq's and would make it fail.
+func pgSSLMode(src dbenv.Conn) string {
+	if m := src.Params.Get("sslmode"); m != "" {
+		return m
 	}
-	return u.String()
+	if isLocal(src.Host) {
+		return "disable"
+	}
+	return "prefer"
 }
+
+// pgPrelude defines src and dst, which run a command with that side's connection in libpq's
+// environment variables: passwords never appear on a command line (visible in ps).
+const pgPrelude = `set -eo pipefail
+src() { PGHOST="$SRC_HOST" PGPORT="$SRC_PORT" PGUSER="$SRC_USER" PGPASSWORD="$SRC_PASSWORD" PGDATABASE="$SRC_DB" PGSSLMODE="$SRC_SSLMODE" "$@"; }
+dst() { PGHOST="$DST_HOST" PGPORT="$DST_PORT" PGUSER="$DST_USER" PGPASSWORD="$DST_PASSWORD" PGDATABASE="$DST_DB" PGSSLMODE=disable "$@"; }
+`
 
 // copyScript returns the env (secret) and the shell script (not secret) for a copy.
 func copyScript(src dbenv.Conn, dst runtimes.DBEndpoint) (map[string]string, string) {
 	switch src.Engine {
 	case model.EnginePostgres:
-		params := url.Values{}
-		for k, v := range src.Params {
-			params[k] = v
-		}
-		if params.Get("sslmode") == "" && !isLocal(src.Host) {
-			params.Set("sslmode", "prefer")
-		}
 		env := map[string]string{
-			"SRC_URL": pgURL(src.User, src.Password, src.Host, src.Port, src.Database, params),
-			"DST_URL": pgURL(dst.User, dst.Password, dst.Host, dst.Port, dst.Database, nil),
+			"SRC_HOST": src.Host, "SRC_PORT": src.Port, "SRC_USER": src.User, "SRC_PASSWORD": src.Password, "SRC_DB": src.Database, "SRC_SSLMODE": pgSSLMode(src),
+			"DST_HOST": dst.Host, "DST_PORT": dst.Port, "DST_USER": dst.User, "DST_PASSWORD": dst.Password, "DST_DB": dst.Database,
 		}
 		// Plain SQL with DROP ... IF EXISTS first, so a re-run (the final copy) replaces the test
-		// copy; ownership and grants are left out, since the users differ.
-		// set -e: a failed restore must fail the copy, not print "copy complete". A database
-		// the runtime just created may still be initialising: wait until it takes connections.
-		return env, `set -eo pipefail
-for i in $(seq 1 90); do pg_isready -q -d "$DST_URL" && break; sleep 2; done
-pg_dump --no-owner --no-privileges --clean --if-exists "$SRC_URL" | psql -v ON_ERROR_STOP=1 -q -o /dev/null "$DST_URL"
+		// copy; ownership and grants are left out, since the users differ. The restore is one
+		// transaction: if it fails partway, the server's database is left exactly as it was.
+		// A database the runtime just created may still be initialising: wait for connections.
+		return env, pgPrelude + `for i in $(seq 1 90); do dst pg_isready -q && break; sleep 2; done
+src pg_dump --no-owner --no-privileges --clean --if-exists | dst psql --single-transaction -v ON_ERROR_STOP=1 -q -o /dev/null
 echo "copy complete"`
 	default: // mysql
 		env := map[string]string{"SH": src.Host, "SP": src.Port, "SU": src.User, "SPW": src.Password, "SDB": src.Database,
 			"DH": dst.Host, "DP": dst.Port, "DU": dst.User, "DPW": dst.Password, "DDB": dst.Database}
-		// DEFINER clauses name the old platform's users, which don't exist here; GTID purges are
-		// for replicas. mysqldump drops each table before recreating it.
+		// DEFINER clauses name the old platform's users, which don't exist here: they're removed
+		// from the DDL lines only (views, triggers, routines, events), never from row data.
+		// GTID purges are for replicas. mysqldump drops each table before recreating it.
 		return env, `set -eo pipefail
 for i in $(seq 1 90); do mysqladmin ping -h"$DH" -P"$DP" --silent >/dev/null 2>&1 && break; sleep 2; done
 MYSQL_PWD="$SPW" mysqldump -h"$SH" -P"$SP" -u"$SU" --single-transaction --routines --triggers --events --set-gtid-purged=OFF --no-tablespaces "$SDB" \
-  | sed -E 's/DEFINER=` + "`[^`]+`@`[^`]+`" + `//g' \
+  | sed -E '/^(\/\*!5[0-9]{4} |CREATE |DELIMITER )/ s/DEFINER=` + "`[^`]+`@`[^`]+`" + `//g' \
   | MYSQL_PWD="$DPW" mysql -h"$DH" -P"$DP" -u"$DU" "$DDB"
 echo "copy complete"`
 	}
@@ -170,12 +174,12 @@ func countScript(src dbenv.Conn, dst runtimes.DBEndpoint) (map[string]string, st
 	env, _ := copyScript(src, dst)
 	switch src.Engine {
 	case model.EnginePostgres:
-		return env, `count() { # side url
-  psql -At "$2" -c "SELECT format('%I.%I', schemaname, relname) FROM pg_stat_user_tables ORDER BY 1" | while read -r t; do
-    echo "$1 $t $(psql -At "$2" -c "SELECT count(*) FROM $t")"
+		return env, pgPrelude + `count() { # side runner
+  "$2" psql -At -c "SELECT format('%I.%I', schemaname, relname) FROM pg_stat_user_tables ORDER BY 1" | while read -r t; do
+    echo "$1 $t $("$2" psql -At -c "SELECT count(*) FROM $t")"
   done
 }
-count SRC "$SRC_URL"; count DST "$DST_URL"`
+count SRC src; count DST dst`
 	default:
 		// The backticks quoting the table name are escaped: inside double quotes the shell would
 		// run them as a command substitution.

@@ -192,3 +192,28 @@ func safe(id string) string {
 	}
 	return string(out)
 }
+
+// Unapprove removes an approval (an approval for a one-off step is used up once it's done).
+func Unapprove(planID string) error {
+	err := os.Remove(filepath.Join(Home(), "approvals", safe(planID)+".json"))
+	if errors.Is(err, os.ErrNotExist) {
+		return nil
+	}
+	return err
+}
+
+// Mark records that something happened (e.g. "cutover:<server>:<app>").
+func Mark(key string) error {
+	dir := filepath.Join(Home(), "marks")
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		return err
+	}
+	rec, _ := json.Marshal(map[string]any{"key": key, "at": time.Now().UTC()})
+	return os.WriteFile(filepath.Join(dir, safe(key)+".json"), rec, 0o600)
+}
+
+// Marked reports whether Mark was called for key.
+func Marked(key string) bool {
+	_, err := os.Stat(filepath.Join(Home(), "marks", safe(key)+".json"))
+	return err == nil
+}

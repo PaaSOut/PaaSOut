@@ -155,3 +155,8 @@ func (Runtime) FindDatabases(ctx context.Context, d *runtimes.Deployment) error 
 func (Runtime) Restart(ctx context.Context, d *runtimes.Deployment) error {
 	return d.Server.Run(ctx, "cd "+shq(d.Bundle.Dir)+" && bin/kamal app boot\n", d.Output)
 }
+
+// Stop stops the app's containers; accessories (its databases) keep running.
+func (Runtime) Stop(ctx context.Context, d *runtimes.Deployment) error {
+	return d.Server.Run(ctx, "cd "+shq(d.Bundle.Dir)+" && bin/kamal app stop\n", d.Output)
+}

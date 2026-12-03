@@ -157,18 +157,30 @@ func Apply(ctx context.Context, e *commands.Env, built *Built) (*Outcome, error)
 	_ = state.AddApp(t.Server, p.App)
 	out := &Outcome{App: p.App, Server: t.Server, Host: t.Host, Address: t.Address, AppDir: b.Dir,
 		Domains: b.Manifest.Domains}
-	for _, c := range p.DataCopies {
-		res, err := copyData(ctx, e, srv, built.App, c, values, dep.DBEndpoints)
-		if err != nil {
+	if len(p.DataCopies) > 0 && state.Marked(CutoverKey(t.Server, p.App)) {
+		// After cutover the server's database is the live one: never copy over it again.
+		e.Progress("copy-data", "%s was cut over on %s: its live data stays as it is (not copied again)", p.App, t.Server)
+	} else {
+		if err := copyAll(ctx, e, srv, built, values, dep, out); err != nil {
 			return nil, err
 		}
-		out.Data = append(out.Data, res)
 	}
 	out.LogTail = tail.lines(e.Redactor)
 	if t.Address != "" {
 		out.PreviewURL = "https://" + p.App + "." + t.Address + ".sslip.io"
 	}
 	return out, nil
+}
+
+func copyAll(ctx context.Context, e *commands.Env, srv runtimes.Server, built *Built, values map[string]string, dep *runtimes.Deployment, out *Outcome) error {
+	for _, c := range built.Plan.DataCopies {
+		res, err := copyData(ctx, e, srv, built.App, c, values, dep.DBEndpoints)
+		if err != nil {
+			return err
+		}
+		out.Data = append(out.Data, res)
+	}
+	return nil
 }
 
 // copyData copies one database's data onto the server and checks it.
@@ -193,7 +205,7 @@ func copyData(ctx context.Context, e *commands.Env, srv runtimes.Server, app *mo
 	res, err := datamove.Copy(ctx, srv, c.Database, src, dst, tail)
 	if err != nil {
 		return nil, commands.Errorf("DATA_COPY_FAILED", commands.ExitRemote,
-			"check the old database accepts connections from the server (trusted sources, firewall or VPC); the app on the server keeps its previous data. Safe to retry with `paasout apply`",
+			"check the old database accepts connections from the server (trusted sources, firewall or VPC), then retry with `paasout apply`. A Postgres copy is all-or-nothing; a MySQL copy that failed partway leaves the server's database partly replaced until the retry succeeds",
 			"%v\n%s", err, strings.Join(tail.lines(e.Redactor), "\n"))
 	}
 	e.Progress("copy-data-"+c.Database, "%s", res.Text())
@@ -219,11 +231,40 @@ func readSourceSecrets(ctx context.Context, built *Built) (map[string]string, er
 	if !ok {
 		return nil, commands.Errorf("SOURCE_SECRETS", commands.ExitError, "", "the source can't read secret values after all")
 	}
-	vals, err := reader.SecretValues(ctx, built.App)
+	vals, err := reader.SecretValues(ctx, forSecrets(built.App))
 	if err != nil {
 		return nil, commands.Errorf("SOURCE_SECRETS", commands.ExitRemote, "check the source token is still valid, or put the values in an env file", "reading secret values from the source failed: %v", err)
 	}
 	return vals, nil
+}
+
+// forSecrets is a copy of the app for a SecretReader: variables the source can read are marked
+// FromSource again, including those --databases move rewired (an old DATABASE_URL the copy
+// still needs, though the app itself now points at the new database).
+func forSecrets(app *model.App) *model.App {
+	if len(app.SourceReadable) == 0 {
+		return app
+	}
+	readable := map[string]bool{}
+	for _, k := range app.SourceReadable {
+		readable[k] = true
+	}
+	c := *app
+	mark := func(env []model.EnvVar) []model.EnvVar {
+		out := append([]model.EnvVar(nil), env...)
+		for i := range out {
+			if readable[out[i].Key] {
+				out[i].Secret, out[i].FromSource = true, true
+			}
+		}
+		return out
+	}
+	c.Env = mark(app.Env)
+	c.Components = append([]model.Component(nil), app.Components...)
+	for i := range c.Components {
+		c.Components[i].Env = mark(c.Components[i].Env)
+	}
+	return &c
 }
 
 func mergeServer(t Target) state.Server {

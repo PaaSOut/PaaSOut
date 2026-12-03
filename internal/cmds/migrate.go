@@ -65,8 +65,9 @@ type approveIn struct {
 }
 
 type cutoverIn struct {
-	Plan string `json:"plan" cli:"arg" jsonschema:"path to the applied plan file"`
-	Yes  bool   `json:"yes,omitempty" jsonschema:"CLI only: confirm without a prompt that the old app has stopped writing (for scripts run by a person). Ignored over MCP, where a person approves with paasout approve --cutover"`
+	Plan   string `json:"plan" cli:"arg" jsonschema:"path to the applied plan file"`
+	Repeat bool   `json:"repeat,omitempty" jsonschema:"cut over again although it was done before: replaces the server's live data with the old platform's (needs a fresh approval)"`
+	Yes    bool   `json:"yes,omitempty" jsonschema:"CLI only: confirm without a prompt that the old app has stopped writing (for scripts run by a person). Ignored over MCP, where a person approves with paasout approve --cutover"`
 }
 
 type exportIn struct {
@@ -285,10 +286,12 @@ func init() {
 			if err := approvedStep(e, p.PlanID+":"+migrate.CutoverStep, cutoverQuestion, p, in.Yes && e.Via == commands.ViaCLI, "paasout approve "+quote(in.Plan)+" --cutover", "paasout cutover "+quote(in.Plan)); err != nil {
 				return nil, err
 			}
-			out, err := migrate.Cutover(ctx, e, p)
+			out, err := migrate.Cutover(ctx, e, p, in.Repeat)
 			if err != nil {
 				return nil, err
 			}
+			// The approval was for this one cutover: a repeat needs a person again.
+			_ = state.Unapprove(p.PlanID + ":" + migrate.CutoverStep)
 			next := []commands.Next{}
 			for _, r := range out.DNS {
 				if !r.PointsHere {

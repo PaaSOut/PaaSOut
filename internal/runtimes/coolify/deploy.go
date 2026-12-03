@@ -260,6 +260,42 @@ func (Runtime) Restart(ctx context.Context, d *runtimes.Deployment) error {
 	return dp.wait(ctx, deps, names, "restarted")
 }
 
+// Stop stops the app's applications through the API; its databases keep running
+// (runtimes.AppStopper).
+func (Runtime) Stop(ctx context.Context, d *runtimes.Deployment) error {
+	dp, flush, err := newDeployer(d)
+	if err != nil {
+		return err
+	}
+	defer flush()
+	if err := dp.connect(ctx); err != nil {
+		return err
+	}
+	if err := dp.project(ctx, false); err != nil {
+		return err
+	}
+	var list []coolifyApp
+	if err := dp.api.Do(ctx, "GET", "/applications", nil, &list); err != nil {
+		return err
+	}
+	for _, a := range dp.spec.Applications {
+		for _, x := range list {
+			if x.Name != a.Name || x.EnvironmentID != dp.envID {
+				continue
+			}
+			dp.progress("stop", "stopping %s", a.Name)
+			err := dp.api.Do(ctx, "POST", "/applications/"+x.UUID+"/stop", nil, nil)
+			if selfhosted.IsStatus(err, 404, 405) {
+				err = dp.api.Do(ctx, "GET", "/applications/"+x.UUID+"/stop", nil, nil) // older Coolify
+			}
+			if err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
+
 func install(ctx context.Context, srv runtimes.Server, email string, out io.Writer) error {
 	if email == "" {
 		email = "admin@paasout.local"

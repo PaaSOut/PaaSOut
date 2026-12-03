@@ -108,8 +108,12 @@ func (g *gen) deployScript() string {
 		w(`rollback() { # message`)
 		w(`  if [ -n "$PREV_TAG" ]; then`)
 		w(`    log "rolling back to the previous release ($PREV_TAG)"`)
-		w(`    PAASOUT_TAG=$PREV_TAG docker compose -f release/compose.yml --project-directory . up -d --remove-orphans %s >/dev/null 2>&1 || true`, svcs)
-		w(`    on_failure "$1; rolled back to the previous release"`)
+		w("    # The previous release's own services (they may differ from the new release's).")
+		w(`    prev=$(cat release/services 2>/dev/null || true)`)
+		w(`    if PAASOUT_TAG=$PREV_TAG docker compose -f release/compose.yml --project-directory . up -d --remove-orphans --wait --wait-timeout 120 $prev; then`)
+		w(`      on_failure "$1; rolled back to the previous release"`)
+		w(`    fi`)
+		w(`    on_failure "$1; the rollback to the previous release ALSO failed (see the output above): the app may be down"`)
 		w(`  fi`)
 		w(`  on_failure "$1"`)
 		w(`}`)
@@ -137,6 +141,7 @@ func (g *gen) deployScript() string {
 	w("chmod 600 .env")
 	w("# Keep this release's compose file: a later failed deploy rolls back to it, with its image.")
 	w("mkdir -p release && cp compose.yml release/compose.yml")
+	w("echo %s > release/services", shq(strings.Join(g.longRunning(), " ")))
 	for _, grp := range g.groups {
 		w(`docker tag %s:$TAG %s:current`, grp.Image, grp.Image)
 	}

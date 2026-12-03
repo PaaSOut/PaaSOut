@@ -160,14 +160,23 @@ func (Runtime) FindDatabases(ctx context.Context, d *runtimes.Deployment) error 
 // Restart restarts the app's containers (runtimes.DataRuntime).
 func (Runtime) Restart(ctx context.Context, d *runtimes.Deployment) error {
 	// The app's own services only: the databases keep running (they hold the copied data).
+	return d.Server.Run(ctx, "cd "+d.Bundle.Dir+" && docker compose restart $(docker compose config --services"+appServicesFilter(d)+")\n", d.Output)
+}
+
+// Stop stops the app's own services, leaving its databases running (runtimes.AppStopper).
+func (Runtime) Stop(ctx context.Context, d *runtimes.Deployment) error {
+	return d.Server.Run(ctx, "cd "+d.Bundle.Dir+" && docker compose stop $(docker compose config --services"+appServicesFilter(d)+")\n", d.Output)
+}
+
+// appServicesFilter filters the databases out of `docker compose config --services`.
+func appServicesFilter(d *runtimes.Deployment) string {
 	var skip []string
 	for _, ep := range d.Bundle.DBEndpoints {
 		skip = append(skip, "-e "+shq("^"+ep.Host+"$"))
 	}
-	filter := ""
-	if len(skip) > 0 {
-		sort.Strings(skip)
-		filter = " | grep -v " + strings.Join(skip, " ")
+	if len(skip) == 0 {
+		return ""
 	}
-	return d.Server.Run(ctx, "cd "+d.Bundle.Dir+" && docker compose restart $(docker compose config --services"+filter+")\n", d.Output)
+	sort.Strings(skip)
+	return " | grep -v " + strings.Join(skip, " ")
 }

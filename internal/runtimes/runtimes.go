@@ -201,6 +201,12 @@ type DataRuntime interface {
 	Restart(ctx context.Context, d *Deployment) error
 }
 
+// AppStopper is implemented by runtimes that can stop the app's own components (never its
+// databases), so nothing writes to the server's database during the final copy.
+type AppStopper interface {
+	Stop(ctx context.Context, d *Deployment) error
+}
+
 var registry = map[string]Runtime{}
 
 // Register adds a runtime.
