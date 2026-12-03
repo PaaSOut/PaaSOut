@@ -106,6 +106,52 @@ def guide(template, src, tgt):
     return hoist(links(out))
 
 
+# In running text the name is written PaaS<b>Out</b>: bold "Out" shows the pun (PaaS out).
+# Only text people read as prose: never inside tags or attributes (titles, meta, alt text,
+# links' hrefs), code, terminal blocks, scripts, styles, SVGs, the wordmark or headings.
+NAME_SKIP = {"head", "title", "script", "style", "code", "pre", "kbd", "samp", "textarea", "svg",
+             "h1", "h2", "h3", "h4", "h5", "h6", "button", "select", "option"}
+TAG = re.compile(r"<(/?)([a-zA-Z][a-zA-Z0-9-]*)\b[^>]*?(/?)>|<!--.*?-->", re.S)
+
+
+def bold_name(text):
+    out, stack, pos = [], [], 0
+    for m in TAG.finditer(text):
+        chunk = text[pos:m.start()]
+        if chunk and not any(t in NAME_SKIP for t in stack) and "{{" not in chunk:
+            chunk = re.sub(r"\bPaaSOut\b(?!\.com)", "PaaS<b>Out</b>", chunk)
+            chunk = chunk.replace("PaaSOut.com", "PaaS<b>Out</b>.com")
+        out.append(chunk)
+        out.append(m.group(0))
+        pos = m.end()
+        if m.group(0).startswith("<!--"):
+            continue
+        closing, name, selfclose = m.group(1), m.group(2).lower(), m.group(3)
+        if name in ("br", "img", "meta", "link", "input", "hr", "source", "wbr") or selfclose:
+            continue
+        if closing:
+            if name in stack:
+                while stack and stack.pop() != name:
+                    pass
+        else:
+            stack.append(name)
+    out.append(text[pos:])
+    return "".join(out)
+
+
+def bold_name_everywhere():
+    for root, _, files in os.walk(DIST):
+        for f in files:
+            if f.endswith(".html"):
+                p = os.path.join(root, f)
+                with open(p, encoding="utf-8") as fh:
+                    text = fh.read()
+                new = bold_name(text)
+                if new != text:
+                    with open(p, "w", encoding="utf-8") as fh:
+                        fh.write(new)
+
+
 def main():
     shutil.rmtree(DIST, ignore_errors=True)
     os.makedirs(DIST)
@@ -141,6 +187,7 @@ def main():
     write("robots.txt", "User-agent: *\nAllow: /\nSitemap: %s/sitemap.xml\n" % ORIGIN)
     write("_headers", "/prices.json\n  Cache-Control: public, max-age=3600\n/*.js\n  Cache-Control: public, max-age=86400\n/*\n  X-Content-Type-Options: nosniff\n  Referrer-Policy: strict-origin-when-cross-origin\n")
     write("_redirects", "/Landing-Page.dc.html / 301\n/Migration-Guide.dc.html /migrate/digitalocean-app-platform-to-hetzner/ 301\n")
+    bold_name_everywhere()
     print("built %d pages into %s" % (len(urls), DIST))
 
 
