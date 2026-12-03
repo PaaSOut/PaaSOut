@@ -129,6 +129,9 @@ func TestExistingServerWithOtherApps(t *testing.T) {
 	if !hasRule(p, "capacity") {
 		t.Error("no capacity warning")
 	}
+	if p.Savings != nil {
+		t.Error("savings without a known current cost")
+	}
 	if len(p.MissingSecrets) != 0 || p.PreviewURL != "https://acme-shop.203.0.113.5.sslip.io" {
 		t.Errorf("missing %v preview %s", p.MissingSecrets, p.PreviewURL)
 	}
@@ -292,6 +295,10 @@ func TestNewServerThenAddApp(t *testing.T) {
 		t.Fatal(err)
 	}
 	p := b.Plan
+	b0, _ := BuildPlan(context.Background(), Inputs{Source: laravel, New: true, Server: "apps-0", SSHKey: key, CurrentCost: 120}, nil)
+	if s := b0.Plan.Savings; s == nil || s.MonthlyUSD != 96 || !strings.Contains(b0.Plan.Text(), "about $1152 a year") {
+		t.Errorf("savings: %+v", s)
+	}
 	if p.Target.Size != "s-2vcpu-4gb" || p.Target.Region != "nyc1" || p.Target.MonthlyUSD != 24 {
 		t.Errorf("target %+v", p.Target)
 	}

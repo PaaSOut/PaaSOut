@@ -10,6 +10,7 @@ import (
 
 	"github.com/hillelcoren/paasout/internal/gotchas"
 	"github.com/hillelcoren/paasout/internal/model"
+	"github.com/hillelcoren/paasout/internal/pricing"
 	"github.com/hillelcoren/paasout/internal/secrets"
 	"github.com/hillelcoren/paasout/internal/sources"
 )
@@ -32,6 +33,8 @@ type Report struct {
 	// SuggestedServerMB is RAM for a server running only this app (app + OS, Docker, Caddy, builds).
 	SuggestedServerMB int      `json:"suggested_server_memory_mb"`
 	Unmapped          []string `json:"unmapped,omitempty"`
+	// CurrentCost is what the app costs on its PaaS today, when known.
+	CurrentCost *pricing.Current `json:"current_cost,omitempty"`
 }
 
 // ComponentSummary is one component in a report.
@@ -165,6 +168,13 @@ func (r *Report) Text() string {
 			b.WriteString(" Fix: " + g.Fix)
 		}
 		b.WriteString("\n")
+	}
+	if c := r.CurrentCost; c != nil {
+		partial := ""
+		if c.Partial {
+			partial = ", not counting managed databases or bandwidth"
+		}
+		fmt.Fprintf(&b, "Today it costs about $%.2f/month (%s%s). `paasout plan` shows the cost after the move.\n", c.MonthlyUSD, c.Basis, partial)
 	}
 	return strings.TrimRight(b.String(), "\n")
 }

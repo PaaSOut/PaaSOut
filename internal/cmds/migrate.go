@@ -13,31 +13,34 @@ import (
 	"github.com/hillelcoren/paasout/internal/commands"
 	"github.com/hillelcoren/paasout/internal/gotchas"
 	"github.com/hillelcoren/paasout/internal/migrate"
+	"github.com/hillelcoren/paasout/internal/pricing"
 	"github.com/hillelcoren/paasout/internal/runtimes"
 	"github.com/hillelcoren/paasout/internal/state"
 )
 
 type analyzeIn struct {
-	Source  string `json:"source" cli:"arg" jsonschema:"the app to read: an App Platform spec file (.do/app.yaml) or a repo directory containing one"`
-	Runtime string `json:"runtime,omitempty" jsonschema:"target runtime, to tailor the gotchas: compose (default), coolify, dokploy, kamal or dokku"`
-	EnvFile string `json:"env_file,omitempty" jsonschema:"path to a .env file with secret values; only its keys are read, to report which secrets are missing"`
-	Repo    string `json:"repo,omitempty" jsonschema:"path to a local checkout of the app's code, for code-level gotcha checks"`
-	Detail  bool   `json:"detail,omitempty" jsonschema:"include handled/info gotchas and full component data in the summary"`
+	Source      string  `json:"source" cli:"arg" jsonschema:"the app to read: an App Platform spec file (.do/app.yaml) or a repo directory containing one"`
+	Runtime     string  `json:"runtime,omitempty" jsonschema:"target runtime, to tailor the gotchas: compose (default), coolify, dokploy, kamal or dokku"`
+	EnvFile     string  `json:"env_file,omitempty" jsonschema:"path to a .env file with secret values; only its keys are read, to report which secrets are missing"`
+	Repo        string  `json:"repo,omitempty" jsonschema:"path to a local checkout of the app's code, for code-level gotcha checks"`
+	Detail      bool    `json:"detail,omitempty" jsonschema:"include handled/info gotchas and full component data in the summary"`
+	CurrentCost float64 `json:"current_cost,omitempty" jsonschema:"what the app costs per month on its PaaS today, in USD (from your bill); otherwise estimated from the PaaS's prices when it publishes them"`
 }
 
 type targetFlags struct {
-	Runtime  string `json:"runtime,omitempty" jsonschema:"what the app runs on afterwards: compose (default: plain Docker Compose + Caddy), coolify, dokploy, kamal or dokku; see paasout targets"`
-	Server   string `json:"server,omitempty" jsonschema:"a server from your inventory (paasout servers list); with --new, the name for the new server; with --host, the name to save it under"`
-	Host     string `json:"host,omitempty" jsonschema:"an existing server as user@address (ssh with your own keys)"`
-	New      bool   `json:"new,omitempty" jsonschema:"create a new server for the app (a DigitalOcean droplet; needs DIGITALOCEAN_TOKEN)"`
-	Provider string `json:"provider,omitempty" jsonschema:"provider for --new: digitalocean (default)"`
-	Region   string `json:"region,omitempty" jsonschema:"region for --new, e.g. nyc1 (default: nearest to the app's current region)"`
-	Size     string `json:"size,omitempty" jsonschema:"size slug for --new, e.g. s-2vcpu-4gb (default: smallest that fits)"`
-	SSHKey   string `json:"ssh_key,omitempty" jsonschema:"public key for --new (default ~/.ssh/id_ed25519.pub)"`
-	VPC      string `json:"vpc,omitempty" jsonschema:"for --new: the provider's VPC/private network id to join (default: the app's own VPC, when the spec has one)"`
-	Name     string `json:"name,omitempty" jsonschema:"the app's name on the server (default: its name on the platform)"`
-	EnvFile  string `json:"env_file,omitempty" jsonschema:"path to a .env file with the secret values; values go only to the server and are never shown"`
-	Repo     string `json:"repo,omitempty" jsonschema:"path to a local checkout of the app's code, for code-level gotcha checks"`
+	Runtime     string  `json:"runtime,omitempty" jsonschema:"what the app runs on afterwards: compose (default: plain Docker Compose + Caddy), coolify, dokploy, kamal or dokku; see paasout targets"`
+	Server      string  `json:"server,omitempty" jsonschema:"a server from your inventory (paasout servers list); with --new, the name for the new server; with --host, the name to save it under"`
+	Host        string  `json:"host,omitempty" jsonschema:"an existing server as user@address (ssh with your own keys)"`
+	New         bool    `json:"new,omitempty" jsonschema:"create a new server for the app (a DigitalOcean droplet; needs DIGITALOCEAN_TOKEN)"`
+	Provider    string  `json:"provider,omitempty" jsonschema:"provider for --new: digitalocean (default)"`
+	Region      string  `json:"region,omitempty" jsonschema:"region for --new, e.g. nyc1 (default: nearest to the app's current region)"`
+	Size        string  `json:"size,omitempty" jsonschema:"size slug for --new, e.g. s-2vcpu-4gb (default: smallest that fits)"`
+	SSHKey      string  `json:"ssh_key,omitempty" jsonschema:"public key for --new (default ~/.ssh/id_ed25519.pub)"`
+	VPC         string  `json:"vpc,omitempty" jsonschema:"for --new: the provider's VPC/private network id to join (default: the app's own VPC, when the spec has one)"`
+	Name        string  `json:"name,omitempty" jsonschema:"the app's name on the server (default: its name on the platform)"`
+	EnvFile     string  `json:"env_file,omitempty" jsonschema:"path to a .env file with the secret values; values go only to the server and are never shown"`
+	Repo        string  `json:"repo,omitempty" jsonschema:"path to a local checkout of the app's code, for code-level gotcha checks"`
+	CurrentCost float64 `json:"current_cost,omitempty" jsonschema:"what the app costs per month on its PaaS today, in USD (from your bill), for the savings line; otherwise estimated when the PaaS publishes prices"`
 }
 
 type planIn struct {
@@ -97,6 +100,7 @@ func init() {
 				return nil, err
 			}
 			r := migrate.Analyze(app, runtime, in.Repo, keys, b.SecretKeys)
+			r.CurrentCost = pricing.Estimate(ctx, app, in.CurrentCost)
 			text := r.Text()
 			if in.Detail {
 				text += "\n" + handledText(r.Gotchas)
@@ -304,7 +308,7 @@ func approved(e *commands.Env, p *migrate.Plan, cliYes bool, planPath string) er
 // toInputs builds plan inputs with absolute paths, so the plan works from any directory.
 func toInputs(source string, f targetFlags) migrate.Inputs {
 	return migrate.Inputs{Source: absRef(source), Runtime: f.Runtime, Name: f.Name, Server: f.Server, Host: f.Host, New: f.New,
-		Provider: f.Provider, Region: f.Region, Size: f.Size, SSHKey: absPath(f.SSHKey), VPC: f.VPC, EnvFile: absPath(f.EnvFile), Repo: absPath(f.Repo)}
+		Provider: f.Provider, Region: f.Region, Size: f.Size, SSHKey: absPath(f.SSHKey), VPC: f.VPC, EnvFile: absPath(f.EnvFile), Repo: absPath(f.Repo), CurrentCost: f.CurrentCost}
 }
 
 func absPath(p string) string {

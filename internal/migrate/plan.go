@@ -16,6 +16,7 @@ import (
 	"github.com/hillelcoren/paasout/internal/commands"
 	"github.com/hillelcoren/paasout/internal/gotchas"
 	"github.com/hillelcoren/paasout/internal/model"
+	"github.com/hillelcoren/paasout/internal/pricing"
 	"github.com/hillelcoren/paasout/internal/providers"
 	"github.com/hillelcoren/paasout/internal/providers/digitalocean"
 	"github.com/hillelcoren/paasout/internal/providers/ssh"
@@ -40,6 +41,8 @@ type Inputs struct {
 	VPC      string `json:"vpc,omitempty"`     // for New: the provider's private network id
 	EnvFile  string `json:"env_file,omitempty"`
 	Repo     string `json:"repo,omitempty"`
+	// CurrentCost is the app's monthly bill on its PaaS today (USD), for the savings line.
+	CurrentCost float64 `json:"current_cost,omitempty"`
 }
 
 // Target is the server the app goes to.
@@ -96,7 +99,9 @@ type Plan struct {
 	Blockers       int               `json:"blockers"`
 	Capacity       *Capacity         `json:"capacity,omitempty"`
 	PreviewURL     string            `json:"preview_url,omitempty"`
-	ServerFacts    *runtimes.Facts   `json:"server_facts,omitempty"`
+	// Savings compares today's cost with the new one (estimate; not part of the plan id).
+	Savings     *pricing.Savings `json:"savings,omitempty"`
+	ServerFacts *runtimes.Facts  `json:"server_facts,omitempty"`
 }
 
 // Built is a plan plus the in-memory things apply needs.
@@ -169,7 +174,26 @@ func BuildPlan(ctx context.Context, in Inputs, progress func(string)) (*Built, e
 		}
 	}
 	p.PlanID = planID(p)
+	p.Savings = savings(ctx, app, p)
 	return &Built{Plan: p, App: app, Bundle: bundle, Runtime: rt}, nil
+}
+
+// savings compares the app's current cost with what the target adds: a new server's price, or
+// nothing for a server that's already paid for.
+func savings(ctx context.Context, app *model.App, p *Plan) *pricing.Savings {
+	cur := pricing.Estimate(ctx, app, p.Inputs.CurrentCost)
+	if p.Target.New {
+		name := p.Target.Provider
+		if prov, ok := getProvider(p.Target.Provider); ok {
+			name = prov.Info().Title
+		}
+		return pricing.Compare(cur, p.Target.MonthlyUSD, pricing.NewServerBasis(name, p.Target.Size))
+	}
+	basis := "your existing server " + p.Target.Server + ", already paid for"
+	if p.Capacity != nil && len(p.Capacity.OtherApps) > 0 {
+		basis += " and shared with " + strings.Join(p.Capacity.OtherApps, ", ")
+	}
+	return pricing.Compare(cur, 0, basis)
 }
 
 func sourceError(err error) error {
@@ -479,6 +503,9 @@ func (p *Plan) Text() string {
 	}
 	if p.Target.MonthlyUSD > 0 {
 		fmt.Fprintf(&b, "New cost: $%.2f/month for the server.\n", p.Target.MonthlyUSD)
+	}
+	if p.Savings != nil {
+		b.WriteString(p.Savings.Text() + "\n")
 	}
 	if p.PreviewURL != "" {
 		fmt.Fprintf(&b, "Preview URL after apply: %s\n", p.PreviewURL)
