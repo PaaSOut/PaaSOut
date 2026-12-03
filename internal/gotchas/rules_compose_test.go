@@ -3,6 +3,7 @@ package gotchas
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/hillelcoren/paasout/internal/model"
@@ -53,6 +54,46 @@ func TestComposeRules(t *testing.T) {
 	for _, r := range []string{"compose-no-http", "compose-healthcheck-command"} {
 		if _, ok := shop[r]; ok {
 			t.Errorf("%s fired on acme-shop", r)
+		}
+	}
+}
+
+// The archive command must name the Docker volume the old host really has: the file's own name:
+// for a volume, the volume itself when it's external, else <project>_<volume> with Compose's
+// project name (the directory's, lowercased with characters other than a-z, 0-9, _ and - left
+// out). A wrong name makes `docker run -v` create an empty volume, and an empty archive.
+func TestComposeVolumeArchiveNames(t *testing.T) {
+	dir := filepath.Join(t.TempDir(), "Acme.Shop")
+	os.MkdirAll(dir, 0o755)
+	p := filepath.Join(dir, "compose.yaml")
+	data := []byte(`services:
+  web:
+    image: acme/web:1
+    ports: ["8080:80"]
+    volumes:
+      - uploads:/app/uploads
+      - media:/app/media
+      - cache:/app/cache
+volumes:
+  uploads:
+    name: acme-uploads-prod
+  media:
+    external: true
+  cache: {}
+`)
+	os.WriteFile(p, data, 0o644)
+	app, err := compose.Parse(data, p, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	fs := findings(Check(Input{App: app, Runtime: "compose"}), "compose-volumes", Warning)
+	if len(fs) != 1 {
+		t.Fatalf("%+v", fs)
+	}
+	for _, want := range []string{"docker run --rm -v acme-uploads-prod:/v alpine tar cz -C /v . > uploads.tgz",
+		"docker run --rm -v media:/v alpine tar cz -C /v . > media.tgz", "docker run --rm -v acmeshop_cache:/v alpine tar cz -C /v . > cache.tgz"} {
+		if !strings.Contains(fs[0].Fix, want) {
+			t.Errorf("no %q in:\n%s", want, fs[0].Fix)
 		}
 	}
 }

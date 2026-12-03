@@ -27,12 +27,23 @@ func extraList(app *model.App, key string) []string {
 
 func checkComposeVolumes(in Input) []Finding {
 	// Run on the old host, in the compose project's directory. A named volume is
-	// <project>_<name> in Docker (unless the file gives it a name:); a host directory is a path.
+	// <project>_<name> in Docker (unless the file gives it a name: or makes it external: the
+	// source says which, in docker_volumes); a host directory is a path.
+	docker := map[string]string{}
+	for _, kv := range extraList(in.App, "docker_volumes") {
+		if k, v, ok := strings.Cut(kv, "="); ok {
+			docker[k] = v
+		}
+	}
 	out := volumeFindings(in, "the old host", func(c *model.Component, v model.Volume) string {
 		if strings.HasPrefix(v.Name, ".") || strings.HasPrefix(v.Name, "/") || strings.HasPrefix(v.Name, "~") {
 			return "tar cz -C " + v.Name + " . > " + volumeArchive(v)
 		}
-		return "docker run --rm -v " + in.App.Name + "_" + v.Name + ":/v alpine tar cz -C /v . > " + volumeArchive(v)
+		name := docker[v.Name]
+		if name == "" {
+			name = in.App.Name + "_" + v.Name
+		}
+		return "docker run --rm -v " + name + ":/v alpine tar cz -C /v . > " + volumeArchive(v)
 	})
 	if files := extraList(in.App, "host_files"); len(files) > 0 {
 		out = append(out, Finding{Severity: Warning, Title: "Files read from the old host",

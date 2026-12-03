@@ -45,14 +45,16 @@ func Parse(data []byte, ref string, repo *gitinfo.Repo) (*model.App, error) {
 		return nil, fmt.Errorf("not a compose file: no services")
 	}
 	dir := filepath.Dir(ref)
-	name := f.Name
+	name, project := f.Name, f.Name
 	if name == "" {
-		// Compose's default project name is the directory's name.
+		// Compose's default project name is the directory's name (in Docker's names, with only
+		// a-z, 0-9, _ and - kept).
 		abs, _ := filepath.Abs(dir)
 		name = strings.ToLower(filepath.Base(abs))
+		project = strings.TrimLeft(strings.Join(projectChars.FindAllString(name, -1), ""), "_-")
 	}
 	t := &translator{app: &model.App{Name: name, Source: model.Origin{Kind: Kind, Ref: ref}, Extra: map[string]string{}},
-		dir: dir, repo: repo, services: services, order: order, dbs: map[string]*dbInfo{}}
+		dir: dir, repo: repo, services: services, order: order, dbs: map[string]*dbInfo{}, project: project, volumes: f.Volumes}
 	if err := t.run(); err != nil {
 		return nil, err
 	}
@@ -103,6 +105,27 @@ type translator struct {
 	services map[string]*Service
 	order    []string
 	dbs      map[string]*dbInfo
+	project  string         // Compose's project name
+	volumes  map[string]any // the file's top-level volumes
+}
+
+var projectChars = regexp.MustCompile(`[a-z0-9_-]`)
+
+// dockerVolume is a named volume's name in Docker on the old host: the file's name: for it, the
+// volume itself when it's external, else <project>_<volume>.
+func (t *translator) dockerVolume(v string) string {
+	if x, ok := t.volumes[v].(map[string]any); ok {
+		if n := str(x["name"]); n != "" {
+			return n
+		}
+		if ext, ok := x["external"].(map[string]any); ok && str(ext["name"]) != "" { // the old form
+			return str(ext["name"])
+		}
+		if ext, _ := x["external"].(bool); ext {
+			return v
+		}
+	}
+	return t.project + "_" + v
 }
 
 // dbImages maps an image's base name to its engine.
@@ -320,6 +343,9 @@ func (t *translator) component(name string, s *Service, preDeploy bool) (*model.
 	for _, v := range s.Volumes {
 		if vol, ok := volumeOf(v); ok {
 			c.Volumes = append(c.Volumes, vol)
+			if !strings.HasPrefix(vol.Name, ".") && !strings.HasPrefix(vol.Name, "/") && !strings.HasPrefix(vol.Name, "~") {
+				t.addExtra("docker_volumes", vol.Name+"="+t.dockerVolume(vol.Name)) // for the archive command
+			}
 		} else if target := volumeTarget(v); target != "" {
 			t.addExtra("host_files", name+":"+target) // read from the old host, not written
 		}
