@@ -1,0 +1,12 @@
+{
+  "accountId": "team_acme",
+  "id": "prj_acmedocs",
+  "name": "acme-docs",
+  "framework": "vite",
+  "nodeVersion": "22.x",
+  "rootDirectory": null,
+  "buildCommand": "vite build --mode production",
+  "installCommand": "pnpm install",
+  "outputDirectory": null,
+  "link": {"type": "gitlab", "projectId": "4242", "projectName": "docs", "projectNamespace": "acme", "projectNameWithNamespace": "acme / docs", "projectUrl": "https://gitlab.com/acme/docs", "productionBranch": "trunk"}
+}

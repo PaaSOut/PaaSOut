@@ -1,0 +1,5 @@
+{
+  "env_enc_db": {"id": "env_enc_db", "key": "DATABASE_URL", "value": "postgres://acme:acme-db-pass-123@db.acme.test:5432/shop", "type": "encrypted", "target": ["production", "preview"], "decrypted": true},
+  "env_enc_cron": {"id": "env_enc_cron", "key": "CRON_SECRET", "value": "acme-cron-s3cret", "type": "encrypted", "target": ["production"], "decrypted": true},
+  "env_sensitive": {"id": "env_sensitive", "key": "STRIPE_SECRET_KEY", "value": "", "type": "sensitive", "target": ["production"], "decrypted": false}
+}

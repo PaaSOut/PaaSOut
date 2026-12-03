@@ -1,0 +1,7 @@
+{
+  "projects": [
+    {"id": "prj_acmeshop", "name": "acme-shop", "framework": "nextjs", "link": {"type": "github", "org": "acme", "repo": "shop", "productionBranch": "main"}},
+    {"id": "prj_acmedocs", "name": "acme-docs", "framework": "vite", "link": {"type": "gitlab", "projectUrl": "https://gitlab.com/acme/docs", "projectNameWithNamespace": "acme / docs", "productionBranch": "trunk"}}
+  ],
+  "pagination": {"count": 2, "next": null, "prev": null}
+}

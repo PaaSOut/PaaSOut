@@ -1,0 +1,16 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "regions": ["iad1"],
+  "functions": {
+    "app/api/report/route.ts": {"maxDuration": 60, "memory": 1024}
+  },
+  "crons": [
+    {"path": "/api/cron/cleanup", "schedule": "0 4 * * *"}
+  ],
+  "redirects": [
+    {"source": "/old-blog/:slug", "destination": "/blog/:slug", "permanent": true}
+  ],
+  "headers": [
+    {"source": "/(.*)", "headers": [{"key": "X-Frame-Options", "value": "DENY"}]}
+  ]
+}

@@ -1,0 +1,43 @@
+{
+  "accountId": "team_acme",
+  "id": "prj_acmeshop",
+  "name": "acme-shop",
+  "framework": "nextjs",
+  "nodeVersion": "22.x",
+  "rootDirectory": "apps/shop",
+  "buildCommand": null,
+  "installCommand": null,
+  "outputDirectory": null,
+  "devCommand": null,
+  "directoryListing": false,
+  "serverlessFunctionRegion": "iad1",
+  "link": {
+    "type": "github",
+    "org": "acme",
+    "repo": "shop",
+    "repoId": 123456789,
+    "repoOwnerId": 987654,
+    "productionBranch": "main",
+    "deployHooks": [],
+    "gitCredentialId": "",
+    "sourceless": false,
+    "createdAt": 1730000000000,
+    "updatedAt": 1730000000000
+  },
+  "crons": {
+    "enabledAt": 1730000000000,
+    "disabledAt": null,
+    "updatedAt": 1730000000000,
+    "deploymentId": "dpl_acme",
+    "definitions": [
+      {"host": "acme-shop.vercel.app", "path": "/api/cron/cleanup", "schedule": "0 4 * * *", "hostInferred": true, "source": "vercel.json"},
+      {"host": "acme-shop.vercel.app", "path": "/api/cron/digest?send=1", "schedule": "30 8 * * 1", "hostInferred": true, "source": "vercel.json"}
+    ]
+  },
+  "env": [],
+  "latestDeployments": [],
+  "alias": [],
+  "resourceConfig": {},
+  "defaultResourceConfig": {},
+  "deploymentExpiration": null
+}

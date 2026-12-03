@@ -8,16 +8,35 @@ import (
 	"github.com/hillelcoren/paasout/internal/sources"
 )
 
-// TestRegistryPicksCompose checks that with every source registered, a compose file is read by
-// this source and not by another that also accepts YAML with a services key.
-func TestRegistryPicksCompose(t *testing.T) {
-	for _, p := range []string{
-		filepath.Join("..", "..", "..", "testdata", "compose", "acme-shop", "compose.yaml"),
-		filepath.Join("..", "..", "..", "testdata", "compose", "images-only", "docker-compose.yml"),
+// TestRegistryPicksEachFileSource checks that with every source registered, each file (and the
+// directory holding it) is read by its own source, not by another that also accepts YAML,
+// JSON or TOML.
+func TestRegistryPicksEachFileSource(t *testing.T) {
+	td := func(p ...string) string {
+		return filepath.Join(append([]string{"..", "..", "..", "testdata"}, p...)...)
+	}
+	for path, want := range map[string]string{
+		td("compose", "acme-shop", "compose.yaml"):         "compose-file",
+		td("compose", "images-only", "docker-compose.yml"): "compose-file",
+		td("compose", "images-only"):                       "compose-file",
+		td("fly", "acme-api", "fly.toml"):                  "fly-toml",
+		td("fly", "acme-api"):                              "fly-toml",
+		td("railway", "config-toml", "railway.toml"):       "railway-config",
+		td("railway", "config-json"):                       "railway-config",
+		td("vercel", "next-app", "vercel.json"):            "vercel-json",
+		td("vercel", "vite-spa"):                           "vercel-json",
+		td("digitalocean", "node-buildpack.yaml"):          "digitalocean-spec",
+		"railway:prj-1":                                    "railway-api",
+		"fly:acme-web":                                     "fly-api",
+		"vercel:acme-shop":                                 "vercel-api",
 	} {
-		s := sources.For(p)
-		if s == nil || s.Info().Name != "compose-file" {
-			t.Errorf("%s: picked %v", p, s)
+		s := sources.For(path)
+		if s == nil || s.Info().Name != want {
+			got := "nothing"
+			if s != nil {
+				got = s.Info().Name
+			}
+			t.Errorf("%s: picked %s, want %s", path, got, want)
 		}
 	}
 }

@@ -16,4 +16,5 @@ import (
 	_ "github.com/hillelcoren/paasout/internal/sources/heroku"
 	_ "github.com/hillelcoren/paasout/internal/sources/railway"
 	_ "github.com/hillelcoren/paasout/internal/sources/render"
+	_ "github.com/hillelcoren/paasout/internal/sources/vercel"
 )

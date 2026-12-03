@@ -1,0 +1,10 @@
+{
+  "domains": [
+    {"name": "www.shop.acme.test", "apexName": "acme.test", "projectId": "prj_acmeshop", "redirect": null, "redirectStatusCode": null, "gitBranch": null, "verified": true, "createdAt": 1730000000000, "updatedAt": 1730000000000},
+    {"name": "shop.acme.test", "apexName": "acme.test", "projectId": "prj_acmeshop", "redirect": null, "redirectStatusCode": null, "gitBranch": null, "verified": true},
+    {"name": "old-shop.acme.test", "apexName": "acme.test", "projectId": "prj_acmeshop", "redirect": "shop.acme.test", "redirectStatusCode": 308, "gitBranch": null, "verified": true},
+    {"name": "staging.acme.test", "apexName": "acme.test", "projectId": "prj_acmeshop", "redirect": null, "gitBranch": "staging", "verified": true},
+    {"name": "acme-shop.vercel.app", "apexName": "vercel.app", "projectId": "prj_acmeshop", "redirect": null, "gitBranch": null, "verified": true}
+  ],
+  "pagination": {"count": 5, "next": null, "prev": null}
+}
