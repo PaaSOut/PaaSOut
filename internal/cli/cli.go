@@ -92,7 +92,7 @@ func Run(ctx context.Context, args []string, io IO) int {
 	}
 	res, err := cmd.Run(ctx, env, in)
 	if err != nil {
-		return fail(io, g, commands.AsError(err))
+		return fail(io, g, env.RedactError(err))
 	}
 	res.SchemaVersion, res.Command = commands.SchemaVersion, cmd.Name
 	if g.JSON || g.Events {

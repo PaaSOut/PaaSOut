@@ -148,7 +148,7 @@ func handler(c *commands.Command, approve commands.ApproveMode) mcp.ToolHandler 
 		}
 		res, err := c.Run(ctx, env, in)
 		if err != nil {
-			return errorResult(commands.AsError(err)), nil
+			return errorResult(env.RedactError(err)), nil
 		}
 		res.SchemaVersion, res.Command = commands.SchemaVersion, c.Name
 		return &mcp.CallToolResult{

@@ -61,5 +61,19 @@ func (e *Env) Output(step, line string) {
 	e.Emit(Event{Time: time.Now().UTC(), Step: step, Message: e.Redactor.Redact(ansiRe.ReplaceAllString(line, "")), Level: "output"})
 }
 
+// RedactError returns err as an *Error with every secret the run registered scrubbed from its
+// message, hint and retry command. The CLI and the MCP server render errors only through it.
+func (e *Env) RedactError(err error) *Error {
+	ce := AsError(err)
+	if e == nil || e.Redactor == nil {
+		return ce
+	}
+	out := *ce
+	out.Message = e.Redactor.Redact(out.Message)
+	out.Hint = e.Redactor.Redact(out.Hint)
+	out.RetryCommand = e.Redactor.Redact(out.RetryCommand)
+	return &out
+}
+
 // StripANSI removes terminal codes from s.
 func StripANSI(s string) string { return ansiRe.ReplaceAllString(s, "") }

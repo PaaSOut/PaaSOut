@@ -133,6 +133,30 @@ func TestEveryFlagTypeParses(t *testing.T) {
 	}
 }
 
+const leaked = "s3cr3t-db-password"
+
+type leakIn struct{}
+
+func init() {
+	// A command whose error quotes a secret value it registered with the redactor, as a
+	// remote failure quoting a connection string would.
+	commands.Register(&commands.Command{Name: "test leak", Effect: commands.EffectRead, Summary: "test only", Input: &leakIn{},
+		Run: func(_ context.Context, e *commands.Env, _ any) (*commands.Result, error) {
+			e.Redactor.Add(leaked)
+			return nil, &commands.Error{Code: "REMOTE_FAILED", Exit: commands.ExitRemote, Message: "connect to mysql://u:" + leaked + "@db failed",
+				Hint: "check " + leaked, RetryCommand: "paasout apply --pw " + leaked}
+		}})
+}
+
+func TestErrorsAreRedacted(t *testing.T) {
+	for _, mode := range [][]string{nil, {"--json"}, {"--events"}} {
+		code, out, errText := run(t, append([]string{"test", "leak"}, mode...)...)
+		if code != commands.ExitRemote || strings.Contains(out+errText, leaked) || !strings.Contains(out+errText, "[redacted]") {
+			t.Errorf("%v: exit %d, a secret reached the error output:\n%s%s", mode, code, out, errText)
+		}
+	}
+}
+
 func mustGet(t *testing.T, name string) *commands.Command {
 	c, ok := commands.Get(name)
 	if !ok {

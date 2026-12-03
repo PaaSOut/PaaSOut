@@ -95,6 +95,34 @@ func TestApplyNeedsApproval(t *testing.T) {
 	_ = os.Remove("none.json")
 }
 
+const leaked = "s3cr3t-db-password"
+
+type leakIn struct{}
+
+func init() {
+	// A command whose error quotes a secret value it registered with the redactor, as a
+	// remote failure quoting a connection string would.
+	commands.Register(&commands.Command{Name: "test leak", Effect: commands.EffectRead, Summary: "test only", Input: &leakIn{},
+		Run: func(_ context.Context, e *commands.Env, _ any) (*commands.Result, error) {
+			e.Redactor.Add(leaked)
+			return nil, &commands.Error{Code: "REMOTE_FAILED", Exit: commands.ExitRemote, Message: "connect to mysql://u:" + leaked + "@db failed",
+				Hint: "check " + leaked, RetryCommand: "paasout apply --pw " + leaked}
+		}})
+}
+
+func TestErrorsAreRedacted(t *testing.T) {
+	cs := connect(t, commands.ApprovePlanFile)
+	res, err := cs.CallTool(context.Background(), &mcp.CallToolParams{Name: "test_leak", Arguments: map[string]any{}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	structured, _ := json.Marshal(res.StructuredContent)
+	all := res.Content[0].(*mcp.TextContent).Text + string(structured)
+	if !res.IsError || strings.Contains(all, leaked) || !strings.Contains(all, "[redacted]") {
+		t.Errorf("a secret reached the error result:\n%s", all)
+	}
+}
+
 func TestResourcesAndPrompt(t *testing.T) {
 	cs := connect(t, commands.ApprovePlanFile)
 	ctx := context.Background()
