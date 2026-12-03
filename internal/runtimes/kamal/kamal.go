@@ -517,7 +517,7 @@ func (g *gen) srcDir() string { return "src/" + g.name }
 // VolumeDir is the host directory that holds an app's persistent volume. Containers come and
 // go; the directory stays, so deploys and rollbacks keep its files.
 func VolumeDir(app, volume string) string {
-	return runtimes.Root + "/volumes/" + app + "/" + compose.Slug(volume)
+	return runtimes.Root + "/volumes/" + model.Slug(app) + "/" + model.Slug(volume)
 }
 
 // volumes are a role's persistent volumes as host-directory:path binds: its component's and,

@@ -25,31 +25,21 @@ func extraList(app *model.App, key string) []string {
 	return nil
 }
 
-// volumeList is every component's volumes, as component:path.
-func volumeList(app *model.App) []string {
-	var out []string
-	for _, c := range app.Components {
-		for _, v := range c.Volumes {
-			out = append(out, c.Name+":"+v.Path)
+func checkComposeVolumes(in Input) []Finding {
+	// Run on the old host, in the compose project's directory. A named volume is
+	// <project>_<name> in Docker (unless the file gives it a name:); a host directory is a path.
+	out := volumeFindings(in, "the old host", func(c *model.Component, v model.Volume) string {
+		if strings.HasPrefix(v.Name, ".") || strings.HasPrefix(v.Name, "/") || strings.HasPrefix(v.Name, "~") {
+			return "tar cz -C " + v.Name + " . > " + volumeArchive(v)
 		}
+		return "docker run --rm -v " + in.App.Name + "_" + v.Name + ":/v alpine tar cz -C /v . > " + volumeArchive(v)
+	})
+	if files := extraList(in.App, "host_files"); len(files) > 0 {
+		out = append(out, Finding{Severity: Warning, Title: "Files read from the old host",
+			Detail: "These services mount files or directories from the old host read-only (" + strings.Join(files, ", ") + "). They aren't on the server.",
+			Fix:    "Build them into the image (COPY in the Dockerfile), or set what they configure through environment variables."})
 	}
 	return out
-}
-
-func checkComposeVolumes(in Input) []Finding {
-	vols := volumeList(in.App)
-	if len(vols) == 0 {
-		return nil
-	}
-	var comps []string
-	for _, v := range vols {
-		c, _, _ := strings.Cut(v, ":")
-		comps = append(comps, c)
-	}
-	return []Finding{{Severity: Warning, Components: dedupeStrings(comps),
-		Detail: "These services mount volumes or host directories (" + strings.Join(vols, ", ") + "). PaaSOut doesn't mount them, so files written there are lost on each deploy, and the data in the old volumes isn't copied.",
-		Fix:    "Move uploads to object storage, or add the volume to the generated compose.yml and copy the data across (docker run --rm -v <vol>:/v alpine tar c /v | ssh <server> ...) before cutover.",
-	}}
 }
 
 func checkComposeDBData(in Input) []Finding {

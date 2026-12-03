@@ -3,6 +3,8 @@ package gotchas
 import (
 	"regexp"
 	"strings"
+
+	"github.com/hillelcoren/paasout/internal/model"
 )
 
 const railwayKind = "railway"
@@ -55,19 +57,15 @@ func checkRailwayEnv(in Input) []Finding {
 }
 
 func checkRailwayVolumes(in Input) []Finding {
-	vols := volumeList(in.App)
 	if in.App.Extra["railway_volumes_unknown"] != "" {
 		return []Finding{{Severity: Warning,
-			Detail: "PaaSOut couldn't read the project's volumes, so it doesn't know whether a service writes to one.",
-			Fix:    "Check the project canvas for volumes; any data on them must be copied to the server."}}
+			Detail: "PaaSOut couldn't read the project's volumes, so it doesn't know whether a service writes to one, and mounts none.",
+			Fix:    "Check the project canvas for volumes; any data on them must be copied to the server, and the volume added there."}}
 	}
-	if len(vols) == 0 {
-		return nil
-	}
-	return []Finding{{Severity: Warning,
-		Detail: "Services write to Railway volumes (" + strings.Join(vols, ", ") + "). The data stays on Railway, and PaaSOut doesn't mount a volume for them, so files written there are lost on each redeploy.",
-		Fix:    "Copy the data out before cutover (e.g. `railway ssh` and tar, or the volume's backup), add a volume for that path to the generated compose.yml, and restore it there.",
-	}}
+	// The archive goes through base64, so the terminal railway ssh opens can't mangle it.
+	return volumeFindings(in, "Railway", func(c *model.Component, v model.Volume) string {
+		return "railway ssh --service " + c.Name + " -- sh -c 'tar cz -C " + v.Path + " . | base64' | tr -d '\\r' | base64 -d > " + volumeArchive(v)
+	})
 }
 
 func checkRailwayBuilder(in Input) []Finding {

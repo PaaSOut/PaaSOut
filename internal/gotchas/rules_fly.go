@@ -3,6 +3,8 @@ package gotchas
 import (
 	"regexp"
 	"strings"
+
+	"github.com/hillelcoren/paasout/internal/model"
 )
 
 const flyKind = "fly-io"
@@ -19,14 +21,10 @@ func init() {
 }
 
 func checkFlyVolumes(in Input) []Finding {
-	vols := volumeList(in.App)
-	if len(vols) == 0 {
-		return nil
-	}
-	return []Finding{{Severity: Warning,
-		Detail: "The app mounts Fly volumes (" + strings.Join(vols, ", ") + "). Their data stays on Fly, and PaaSOut doesn't mount a volume for the app, so anything written there (SQLite files, uploads) is lost on redeploy.",
-		Fix:    "Copy the data out before cutover (`fly ssh sftp get`, or `fly ssh console -C 'tar c /data'`), add a volume for that path to the generated compose.yml, and restore it there. Stop writes on Fly while you copy.",
-	}}
+	// -s picks the Machine (a Fly volume belongs to one Machine); `fly ssh sftp get` works too.
+	return volumeFindings(in, "Fly", func(c *model.Component, v model.Volume) string {
+		return "fly ssh console -a " + in.App.Name + " -s -C 'tar cz -C " + v.Path + " .' > " + volumeArchive(v)
+	})
 }
 
 func checkFlyAutoStop(in Input) []Finding {

@@ -50,6 +50,8 @@ type Input struct {
 	Runtime string
 	// RepoDir is a local checkout of the app's code, when available, for code checks.
 	RepoDir string
+	// Skip names the features the plan leaves out (--skip), e.g. "volumes".
+	Skip []string
 }
 
 // Rule is one check.

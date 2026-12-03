@@ -107,11 +107,12 @@ type Volume struct {
 
 // VolumeName is a volume's name on the server: <app>-<volume>, in lowercase letters, digits
 // and hyphens, so two apps' volumes never meet.
-func VolumeName(app, volume string) string { return slug(app) + "-" + slug(volume) }
+func VolumeName(app, volume string) string { return Slug(app) + "-" + Slug(volume) }
 
 var slugRe = regexp.MustCompile(`[^a-z0-9]+`)
 
-func slug(s string) string {
+// Slug is s in lowercase letters, digits and single hyphens.
+func Slug(s string) string {
 	return strings.Trim(slugRe.ReplaceAllString(strings.ToLower(s), "-"), "-")
 }
 

@@ -41,14 +41,10 @@ func checkRenderRepo(in Input) []Finding {
 }
 
 func checkRenderDisks(in Input) []Finding {
-	disks := volumeList(in.App)
-	if len(disks) == 0 {
-		return nil
-	}
-	return []Finding{{Severity: Warning,
-		Detail: "These services wrote to a Render persistent disk: " + strings.Join(disks, "; ") + ". Its files aren't copied, and the generated containers have no volume there, so files written to that path are lost on every deploy.",
-		Fix:    "Add a named volume at the same mount path in the app's compose.yml (`paasout export` writes it), then copy the data over: from a Render shell, tar the mount path and restore it into the volume before cutover.",
-	}}
+	// Render's SSH address for a service is under Connect > SSH in its dashboard.
+	return volumeFindings(in, "Render", func(c *model.Component, v model.Volume) string {
+		return "ssh <" + c.Name + "'s Render SSH address> 'tar cz -C " + v.Path + " .' > " + volumeArchive(v)
+	})
 }
 
 func checkRenderPrivate(in Input) []Finding {
