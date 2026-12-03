@@ -197,6 +197,28 @@ from a laptop or CI later.
 - **Redeploy**: `ssh <server> /opt/paasout/apps/<app>/deploy.sh` (fetch, `kamal setup`), or the
   generated GitHub Action. Rollback: `bin/kamal rollback <commit>`.
 
+## Data moves (`--databases move`)
+
+Every runtime can recreate the app's Postgres or MySQL database on the server and copy its data
+in (a test copy at `apply`, the final one at `cutover`, then the app restarts). The copy runs on
+the server in the engine's client image, joined to the network where the new database is, as a
+user that can restore a full dump:
+
+- **compose**: the app's Compose network, the service name; the Postgres superuser, MySQL root.
+  Restart: `docker compose restart` of the app's services.
+- **coolify**: the database's destination network (`coolify` on the localhost server), its
+  container (the database's uuid, as in its internal URL); the Postgres user (the image's
+  superuser), MySQL root (`mysql_root_password`, so the token needs `root` or `read:sensitive`).
+  Restart: `POST /applications/<uuid>/restart`, waited on.
+- **dokploy**: `dokploy-network`, the database's service name; the Postgres user, MySQL root
+  (`databaseRootPassword`). Restart: `application.reload`.
+- **dokku**: the plugin service's own container (`--network container:<id>`, `127.0.0.1`),
+  whatever networks the plugin links apps over; Postgres as the DSN's `postgres` superuser,
+  MySQL as root (`ROOTPASSWORD` in the service's directory). Restart: `dokku ps:restart <app>`.
+- **kamal**: the `kamal` network, the accessory `<app>-<db>`; Postgres as the accessory's user
+  (its superuser), MySQL as root (a generated root password in `generated.env`). Restart:
+  `bin/kamal app boot`.
+
 ## Moving between runtimes
 
 A plan for an app already on the server with another runtime is blocked; deploy a copy with
