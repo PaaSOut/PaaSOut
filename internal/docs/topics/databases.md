@@ -15,6 +15,12 @@ VPC). Nothing is copied. Dev databases (no data worth keeping) are recreated emp
 PaaSOut recreates Postgres, MySQL and Redis on the server, points the app at them, and copies the
 data of Postgres and MySQL (Redis starts empty: it usually holds cache or queue entries).
 
+To move some and keep others, add `--keep NAME` for each database that stays:
+`--databases move --keep cache` moves every database except `cache`, which stays attached (its
+connection values come from your env file). A component you keep on the old platform that uses a
+database you move would write to the old one after cutover: the plan warns, so keep both or
+neither. A dev database can't be kept: it lives inside the app on the platform.
+
 1. `paasout plan ... --databases move --env-file app.env`: the env file holds the OLD database's
    connection (the app's own `DATABASE_URL` or `DB_*` values); the plan shows `copy-data` actions.
    Pass `--db-engine mysql|postgres` if PaaSOut can't tell the engine.
@@ -35,4 +41,5 @@ that's deleted afterwards. The old database must accept connections from the ser
 server after cutover exists only there: copy it back first if it matters.
 
 **Not copied:** users and grants (the new database has its own), MySQL DEFINER clauses (stripped),
-Redis data, files on a platform's disks or volumes.
+Redis data, files on a platform's disks or volumes. File storage such as Spaces, S3 or R2 isn't a
+database and isn't moved: it stays where it is, CDN included, and the app keeps its credentials.

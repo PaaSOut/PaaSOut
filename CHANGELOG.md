@@ -19,6 +19,9 @@ First public release.
   deploy-on-push, ...), with a fix for each.
 - **Databases:** keep them attached, or `--databases move`: recreated on the server, data copied
   and checked table by table (Postgres, MySQL); `paasout cutover` makes the final copy.
+- **Keep parts where they are:** `--keep NAME` leaves a component on the old platform or a
+  database where it is (even with `--databases move`); plans list what moves and what stays.
+  File storage (Spaces, S3, R2) always stays, CDN included.
 - **Savings:** today's cost (App Platform prices or `--current-cost`) next to the new server's.
 - **Safety:** secrets never shown or logged; failed deploys roll back (compose); the old platform
   is never touched.

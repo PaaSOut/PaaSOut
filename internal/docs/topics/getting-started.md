@@ -56,6 +56,26 @@ refuses clashing domains.
 By default a managed database stays where it is. Add `--databases move` to recreate it on the
 server and copy its data (a test copy at apply, the final one at cutover). See `paasout docs databases`.
 
+## Keep parts where they are
+
+Opt out part by part with `--keep NAME` (repeat it; names as `paasout analyze` lists them) on
+`analyze`, `plan` and `export`:
+
+- A **component** (service, worker, job, static site) stays on the old platform: no runtime
+  generates or deploys it, and the server isn't sized for it. If it answers on the same domain as
+  what moves, the plan warns that its paths won't be served by the new server once DNS switches
+  (give it its own domain there). Variables that reached it on the platform's private network
+  become values you supply in the env file (its public URL); `${name.PUBLIC_URL}` becomes its
+  App Platform URL when PaaSOut knows it.
+- A **database** stays where it is and attached, even with `--databases move`:
+  `--databases move --keep cache` moves every database except `cache`. A dev database lives
+  inside the app, so there's nothing to keep: PaaSOut refuses `--keep` for it.
+- **File storage** (Spaces, S3, R2) always stays where it is, CDN included; the app keeps its
+  credentials. PaaSOut doesn't copy or move it.
+
+Every analyze and plan lists each component and database as moving or staying, with the flag
+that changes it.
+
 ## Savings
 
 Plans show what the app costs today (App Platform's own prices, or `--current-cost` with your bill)

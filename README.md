@@ -60,6 +60,20 @@ buildpack apps (Cloud Native Buildpacks), static sites, custom domains with auto
 several apps sharing one server with capacity and clash checks. `paasout gotchas` lists every
 rule it checks, from managed databases on private networks to apps that call the PaaS's own API.
 
+### Keep parts where they are
+
+Opt out part by part. `--keep NAME` leaves a component (a service, worker, job or static site) on
+the old platform, or a database where it is, while the rest moves:
+
+```sh
+paasout plan do:acme-shop --new --databases move --keep cache --keep docs --env-file shop.env
+```
+
+This moves every database except `cache` and leaves the `docs` site on App Platform. The plan
+lists each part as moving or staying, and warns when a kept part shares a domain with what moves
+or is reached over the platform's private network. File storage such as DigitalOcean Spaces
+always stays where it is, with its CDN; the app keeps the same credentials.
+
 ## For agents
 
 ```sh
