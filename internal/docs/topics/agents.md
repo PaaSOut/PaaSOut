@@ -1,8 +1,9 @@
 # Using PaaSOut from an agent
 
 This page is for AI agents that drive PaaSOut, and for the people who set them up. Every command
-exists as an MCP tool (`paasout mcp`, over stdio) and as a CLI command with `--json`. Both are
-generated from one registry, so they always match.
+exists as an MCP tool (`paasout mcp`, over stdio) and as a CLI command with `--json`, except the
+three a person runs (`approve`, `migrate` and `ui`, below). The tools and the CLI come from one
+registry, so they always match.
 
 ## Set it up
 

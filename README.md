@@ -19,8 +19,8 @@ Two easy ways in, both on your machine:
 - **`paasout ui`** opens the same steps in your browser. `paasout ui --demo` shows every screen on
   an example app first.
 
-Every command is also an MCP tool, so an agent can run the move with you (see [For agents](#for-agents)).
-Website and docs: [PaaSOut.com](https://paasout.com).
+Each step is also an MCP tool, so an agent can run the move with you (see [For agents](#for-agents)).
+Website and docs: [PaaSOut.com](https://paasout.com), or offline with `paasout docs`.
 
 ## How a move works
 
@@ -203,10 +203,11 @@ runs `paasout mcp`, so the `paasout` binary must be on your `PATH`. Any other MC
 claude mcp add paasout -- paasout mcp
 ```
 
-Every command is an MCP tool with a JSON Schema, structured results with `next` steps, and
-structured errors with hints (`paasout docs agents`). An agent can analyze, plan, apply an approved
-plan and verify; only a person can approve, with `paasout approve` or in `paasout ui`, unless you
-start the server with `--approve=auto`.
+Every command except `approve`, `migrate` and `ui` (a person's steps) is an MCP tool with a JSON
+Schema, structured results with `next` steps, and structured errors with hints
+(`paasout docs agents`). An agent can analyze, plan, apply an approved plan, verify and cut over;
+only a person can approve, with `paasout approve`, unless you start the server with
+`--approve=auto`.
 
 ## License
 

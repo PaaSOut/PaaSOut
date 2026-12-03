@@ -213,6 +213,6 @@ that too. See `paasout docs remove`.
 
 ## Let an agent run it
 
-Every command is also an MCP tool: `claude mcp add paasout -- paasout mcp`, or in Claude Code the
+Each step is also an MCP tool: `claude mcp add paasout -- paasout mcp`, or in Claude Code the
 PaaSOut plugin, which adds a skill that walks the move. An agent can do everything above except
 approve. See `paasout docs agents`.
