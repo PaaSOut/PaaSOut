@@ -8,7 +8,7 @@ ROOT=$(pwd)
 WORK=$(mktemp -d)
 NAME=paasout-e2e-$$
 PORT=${PAASOUT_E2E_PORT:-2222}
-cleanup() { docker rm -fv "$NAME" >/dev/null 2>&1 || true; rm -rf "$WORK"; }
+cleanup() { [ -n "${PAASOUT_E2E_KEEP:-}" ] || docker rm -fv "$NAME" >/dev/null 2>&1 || true; rm -rf "$WORK"; }
 trap cleanup EXIT
 step() { printf '\n=== %s\n' "$*"; }
 fail() { printf 'E2E FAIL: %s\n' "$*" >&2; exit 1; }
@@ -149,6 +149,56 @@ S 'docker restart paasout-edge-caddy-1 >/dev/null && sleep 3 && docker exec paas
 code=$(S "curl -s -o /dev/null -w '%{http_code}' -H 'Host: e2e-blog.example.test' http://127.0.0.1/")
 [ "$code" = 308 ] || fail "another app's routes broke (got $code)"
 S 'cd /opt/paasout/apps/e2e-shop && mv Caddyfile.tmpl.good Caddyfile.tmpl'
+
+step "a Render app: deploy on push and a persistent volume"
+# Its repo URL is GitHub's; the server's git maps it to the local bare repo.
+S 'chown -R root:root /srv/app.git' # docker cp kept the host's owner, which git refuses
+S 'git config --global url."file:///srv/app.git".insteadOf https://github.com/acme/push-app.git && git config --global --add url."file:///srv/app.git".insteadOf https://github.com/acme/push-app'
+mkdir -p "$WORK/e2e-push" # the app is named after the blueprint's directory
+cat > "$WORK/e2e-push/render.yaml" <<'YAML'
+services:
+  - type: web
+    name: e2e-push
+    runtime: docker
+    repo: https://github.com/acme/push-app
+    branch: main
+    dockerfilePath: ./Dockerfile
+    envVars:
+      - key: PORT
+        value: "8080"
+    disk:
+      name: uploads
+      mountPath: /www/uploads
+      sizeGB: 1
+YAML
+$P plan "$WORK/e2e-push/render.yaml" --server e2e --env-file "$WORK/app.env" -o "$WORK/push-plan.json" > "$WORK/push-plan.out" || { cat "$WORK/push-plan.out"; fail "plan render app"; }
+grep -q '"id": "deploy-on-push"' "$WORK/push-plan.json" || fail "no deploy-on-push action"
+grep -q '"id": "volumes"' "$WORK/push-plan.json" || fail "no volumes action"
+$P apply "$WORK/push-plan.json" --yes --events > "$WORK/push.ndjson" 2>&1 || { tail -30 "$WORK/push.ndjson"; fail "apply render app"; }
+pushweb() { S 'docker exec paasout-edge-caddy-1 wget -qO- http://e2e-push--e2e-push:8080/'"$1"; }
+pushweb "" | grep -q "hello from paasout" || fail "the render app isn't serving"
+S 'cd /opt/paasout/apps/e2e-push && docker compose exec -T e2e-push sh -c "echo kept > /www/uploads/f.txt"' || fail "can't write to the volume"
+CRON=/etc/cron.d/paasout-e2e-push-autodeploy
+S "test -f $CRON" || fail "no deploy-on-push cron file"
+POLL=$(S "grep -m1 '^\\* ' $CRON | cut -d' ' -f7-") # the schedule line, without its schedule and user
+[ -n "$POLL" ] || fail "no schedule line in the deploy-on-push cron file"
+S "$POLL" ; S 'tail -3 /opt/paasout/apps/e2e-push/autodeploy.log' || fail "the poller wrote no log"
+[ "$(S 'wc -l < /opt/paasout/apps/e2e-push/releases.log')" -eq 1 ] || fail "the poller redeployed an unchanged branch"
+S 'rm -rf /tmp/push && git clone -q /srv/app.git /tmp/push && cd /tmp/push && echo "hello v2" > www/index.html && git -c user.email=e2e@example.com -c user.name=e2e commit -qam v2 && git push -q origin main'
+S "$POLL" || true
+pushweb "" | grep -q "hello v2" || { S 'tail -20 /opt/paasout/apps/e2e-push/autodeploy.log'; fail "a push wasn't deployed"; }
+pushweb "uploads/f.txt" | grep -q kept || fail "the volume's file didn't survive the redeploy"
+S 'docker exec paasout-edge-caddy-1 wget -qO- http://e2e-shop--web:8080/' | grep -q "hello" || fail "another app broke"
+
+step "remove the render app: data kept, other apps untouched"
+$P remove e2e-push --server e2e --yes > "$WORK/remove.out" 2>&1 || { cat "$WORK/remove.out"; fail "remove"; }
+cat "$WORK/remove.out"
+S 'test -d /opt/paasout/apps/e2e-push' && fail "the app's directory is still there"
+S "test -f $CRON" && fail "the deploy-on-push cron file is still there"
+S 'docker volume inspect e2e-push--uploads >/dev/null' || fail "remove deleted the volume without --delete-data"
+S 'docker exec paasout-edge-caddy-1 wget -qO- http://e2e-shop--web:8080/' | grep -q "hello" || fail "remove broke another app"
+code=$(S "curl -s -o /dev/null -w '%{http_code}' -H 'Host: e2e-blog.example.test' http://127.0.0.1/")
+[ "$code" = 308 ] || fail "remove broke another app's routes (got $code)"
 
 step "inventory"
 $P servers list

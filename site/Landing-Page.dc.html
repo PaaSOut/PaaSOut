@@ -23,15 +23,15 @@
 <link rel="canonical" href="https://paasout.com/">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400..800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400..800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
 <style>
-:root{color-scheme:light;--bg:oklch(0.985 0.006 100);--bg2:oklch(0.95 0.008 100);--ink:oklch(0.19 0.012 120);--mut:oklch(0.43 0.012 110);--line:oklch(0.85 0.01 100);--acc:oklch(0.86 0.21 142);--acc-ink:oklch(0.44 0.14 148);--on-acc:oklch(0.17 0.03 150);--band:oklch(0.19 0.012 120);--band-ink:oklch(0.95 0.006 100);--band-mut:oklch(0.75 0.01 100);--band-line:oklch(0.36 0.01 110);--paper:oklch(0.985 0.006 100);--p-ink:oklch(0.19 0.012 120);--p-mut:oklch(0.43 0.012 110);--p-line:oklch(0.8 0.01 100);--disp:'Bricolage Grotesque',system-ui,sans-serif;--mono:'JetBrains Mono',ui-monospace,SFMono-Regular,Menlo,monospace}
+:root{color-scheme:light;--bg:oklch(0.985 0.006 100);--bg2:oklch(0.95 0.008 100);--ink:oklch(0.19 0.012 120);--mut:oklch(0.43 0.012 110);--line:oklch(0.85 0.01 100);--acc:oklch(0.86 0.21 142);--acc-ink:oklch(0.44 0.14 148);--on-acc:oklch(0.17 0.03 150);--band:oklch(0.19 0.012 120);--band-ink:oklch(0.95 0.006 100);--band-mut:oklch(0.75 0.01 100);--band-line:oklch(0.36 0.01 110);--paper:oklch(0.985 0.006 100);--p-ink:oklch(0.19 0.012 120);--p-mut:oklch(0.43 0.012 110);--p-line:oklch(0.8 0.01 100);--disp:'Inter',system-ui,-apple-system,'Segoe UI',sans-serif;--mono:'JetBrains Mono',ui-monospace,SFMono-Regular,Menlo,monospace}
 @media (prefers-color-scheme:dark){:root:not([data-theme=light]){color-scheme:dark;--bg:oklch(0.16 0.008 120);--bg2:oklch(0.205 0.01 120);--ink:oklch(0.95 0.006 100);--mut:oklch(0.75 0.01 100);--line:oklch(0.32 0.01 110);--acc-ink:oklch(0.86 0.21 142);--band:oklch(0.115 0.008 120)}}
 :root[data-theme=dark]{color-scheme:dark;--bg:oklch(0.16 0.008 120);--bg2:oklch(0.205 0.01 120);--ink:oklch(0.95 0.006 100);--mut:oklch(0.75 0.01 100);--line:oklch(0.32 0.01 110);--acc-ink:oklch(0.86 0.21 142);--band:oklch(0.115 0.008 120)}
 html{scroll-behavior:smooth}
 body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--disp);font-size:17px;line-height:1.55;-webkit-font-smoothing:antialiased}
 a{color:var(--acc-ink)}a:hover{color:var(--ink)}
-/* Display type: no ff/fi ligatures at tight tracking, and h2 at the same 800 as the h1. The hero h1's tracking is set here (overriding its inline -0.045em, which made letters touch). */
+/* Display type: no ff/fi ligatures at tight tracking, and h2 at the same 800 as the h1. */
 h1,h2{font-weight:800;font-variant-ligatures:no-common-ligatures}
 
 :focus-visible{outline:2px solid var(--acc-ink);outline-offset:2px}

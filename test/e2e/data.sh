@@ -207,4 +207,15 @@ restarted shop "$BEFORE_SHOP" || fail "shop wasn't restarted"
 restarted blog "$BEFORE_BLOG" || fail "blog wasn't restarted"
 [ "$(count shop orders)" = 525 ] || fail "the final copy missed new orders (the app sees $(count shop orders))"
 [ "$(count blog posts)" = 4 ] || fail "the final copy missed new posts (the app sees $(count blog posts))"
+if [ "$RUNTIME" = compose ]; then
+  step "backups: a dump now, readable, and the nightly cron"
+  $P backup shop --server e2e > "$WORK/backup.out" 2>&1 || { cat "$WORK/backup.out"; fail "backup"; }
+  cat "$WORK/backup.out"
+  grep -q "pg-old-pass-123" "$WORK/backup.out" && fail "a password leaked into the backup output"
+  S 'ls /etc/cron.d/ | grep -qx paasout-backup-shop' || fail "no nightly backup cron"
+  dump=$(S 'ls -t /opt/paasout/backups/shop/dumps/*/*.sql.gz 2>/dev/null | head -1')
+  [ -n "$dump" ] || fail "no dump on the server"
+  S "gunzip -t $dump" || fail "the dump isn't a valid gzip"
+  S "gunzip -c $dump" | grep -q "orders" || fail "the dump doesn't hold the orders table"
+fi
 printf '\nE2E PASSED (data, %s)\n' "$RUNTIME"
