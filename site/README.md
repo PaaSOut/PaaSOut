@@ -105,3 +105,14 @@ sponsors, tiers or prices yet; don't add placeholder logos or names. When a real
 - Frame it as a sponsor only, never as an endorsement of PaaSOut or a claim about compatibility,
   and never let it change the calculator, a plan's recommendation or the provider list.
 - Use the sponsor's own logo file with their permission, monochrome like the logo grid.
+
+## Deploying, and the pre-launch gate
+
+`site/deploy.sh` builds the site and deploys it to the Cloudflare Pages project `paasout` (it reads
+CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID from the environment or ~/.paasout-cloudflare).
+
+Pre-launch gate: `site/functions/_middleware.js` shows a "coming soon" page, marked noindex,
+unless the visitor opened the site once with `?preview=<key>` (remembered in a cookie for 30
+days). The key is the `PREVIEW_KEY` secret on the Pages project (never in the repo). To launch,
+delete `PREVIEW_KEY` in the project's settings (Settings, Variables and Secrets) and run
+`site/deploy.sh`: with no key the gate lets everything through.
