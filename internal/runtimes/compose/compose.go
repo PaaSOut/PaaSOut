@@ -217,8 +217,8 @@ func (g *gen) planGroups() {
 
 func (g *gen) planDatabases() {
 	for _, d := range g.app.Databases {
-		if d.Managed {
-			continue
+		if d.Managed || !runsOnServer(d.Engine) {
+			continue // stays where it is: its values come from the env file
 		}
 		svc := Slug(d.Name)
 		if g.app.Component(d.Name) != nil {
@@ -255,6 +255,8 @@ func (g *gen) bindCtx() bindings.Context {
 				return bindings.DB{URL: fmt.Sprintf("mysql://%s:%s@%s:3306/%s", user, pw, svc, db), Host: svc, Port: "3306", User: user, Password: pw, Database: db}, true
 			case model.EngineRedis, model.EngineValkey:
 				return bindings.DB{URL: "redis://" + svc + ":6379", Host: svc, Port: "6379"}, true
+			case model.EngineMongo:
+				return bindings.DB{URL: fmt.Sprintf("mongodb://%s:%s@%s:27017/%s?authSource=admin", user, pw, svc, db), Host: svc, Port: "27017", User: user, Password: pw, Database: db}, true
 			}
 			return bindings.DB{}, false
 		},
@@ -372,11 +374,12 @@ func (g *gen) composeFile() ([]byte, error) {
 			Logging:    logging,
 		}
 		if c.Command != "" {
+			cmd := strings.ReplaceAll(c.Command, "$", "$$") // Compose would interpolate $VAR and reject $(...)
 			if grp.Buildpack {
 				s.Entrypoint = []string{"launcher"}
-				s.Command = []string{c.Command}
+				s.Command = []string{cmd}
 			} else {
-				s.Command = []string{"sh", "-c", c.Command}
+				s.Command = []string{"sh", "-c", cmd}
 			}
 		}
 		if c.MemoryMB > 0 {
@@ -468,7 +471,14 @@ func (g *gen) dbService(d model.Database, svc string) (service, string) {
 	case model.EngineValkey:
 		s.Image = "valkey/valkey:" + orDefault(majorVersion(d.Version), "8")
 		s.Volumes = []string{vol + ":/data"}
-	default:
+	case model.EngineMongo:
+		s.Image = "mongo:" + orDefault(majorVersion(d.Version), "7")
+		set("MONGO_INITDB_ROOT_USERNAME", dbUser(d))
+		set("MONGO_INITDB_ROOT_PASSWORD", pw)
+		set("MONGO_INITDB_DATABASE", dbName(d))
+		s.Volumes = []string{vol + ":/data/db"}
+		s.Healthcheck = map[string]any{"test": []string{"CMD-SHELL", "mongosh --quiet --eval 'db.adminCommand(\"ping\")' || exit 1"}, "interval": "5s", "retries": 30}
+	default: // redis
 		s.Image = "redis:" + orDefault(majorVersion(d.Version), "7")
 		s.Volumes = []string{vol + ":/data"}
 	}
@@ -671,6 +681,15 @@ func secretsExample(keys []string) string {
 	}
 	b.WriteString("# Optional:\n# PAASOUT_GIT_TOKEN=    (read access to a private repo)\n")
 	return b.String()
+}
+
+// runsOnServer reports whether the compose runtime can run a dev database of this engine.
+func runsOnServer(e model.Engine) bool {
+	switch e {
+	case model.EnginePostgres, model.EngineMySQL, model.EngineRedis, model.EngineValkey, model.EngineMongo:
+		return true
+	}
+	return false
 }
 
 func dbByName(app *model.App, name string) model.Database {

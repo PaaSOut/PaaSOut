@@ -244,3 +244,29 @@ func TestHostRouteReplacesCatchAll(t *testing.T) {
 		t.Errorf("the api host must only reach api:\n%s", caddy)
 	}
 }
+
+func TestMongoAndDollarCommands(t *testing.T) {
+	app := &model.App{Name: "m", Databases: []model.Database{{Name: "docs", Engine: model.EngineMongo}, {Name: "search", Engine: model.EngineOther}},
+		Components: []model.Component{{Name: "worker", Kind: model.KindWorker, Command: `while :; do run & sleep $((60 - $(date +%s) % 60)); done`,
+			Build: model.Build{Image: &model.ImageRef{Repository: "w"}},
+			Env:   []model.EnvVar{{Key: "MONGO_URL", Value: "${docs.DATABASE_URL}"}, {Key: "SEARCH_URL", Value: "${search.DATABASE_URL}"}}}}}
+	b, err := Runtime{}.Generate(app, runtimes.Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	c := file(t, b, "compose.yml")
+	for _, want := range []string{"image: mongo:7", `MONGO_URL: "mongodb://app:${PAASOUT_DB_DOCS_PASSWORD}@docs:27017/app?authSource=admin"`, `$$((60 - $$(date +%s) % 60))`} {
+		if !strings.Contains(c, want) {
+			t.Errorf("compose.yml lacks %q:\n%s", want, c)
+		}
+	}
+	if strings.Contains(c, "search:") || strings.Contains(c, "redis") {
+		t.Error("an unknown engine must not become a container")
+	}
+	if !strings.Contains(strings.Join(b.SecretKeys, ","), "SEARCH_URL") {
+		t.Errorf("SEARCH_URL must come from the env file: %v", b.SecretKeys)
+	}
+	if !strings.Contains(file(t, b, "deploy.sh"), "gen PAASOUT_DB_DOCS_PASSWORD") {
+		t.Error("no mongo password generated")
+	}
+}

@@ -38,7 +38,7 @@ func TestComposeRules(t *testing.T) {
 			t.Errorf("%s fired on images-only", rule)
 		}
 	}
-	if images["compose-database-engine"] != Blocker { // mongo
+	if images["compose-database-engine"] == Blocker { // mongo now runs on the server as a dev database
 		t.Errorf("compose-database-engine: %q", images["compose-database-engine"])
 	}
 	if _, ok := shop["compose-database-engine"]; ok {

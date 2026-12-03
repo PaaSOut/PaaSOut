@@ -34,7 +34,7 @@ func (g *gen) deployScript() string {
 	w("touch secrets.env paasout.env generated.env && chmod 600 secrets.env paasout.env generated.env")
 	w(`gen() { grep -q "^$1=" generated.env || echo "$1=$(openssl rand -hex 24)" >> generated.env; }`)
 	for _, d := range g.app.Databases {
-		if _, ok := g.dbSvc[d.Name]; ok && (d.Engine == model.EnginePostgres || d.Engine == model.EngineMySQL) {
+		if _, ok := g.dbSvc[d.Name]; ok && (d.Engine == model.EnginePostgres || d.Engine == model.EngineMySQL || d.Engine == model.EngineMongo) {
 			w("gen %s", dbPasswordVar(d.Name))
 		}
 	}

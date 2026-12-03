@@ -59,13 +59,6 @@ func checkComposeEngine(in Input) []Finding {
 			Detail: "Database " + db + " used the mariadb image. PaaSOut runs MySQL 8.4, which is compatible for most apps but not identical (JSON types, some functions, system tables).",
 			Fix:    "Test the app against the preview URL; for strict MariaDB, change the database image in the generated compose.yml."})
 	}
-	for _, d := range in.App.Databases {
-		if d.Engine == model.EngineMongo && !d.Managed {
-			out = append(out, Finding{Severity: Blocker,
-				Detail: "Database " + d.Name + " is MongoDB, which PaaSOut's runtimes don't run yet.",
-				Fix:    "Keep MongoDB where it is (or on a hosted MongoDB) and set its connection URL in --env-file."})
-		}
-	}
 	return out
 }
 

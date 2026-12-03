@@ -221,6 +221,12 @@ var dbEnvKeys = []string{"DATABASE_URL", "DB_HOST", "DB_URL", "POSTGRES_URL", "M
 func checkManagedDB(in Input) []Finding {
 	var out []Finding
 	for _, d := range in.App.Databases {
+		if !d.Managed && d.Engine == model.EngineOther {
+			out = append(out, Finding{Severity: Blocker, Title: "Database engine not supported on the server",
+				Detail: fmt.Sprintf("%q is a dev database of an engine PaaSOut doesn't run (e.g. Kafka or OpenSearch).", d.Name),
+				Fix:    "Keep it hosted (or move it to a hosted service) and put its connection values in --env-file; then mark it production/managed in the spec."})
+			continue
+		}
 		if d.Managed {
 			out = append(out, Finding{Severity: Warning,
 				Detail: fmt.Sprintf("Database %q (%s, cluster %q) is a managed cluster outside the app. By default it stays where it is and the new server connects to it.", d.Name, d.Engine, d.ClusterName),
