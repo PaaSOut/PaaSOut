@@ -162,8 +162,13 @@ func TestAPIByNameAndStatic(t *testing.T) {
 		t.Fatal(err)
 	}
 	site := app.Component("site")
-	if site == nil || site.Kind != model.KindStaticSite || site.OutputDir != "dist" || site.Build.Command != "npm run build" {
+	if site == nil || site.Kind != model.KindStaticSite || site.OutputDir != "dist" || !strings.HasSuffix(site.Build.Command, " && npm run build") {
 		t.Fatalf("site: %+v", app.Components)
+	}
+	// Netlify installs a package.json's dependencies before the build command; the API doesn't
+	// say whether there is one, so the build installs them when there is.
+	if !strings.Contains(site.Build.Command, "[ ! -f package.json ] || npm install") {
+		t.Errorf("no install before the build: %q", site.Build.Command)
 	}
 	if g := site.Build.Git; g.Provider != "gitlab" || g.Repo != "acme/docs" || g.Branch != "trunk" || g.DeployOnPush {
 		t.Errorf("gitlab, builds stopped: %+v", g)

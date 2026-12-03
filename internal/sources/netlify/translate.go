@@ -93,6 +93,9 @@ func Translate(s *Spec) (*model.App, error) {
 		} else if cmd != "" && s.Lockfile != "" {
 			// Netlify installs the dependencies and puts node_modules/.bin on PATH.
 			cmd = `export PATH="$PWD/node_modules/.bin:$PATH" && ` + vercel.InstallFor(s.Lockfile) + " && " + cmd
+		} else if cmd != "" && s.Extra["netlify_toml"] == "" {
+			// From the API, with no checkout to say whether there's a package.json.
+			cmd = `export PATH="$PWD/node_modules/.bin:$PATH" && { [ ! -f package.json ] || npm install; } && ` + cmd
 		}
 		main.Build.Command = cmd
 		if s.SPA {
