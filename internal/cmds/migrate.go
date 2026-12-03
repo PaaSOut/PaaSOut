@@ -5,6 +5,7 @@ package cmds
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -281,6 +282,11 @@ func init() {
 			if err != nil {
 				return nil, err
 			}
+			release, err := oneRun("apply", p.PlanID, p.Target.Server, "paasout apply "+quote(in.Plan))
+			if err != nil {
+				return nil, err
+			}
+			defer release()
 			built, err := migrate.Verify(ctx, p, func(s string) { e.Progress("verify", "%s", s) })
 			if err != nil {
 				return nil, err
@@ -327,6 +333,11 @@ func init() {
 			if err != nil {
 				return nil, err
 			}
+			release, err := oneRun("cutover", p.PlanID, p.Target.Server, "paasout cutover "+quote(in.Plan))
+			if err != nil {
+				return nil, err
+			}
+			defer release()
 			approve := func(b migrate.CutoverBinding) error {
 				return approvedStep(e, p.PlanID+":"+migrate.CutoverStep, b, cutoverQuestion, p, in.Yes && e.Via == commands.ViaCLI, "paasout approve "+quote(in.Plan)+" --cutover", "paasout cutover "+quote(in.Plan))
 			}
@@ -455,6 +466,34 @@ func approvedOnce(e *commands.Env, s oneShot, cliYes bool) error {
 		msg = s.Changed
 	}
 	return &commands.Error{Code: "NEEDS_APPROVAL", Exit: commands.ExitNeedsApproval, Message: msg, Hint: s.Hint, RetryCommand: s.Retry}
+}
+
+// oneRun takes the locks that keep apply, cutover and remove to one run at a time per plan (two
+// UI tabs, the UI and the CLI, two agents: with --new two applies could create two servers) and
+// per server. planID may be empty (remove). A second run fails at once, saying what holds the
+// lock, with retry as the command to run once it's done.
+func oneRun(what, planID, server, retry string) (release func(), err error) {
+	var keys []string
+	if planID != "" {
+		keys = append(keys, "plan-"+planID)
+	}
+	if server != "" {
+		keys = append(keys, "server-"+server)
+	}
+	release, err = state.Hold(what, keys...)
+	var held *state.HeldError
+	if !errors.As(err, &held) {
+		return release, err
+	}
+	msg := fmt.Sprintf("another %s of this plan (%s) is running, from another terminal, UI tab or agent", held.By, planID)
+	if !strings.HasPrefix(held.Key, "plan-") {
+		msg = fmt.Sprintf("another %s on server %s is running, from another terminal, UI tab or agent", held.By, server)
+	}
+	hint := "wait for it to finish, then run `" + retry + "` again"
+	if held.Path != "" {
+		hint += " (if no other PaaSOut is running, a crashed run left " + held.Path + ": delete it)"
+	}
+	return nil, &commands.Error{Code: "RUN_IN_PROGRESS", Exit: commands.ExitError, Message: msg, Hint: hint, RetryCommand: retry}
 }
 
 // approved enforces the approval rule for create/costs-money/destructive steps.

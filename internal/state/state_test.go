@@ -75,3 +75,33 @@ func TestApprovalAndMarkWritesAreAtomic(t *testing.T) {
 		}
 	}
 }
+
+// Hold: one holder per key, also within one process (two UI tabs); a second run learns what
+// holds it, and finding one key held leaves none of the others taken.
+func TestHold(t *testing.T) {
+	t.Setenv("PAASOUT_HOME", t.TempDir())
+	release, err := Hold("apply", "plan-p1", "server-apps-1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = Hold("cutover", "plan-p1")
+	if he, ok := err.(*HeldError); !ok || he.By != "apply" || he.Key != "plan-p1" {
+		t.Fatalf("second holder of plan-p1: %v", err)
+	}
+	_, err = Hold("apply", "plan-p2", "server-apps-1")
+	if he, ok := err.(*HeldError); !ok || he.Key != "server-apps-1" {
+		t.Fatalf("second holder of server-apps-1: %v", err)
+	}
+	// plan-p2 was let go when server-apps-1 turned out held.
+	r2, err := Hold("apply", "plan-p2")
+	if err != nil {
+		t.Fatalf("plan-p2 stayed held: %v", err)
+	}
+	r2()
+	release()
+	r3, err := Hold("remove", "server-apps-1", "plan-p1")
+	if err != nil {
+		t.Fatalf("after release: %v", err)
+	}
+	r3()
+}

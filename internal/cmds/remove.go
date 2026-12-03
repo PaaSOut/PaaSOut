@@ -56,6 +56,11 @@ func init() {
 			}
 			approveCmd := "paasout approve --remove " + app + " --server " + quote(in.Server) + dataFlag(in.DeleteData)
 			retry := "paasout remove " + app + " --server " + quote(in.Server) + dataFlag(in.DeleteData)
+			release, err := oneRun("remove", "", in.Server, retry)
+			if err != nil {
+				return nil, err
+			}
+			defer release()
 			approve := func(b migrate.Binding) error {
 				return approvedOnce(e, oneShot{ID: migrate.RemoveKey(in.Server, app), Binding: b, Question: "Remove " + app + " from " + in.Server + " now?",
 					Need:    fmt.Sprintf("removing %s from %s needs a person's approval: %s", app, in.Server, b.Summary),

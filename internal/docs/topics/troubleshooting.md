@@ -78,6 +78,7 @@ them, then plan again.
 | Error | What it means | What to do |
 |---|---|---|
 | `PLAN_STALE` | Something changed since the plan was made: the source, the env file's keys, a PaaSOut or runtime setting, the server, or the PaaSOut version | Plan again, read the new plan, and approve it |
+| `RUN_IN_PROGRESS` | Another `apply`, `cutover` or `remove` of the same plan, or on the same server, is running on this machine (another terminal, UI tab or agent). One runs at a time, so two applies can't create two servers | Wait for it to finish, then run the command again (the error gives it) |
 | `BLOCKED` | The plan has blockers | Fix each blocker the plan lists, then plan again |
 | `MISSING_SECRETS` | Secrets still have no value | Add them to the env file and plan again. `paasout export` writes `secrets.env.example` with every key |
 | `SOURCE_SECRETS` | Reading secret values from the platform failed | Check the source token still works, or put the values in the env file |

@@ -31,3 +31,26 @@ func lockFile(path string) (unlock func(), err error) {
 		time.Sleep(10 * time.Millisecond)
 	}
 }
+
+// tryLockFile is lockFile without the wait: when the file exists another run holds it, and
+// held is the note it wrote. A run lock is held for minutes, so its age says nothing: a crashed
+// run leaves the file behind, and HeldError names it.
+func tryLockFile(path, note string) (unlock func(), held string, err error) {
+	f, err := os.OpenFile(path, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o600)
+	if errors.Is(err, os.ErrExist) {
+		data, _ := os.ReadFile(path)
+		if len(data) == 0 {
+			data = []byte("run")
+		}
+		return nil, string(data), nil
+	}
+	if err != nil {
+		return nil, "", err
+	}
+	_, _ = f.WriteString(note)
+	f.Close()
+	return func() { _ = os.Remove(path) }, "", nil
+}
+
+// crashLeavesLock: a run that crashed leaves its lock file behind.
+const crashLeavesLock = true

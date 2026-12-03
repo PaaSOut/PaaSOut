@@ -300,3 +300,48 @@ func Marked(key string) bool {
 	_, err := os.Stat(filepath.Join(Home(), "marks", safe(key)+".json"))
 	return err == nil
 }
+
+// HeldError is Hold finding a lock another run holds.
+type HeldError struct {
+	Key string // the lock's key, e.g. "plan-<id>"
+	By  string // what holds it, as its holder wrote it: "apply", "cutover", "remove"
+	// Path is the lock file, when a crashed run can leave it behind (deleting it frees the lock).
+	Path string
+}
+
+func (e *HeldError) Error() string { return fmt.Sprintf("another %s holds %s", e.By, e.Key) }
+
+// Hold takes the exclusive locks named by keys in Home()/locks, in order, without waiting:
+// one run at a time per plan or per server, across processes and within one (two UI tabs).
+// what says what holds them ("apply"), for the run that finds them held. When one is held it
+// releases the others and returns a *HeldError. The locks go when release is called or the
+// process ends.
+func Hold(what string, keys ...string) (release func(), err error) {
+	dir := filepath.Join(Home(), "locks")
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		return nil, err
+	}
+	var unlocks []func()
+	release = func() {
+		for i := len(unlocks) - 1; i >= 0; i-- {
+			unlocks[i]()
+		}
+	}
+	for _, k := range keys {
+		path := filepath.Join(dir, safe(k)+".lock")
+		unlock, held, err := tryLockFile(path, what)
+		if err != nil || held != "" {
+			release()
+			if err != nil {
+				return nil, fmt.Errorf("locking %s: %w", k, err)
+			}
+			he := &HeldError{Key: k, By: held}
+			if crashLeavesLock {
+				he.Path = path
+			}
+			return nil, he
+		}
+		unlocks = append(unlocks, unlock)
+	}
+	return release, nil
+}
