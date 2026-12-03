@@ -64,6 +64,7 @@ def main():
     for f in ["support.js", "prices.json", "llms.txt", "icon.svg", "og.png"]:
         shutil.copy(os.path.join(SITE, f), os.path.join(DIST, f))
     shutil.copytree(os.path.join(SITE, "brand"), os.path.join(DIST, "brand"))
+    shutil.copy(os.path.join(SITE, "..", "install.sh"), os.path.join(DIST, "install.sh"))  # curl -fsSL paasout.com/install.sh | sh
 
     template = read("Migration-Guide.dc.html")
     sources = [p for p in prices["platforms"] if p["id"] in SOURCE_SLUGS]

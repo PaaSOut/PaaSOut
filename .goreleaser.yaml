@@ -16,3 +16,16 @@ checksum:
   name_template: checksums.txt
 changelog:
   use: github
+release:
+  draft: true # review the notes, then publish
+# Homebrew: once the paasout org and a paasout/homebrew-tap repo exist, uncomment (and add a
+# HOMEBREW_TAP_TOKEN secret with write access to the tap):
+# brews:
+#   - repository:
+#       owner: paasout
+#       name: homebrew-tap
+#       token: "{{ .Env.HOMEBREW_TAP_TOKEN }}"
+#     homepage: https://paasout.com
+#     description: Move apps off a PaaS onto a server you control
+#     license: Apache-2.0
+#     test: system "#{bin}/paasout version"

@@ -1,0 +1,26 @@
+# Changelog
+
+## v0.1.0 (unreleased)
+
+First public release.
+
+- **Sources:** DigitalOcean App Platform (spec file or API, `do:<app>`), Heroku (API and
+  app.json/Procfile), Render (API and render.yaml), Railway (API and railway.json/toml), Fly.io
+  (Machines API and fly.toml), Vercel (API and vercel.json), Docker Compose files.
+  `paasout sources apps <source>` lists an account's apps.
+- **Runtimes:** Docker Compose + Caddy (default), Coolify, Dokploy, Kamal, Dokku; PaaSOut installs
+  the runtime on the server when it's missing.
+- **Servers:** any server over SSH, or a new one on DigitalOcean, Hetzner, Vultr, Linode,
+  Lightsail or Scaleway. Several apps per server, with capacity and clash checks.
+- **Plans:** every change in a plan file with a content-hash id; apply recomputes it and refuses
+  a stale plan; creating, paid and destructive steps need a person's approval.
+- **Gotchas:** what the platform did silently (release commands, workers and cron, secrets,
+  bindable variables, private networks, apps calling the PaaS API, real-IP headers, buildpacks,
+  deploy-on-push, ...), with a fix for each.
+- **Databases:** keep them attached, or `--databases move`: recreated on the server, data copied
+  and checked table by table (Postgres, MySQL); `paasout cutover` makes the final copy.
+- **Savings:** today's cost (App Platform prices or `--current-cost`) next to the new server's.
+- **Safety:** secrets never shown or logged; failed deploys roll back (compose); the old platform
+  is never touched.
+- **Agents:** every command is an MCP tool (`paasout mcp`), with JSON results, next steps and
+  structured errors.
