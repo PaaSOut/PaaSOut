@@ -12,3 +12,19 @@ creates, costs money or destroys runs only from an approved plan.
   - `paasout mcp --approve=auto` (explicit opt-in: the agent may apply without asking).
 - `apply` recomputes the plan from its inputs (source, env file keys, server state) and refuses
   if the `plan_id` changed.
+
+## What an approval covers, and for how long
+
+- An approval is for **one successful apply** of that plan. A failed apply keeps it, so you can
+  fix the problem and run `paasout apply` again; once it succeeds, a later apply of the same plan
+  needs a new approval.
+- The plan id covers the source, the target, the generated files, the env file's keys **and the
+  values of PaaSOut's own settings** (COOLIFY_URL, DOKPLOY_URL, PAASOUT_GIT_TOKEN, registry
+  credentials, ...), without storing them. Change one and the plan is stale.
+- A **cutover approval** (`paasout approve <plan> --cutover`) is bound to the server (its host and
+  address), the databases being copied and where they come from, and the env file. If any of them
+  changes, cutover refuses and asks for a new approval. It's used up when the cutover succeeds.
+- `paasout servers add NAME --host ...` won't re-point an existing server name at a different host
+  unless you pass `--replace` (a person's step: over MCP it's refused).
+- If a new server was created by a plan whose apply then failed, re-running that same plan works:
+  PaaSOut recognises the server it created (same plan, provider, region and size).
