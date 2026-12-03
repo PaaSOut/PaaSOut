@@ -136,10 +136,17 @@ func resolve(ref string) (string, error) {
 	if !st.IsDir() {
 		return ref, nil
 	}
+	// The first spec file a source accepts: one that exists but no source reads (an Expo
+	// app.json) mustn't hide another (vercel.json).
 	for _, f := range specFiles {
 		p := filepath.Join(ref, f)
-		if _, err := os.Stat(p); err == nil {
-			return p, nil
+		if _, err := os.Stat(p); err != nil {
+			continue
+		}
+		for _, s := range registry {
+			if s.Match(p) {
+				return p, nil
+			}
 		}
 	}
 	return "", &UnknownError{Ref: ref}
