@@ -59,22 +59,11 @@ const keyHint = "Create one in Dokploy (Settings > Profile > API keys), put DOKP
 // Deploy installs Dokploy if needed, then creates or updates the app's project, databases,
 // applications, domains and schedules through the API, deploys every application and waits.
 func (Runtime) Deploy(ctx context.Context, d *runtimes.Deployment) error {
-	rec := selfhosted.ReadRecord(d.Bundle, RecordFile)
-	if rec == nil {
-		return fail("the bundle has no %s; plan again", RecordFile)
+	dp, flush, err := newDeployer(d)
+	if err != nil {
+		return err
 	}
-	var known []string
-	for _, v := range d.AppEnv {
-		known = append(known, v)
-	}
-	for k, v := range d.Settings {
-		if strings.Contains(k, "TOKEN") || strings.Contains(k, "PASSWORD") || strings.Contains(k, "KEY") {
-			known = append(known, v)
-		}
-	}
-	out, red := selfhosted.Redacting(d.Output, d.AddSecret, known...)
-	defer out.Flush()
-	dp := &deployer{d: d, spec: rec.Spec, out: out, red: red, apps: map[string]*app{}}
+	defer flush()
 	srv := d.Server
 
 	installed, err := selfhosted.Capture(ctx, srv, "[ -d /etc/dokploy ] && echo PAASOUT_INSTALLED=1; true\n")
@@ -85,37 +74,11 @@ func (Runtime) Deploy(ctx context.Context, d *runtimes.Deployment) error {
 		dp.progress("install-dokploy", "installing Dokploy (this takes several minutes)")
 		script := "set -eo pipefail\ncommand -v curl >/dev/null || { apt-get update -qq && apt-get install -y -qq curl; } </dev/null\n" +
 			"curl -sSL " + selfhosted.Shq(InstallURL) + " -o /tmp/paasout-dokploy-install.sh\nsh /tmp/paasout-dokploy-install.sh </dev/null 2>&1\nrm -f /tmp/paasout-dokploy-install.sh\n[ -d /etc/dokploy ]\n"
-		if err := srv.Run(ctx, script, out); err != nil {
+		if err := srv.Run(ctx, script, dp.out); err != nil {
 			return failHint("read the installer's output above (Dokploy needs ports 80, 443 and 3000 free); run `paasout apply` again once fixed", "installing Dokploy failed: %v", err)
 		}
 	}
-	base := strings.TrimSuffix(d.Settings["DOKPLOY_URL"], "/")
-	if base == "" {
-		base = "http://127.0.0.1:3000"
-	}
-	if err := waitUp(ctx, srv, base); err != nil {
-		return err
-	}
-	key, fromFile := d.Settings["DOKPLOY_API_KEY"], false
-	if key == "" {
-		dp.progress("dokploy-key", "getting an API key for PaaSOut")
-		if key, fromFile, err = ensureKey(ctx, srv, base, d.Settings["DOKPLOY_ADMIN_EMAIL"], red); err != nil {
-			return err
-		}
-	}
-	red.Add(key)
-	dp.api = &selfhosted.API{Server: srv, Platform: "Dokploy", Base: base + "/api", Headers: []string{"x-api-key: " + key}}
-
-	if err := dp.project(ctx); err != nil {
-		if selfhosted.IsStatus(err, 401, 403) {
-			if fromFile {
-				return failHint("delete "+KeyPath+" on the server to let PaaSOut make a new one (only possible if it created the admin), or: "+keyHint, "Dokploy rejected the API key PaaSOut kept")
-			}
-			return failHint("check DOKPLOY_API_KEY in the env file. "+keyHint, "Dokploy rejected the API key")
-		}
-		if selfhosted.IsStatus(err, 429) {
-			return failHint("A deploy makes dozens of API calls: create a key with rate limiting turned off (Settings > Profile > API keys) and put it in DOKPLOY_API_KEY.", "Dokploy's API key is rate limited")
-		}
+	if err := dp.connect(ctx, true); err != nil {
 		return err
 	}
 	ip := d.Address
@@ -149,6 +112,124 @@ func (Runtime) Deploy(ctx context.Context, d *runtimes.Deployment) error {
 		return err
 	}
 	dp.progress("deploy", "deployed %s; preview https://%s", dp.spec.App, selfhosted.PreviewDomain(dp.spec.App, ip))
+	return nil
+}
+
+// newDeployer reads the bundle's record and sets up redacted output; flush writes the last line.
+func newDeployer(d *runtimes.Deployment) (*deployer, func(), error) {
+	rec := selfhosted.ReadRecord(d.Bundle, RecordFile)
+	if rec == nil {
+		return nil, nil, fail("the bundle has no %s; plan again", RecordFile)
+	}
+	var known []string
+	for _, v := range d.AppEnv {
+		known = append(known, v)
+	}
+	for k, v := range d.Settings {
+		if strings.Contains(k, "TOKEN") || strings.Contains(k, "PASSWORD") || strings.Contains(k, "KEY") {
+			known = append(known, v)
+		}
+	}
+	out, red := selfhosted.Redacting(d.Output, d.AddSecret, known...)
+	if d.DBEndpoints == nil {
+		d.DBEndpoints = map[string]runtimes.DBEndpoint{}
+	}
+	return &deployer{d: d, spec: rec.Spec, out: out, red: red, apps: map[string]*app{}}, out.Flush, nil
+}
+
+// connect waits for Dokploy, gets an API key (DOKPLOY_API_KEY, the one PaaSOut kept, or a new
+// one) and finds the app's project and environment, creating them when create is set.
+func (dp *deployer) connect(ctx context.Context, create bool) error {
+	d, srv := dp.d, dp.d.Server
+	base := strings.TrimSuffix(d.Settings["DOKPLOY_URL"], "/")
+	if base == "" {
+		base = "http://127.0.0.1:3000"
+	}
+	if err := waitUp(ctx, srv, base); err != nil {
+		return err
+	}
+	key, fromFile, err := d.Settings["DOKPLOY_API_KEY"], false, error(nil)
+	if key == "" {
+		dp.progress("dokploy-key", "getting an API key for PaaSOut")
+		if key, fromFile, err = ensureKey(ctx, srv, base, d.Settings["DOKPLOY_ADMIN_EMAIL"], dp.red); err != nil {
+			return err
+		}
+	}
+	dp.red.Add(key)
+	dp.api = &selfhosted.API{Server: srv, Platform: "Dokploy", Base: base + "/api", Headers: []string{"x-api-key: " + key}}
+	if err := dp.project(ctx, create); err != nil {
+		if selfhosted.IsStatus(err, 401, 403) {
+			if fromFile {
+				return failHint("delete "+KeyPath+" on the server to let PaaSOut make a new one (only possible if it created the admin), or: "+keyHint, "Dokploy rejected the API key PaaSOut kept")
+			}
+			return failHint("check DOKPLOY_API_KEY in the env file. "+keyHint, "Dokploy rejected the API key")
+		}
+		if selfhosted.IsStatus(err, 429) {
+			return failHint("A deploy makes dozens of API calls: create a key with rate limiting turned off (Settings > Profile > API keys) and put it in DOKPLOY_API_KEY.", "Dokploy's API key is rate limited")
+		}
+		return err
+	}
+	return nil
+}
+
+// FindDatabases reports the deployed app's Postgres and MySQL databases, looked up by name in
+// the app's environment (runtimes.DataRuntime). It changes nothing in Dokploy.
+func (Runtime) FindDatabases(ctx context.Context, d *runtimes.Deployment) error {
+	dp, flush, err := newDeployer(d)
+	if err != nil {
+		return err
+	}
+	defer flush()
+	if err := dp.connect(ctx, false); err != nil {
+		return err
+	}
+	for _, db := range dp.spec.Databases {
+		if db.Engine != model.EnginePostgres && db.Engine != model.EngineMySQL {
+			continue
+		}
+		id := dp.existingDB(db)
+		if id == "" {
+			return failHint("apply the plan first", "Dokploy has no database %s in project %s", db.Name, dp.spec.Project)
+		}
+		if _, err := dp.database(ctx, db, id); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// Restart reloads the app's applications (application.reload: Dokploy updates each Swarm
+// service so its tasks start again); the databases keep running (runtimes.DataRuntime).
+func (Runtime) Restart(ctx context.Context, d *runtimes.Deployment) error {
+	dp, flush, err := newDeployer(d)
+	if err != nil {
+		return err
+	}
+	defer flush()
+	if err := dp.connect(ctx, false); err != nil {
+		return err
+	}
+	for _, a := range dp.spec.Applications {
+		id := ""
+		for _, x := range dp.env.Applications {
+			if x.Name == a.Name {
+				id = x.ApplicationID
+			}
+		}
+		if id == "" {
+			return failHint("apply the plan first", "Dokploy has no application %s in project %s", a.Name, dp.spec.Project)
+		}
+		var one struct {
+			AppName string `json:"appName"`
+		}
+		if err := dp.api.Do(ctx, "GET", "/application.one?applicationId="+id, nil, &one); err != nil {
+			return err
+		}
+		dp.progress("restart", "restarting %s", a.Name)
+		if err := dp.api.Do(ctx, "POST", "/application.reload", map[string]any{"applicationId": id, "appName": one.AppName}, nil); err != nil {
+			return err
+		}
+	}
 	return nil
 }
 
@@ -251,7 +332,8 @@ type environment struct {
 	Mongo         []named `json:"mongo"`
 }
 
-func (dp *deployer) project(ctx context.Context) error {
+// project finds the app's project and environment, creating them when create is set.
+func (dp *deployer) project(ctx context.Context, create bool) error {
 	find := func() (bool, error) {
 		var list []struct {
 			ProjectID    string        `json:"projectId"`
@@ -270,6 +352,9 @@ func (dp *deployer) project(ctx context.Context) error {
 					dp.envID, dp.env = e.EnvironmentID, e
 				}
 			}
+			if dp.envID == "" && !create {
+				return false, failHint("apply the plan first", "Dokploy's project %s has no environment %s", dp.spec.Project, dp.spec.Environment)
+			}
 			if dp.envID == "" {
 				var e struct {
 					EnvironmentID string `json:"environmentId"`
@@ -286,6 +371,9 @@ func (dp *deployer) project(ctx context.Context) error {
 	found, err := find()
 	if err != nil || found {
 		return err
+	}
+	if !create {
+		return failHint("apply the plan first", "Dokploy has no project %s", dp.spec.Project)
 	}
 	dp.progress("deploy", "creating project %s", dp.spec.Project)
 	var created struct {
@@ -306,26 +394,84 @@ func (dp *deployer) project(ctx context.Context) error {
 	return err
 }
 
+// existingDB returns the id of the app's database in its environment, "" if there's none.
+func (dp *deployer) existingDB(db selfhosted.Database) string {
+	_, idField := dbKind(db.Engine)
+	var existing []named
+	switch db.Engine {
+	case model.EnginePostgres:
+		existing = dp.env.Postgres
+	case model.EngineMySQL:
+		existing = dp.env.Mysql
+	case model.EngineMongo:
+		existing = dp.env.Mongo
+	default:
+		existing = dp.env.Redis
+	}
+	id := ""
+	for _, x := range existing {
+		if x.Name == db.Name {
+			id = map[string]string{"postgresId": x.PostgresID, "mysqlId": x.MysqlID, "mongoId": x.MongoID, "redisId": x.RedisID}[idField]
+		}
+	}
+	return id
+}
+
+// dbDetails is what <type>.one returns about a database.
+type dbDetails struct {
+	AppName           string `json:"appName"`
+	DatabaseUser      string `json:"databaseUser"`
+	DatabasePassword  string `json:"databasePassword"`
+	DatabaseName      string `json:"databaseName"`
+	DatabaseRoot      string `json:"databaseRootPassword"` // MySQL
+	DockerImage       string `json:"dockerImage"`
+	ApplicationStatus string `json:"applicationStatus"`
+}
+
+// database reads one database's details: its connection values for the app's variables, and
+// for Postgres and MySQL how a data copy reaches it (DBEndpoints). Dokploy runs each database
+// as a Swarm service named after its appName on the attachable overlay network
+// "dokploy-network" (packages/server/src/services/network.ts and setup/server-setup.ts in
+// Dokploy v0.31.7). The Postgres user is the image's superuser (POSTGRES_USER); MySQL uses root.
+func (dp *deployer) database(ctx context.Context, db selfhosted.Database, id string) (dbDetails, error) {
+	prefix, idField := dbKind(db.Engine)
+	var info dbDetails
+	if err := dp.api.Do(ctx, "GET", "/"+prefix+".one?"+idField+"="+id, nil, &info); err != nil {
+		return info, err
+	}
+	if info.DatabasePassword == "" || info.AppName == "" {
+		return info, fail("Dokploy didn't return database %s's credentials", db.Name)
+	}
+	dp.red.Add(info.DatabasePassword, info.DatabaseRoot)
+	conn := selfhosted.DBInfo{URL: dbURL(db.Engine, info.AppName, orDefault(info.DatabaseUser, "default"), info.DatabasePassword, info.DatabaseName),
+		Host: info.AppName, User: info.DatabaseUser, Password: info.DatabasePassword, Database: info.DatabaseName,
+		Port: map[model.Engine]string{model.EnginePostgres: "5432", model.EngineMySQL: "3306", model.EngineMongo: "27017"}[db.Engine]}
+	if conn.Port == "" {
+		conn.Port = "6379"
+	}
+	dp.red.Add(conn.URL)
+	if dp.vals != nil {
+		dp.vals.DBs[db.Binding] = conn
+	}
+	if db.Engine != model.EnginePostgres && db.Engine != model.EngineMySQL {
+		return info, nil
+	}
+	ep := runtimes.DBEndpoint{Engine: db.Engine, Version: selfhosted.ImageVersion(db.Engine, info.DockerImage), Network: Network,
+		Host: conn.Host, Port: conn.Port, User: conn.User, Password: conn.Password, Database: conn.Database}
+	if db.Engine == model.EngineMySQL {
+		if info.DatabaseRoot == "" {
+			return info, fail("Dokploy didn't return database %s's root password", db.Name)
+		}
+		ep.User, ep.Password = "root", info.DatabaseRoot
+	}
+	dp.d.DBEndpoints[db.Binding] = ep
+	return info, nil
+}
+
 func (dp *deployer) databases(ctx context.Context) error {
 	for _, db := range dp.spec.Databases {
 		prefix, idField := dbKind(db.Engine)
-		var existing []named
-		switch db.Engine {
-		case model.EnginePostgres:
-			existing = dp.env.Postgres
-		case model.EngineMySQL:
-			existing = dp.env.Mysql
-		case model.EngineMongo:
-			existing = dp.env.Mongo
-		default:
-			existing = dp.env.Redis
-		}
-		id := ""
-		for _, x := range existing {
-			if x.Name == db.Name {
-				id = map[string]string{"postgresId": x.PostgresID, "mysqlId": x.MysqlID, "mongoId": x.MongoID, "redisId": x.RedisID}[idField]
-			}
-		}
+		id := dp.existingDB(db)
 		if id == "" {
 			dp.progress("deploy", "creating %s database %s", db.Engine, db.Name)
 			pw := randomHex(16)
@@ -339,28 +485,10 @@ func (dp *deployer) databases(ctx context.Context) error {
 				return fail("Dokploy didn't return the new database's id")
 			}
 		}
-		var info struct {
-			AppName           string `json:"appName"`
-			DatabaseUser      string `json:"databaseUser"`
-			DatabasePassword  string `json:"databasePassword"`
-			DatabaseName      string `json:"databaseName"`
-			ApplicationStatus string `json:"applicationStatus"`
-		}
-		if err := dp.api.Do(ctx, "GET", "/"+prefix+".one?"+idField+"="+id, nil, &info); err != nil {
+		info, err := dp.database(ctx, db, id)
+		if err != nil {
 			return err
 		}
-		if info.DatabasePassword == "" || info.AppName == "" {
-			return fail("Dokploy didn't return database %s's credentials", db.Name)
-		}
-		dp.red.Add(info.DatabasePassword)
-		conn := selfhosted.DBInfo{URL: dbURL(db.Engine, info.AppName, orDefault(info.DatabaseUser, "default"), info.DatabasePassword, info.DatabaseName),
-			Host: info.AppName, User: info.DatabaseUser, Password: info.DatabasePassword, Database: info.DatabaseName,
-			Port: map[model.Engine]string{model.EnginePostgres: "5432", model.EngineMySQL: "3306", model.EngineMongo: "27017"}[db.Engine]}
-		if conn.Port == "" {
-			conn.Port = "6379"
-		}
-		dp.red.Add(conn.URL)
-		dp.vals.DBs[db.Binding] = conn
 		if info.ApplicationStatus != "done" && info.ApplicationStatus != "running" {
 			dp.progress("deploy", "starting database %s", db.Name)
 			if err := dp.api.Do(ctx, "POST", "/"+prefix+".deploy", map[string]any{idField: id}, nil); err != nil {

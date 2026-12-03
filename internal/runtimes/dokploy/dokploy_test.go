@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"github.com/hillelcoren/paasout/internal/adaptertest"
+	"github.com/hillelcoren/paasout/internal/dbenv"
 	"github.com/hillelcoren/paasout/internal/gotchas"
 	"github.com/hillelcoren/paasout/internal/model"
 	"github.com/hillelcoren/paasout/internal/runtimes"
@@ -253,11 +254,19 @@ func (f *fakeDokploy) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			f.apps[fmt.Sprint(body["applicationId"])]["env"] = body["env"]
 		}
 		reply(200, true)
-	case strings.HasSuffix(route, ".create") && (strings.HasPrefix(route, "postgres") || strings.HasPrefix(route, "redis")):
+	case route == "application.reload":
+		a, ok := f.apps[fmt.Sprint(body["applicationId"])]
+		if !ok || a["appName"] != body["appName"] {
+			reply(400, map[string]any{"message": "reload needs the application's id and appName"})
+			return
+		}
+		reply(200, true)
+	case strings.HasSuffix(route, ".create") && (strings.HasPrefix(route, "postgres") || strings.HasPrefix(route, "redis") || strings.HasPrefix(route, "mysql")):
 		kind := strings.TrimSuffix(route, ".create")
 		id := f.id(kind)
 		d := map[string]any{kind + "Id": id, "name": body["name"], "appName": fmt.Sprint(body["name"]) + "-abc", "databaseUser": body["databaseUser"],
-			"databasePassword": body["databasePassword"], "databaseName": body["databaseName"], "applicationStatus": "idle"}
+			"databasePassword": body["databasePassword"], "databaseName": body["databaseName"], "applicationStatus": "idle",
+			"dockerImage": body["dockerImage"], "databaseRootPassword": body["databaseRootPassword"]}
 		f.dbs[id] = d
 		e := f.env()
 		e[kind] = append(e[kind].([]any), map[string]any{kind + "Id": id, "name": body["name"]})
@@ -428,5 +437,119 @@ func TestDeployAgainstFakeDokploy(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+// movedApp is an app whose MySQL database (reached through DB_HOST-style variables) is moved
+// onto the server, as `--databases move` does.
+func movedApp(t *testing.T) *model.App {
+	t.Helper()
+	spec := `name: blog
+services:
+  - name: web
+    image: { registry_type: DOCKER_HUB, repository: nginx, tag: 1.27-alpine }
+    http_port: 80
+envs:
+  - { key: DB_CONNECTION, value: mysql }
+  - { key: DB_HOST, type: SECRET }
+  - { key: DB_PASSWORD, type: SECRET }
+`
+	app, err := digitalocean.ParseSpec([]byte(spec), "blog.yaml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if dbenv.Infer(app, map[string]string{"DB_HOST": "db-mysql-acme.example.com", "DB_PORT": "25060"}) == nil {
+		t.Fatal("no database inferred")
+	}
+	dbenv.Move(app)
+	return app
+}
+
+func TestDataMoveAgainstFakeDokploy(t *testing.T) {
+	selfhosted.PollInterval = 10 * time.Millisecond
+	if !(Runtime{}).Info().DataMove {
+		t.Error("DataMove off")
+	}
+	blog, err := Runtime{}.Generate(movedApp(t), runtimes.Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, b := range []*runtimes.Bundle{generate(t, "node-buildpack.yaml"), blog} {
+		fd := &fakeDokploy{bodies: map[string][]map[string]any{}, apps: map[string]map[string]any{}, dbs: map[string]map[string]any{},
+			domains: map[string][]map[string]any{}, scheds: map[string][]map[string]any{}, deps: map[string][]map[string]any{}}
+		ts := httptest.NewServer(fd)
+		selfhosted.GitHubAPI = ts.URL + "/github"
+		sessionJar = filepath.Join(t.TempDir(), "session")
+		srv := fake.New()
+		srv.Handle = func(script string, out io.Writer) error {
+			if strings.Contains(script, "/etc/dokploy ] && echo PAASOUT_INSTALLED") {
+				fmt.Fprintln(out, "PAASOUT_INSTALLED=1")
+			}
+			return nil
+		}
+		appEnv := map[string]string{}
+		for _, k := range b.SecretKeys {
+			appEnv[k] = "secret-value-" + k
+		}
+		var log bytes.Buffer
+		var added []string
+		d := &runtimes.Deployment{Server: srv, Bundle: b, AppEnv: appEnv, Settings: map[string]string{"DOKPLOY_URL": ts.URL}, Address: "203.0.113.10",
+			Progress: func(step, msg string) { fmt.Fprintf(&log, "[%s] %s\n", step, msg) }, Output: &log,
+			AddSecret: func(v ...string) { added = append(added, v...) }}
+		if err := (Runtime{}).Deploy(context.Background(), d); err != nil {
+			t.Fatalf("deploy: %v\n%s", err, log.String())
+		}
+		var db map[string]any
+		for _, x := range fd.dbs {
+			db = x
+		}
+		pw := fmt.Sprint(db["databasePassword"])
+		want := runtimes.DBEndpoint{Engine: model.EnginePostgres, Version: "16", Network: "dokploy-network", Host: "notes-db-abc", Port: "5432",
+			User: "app", Password: pw, Database: "app"}
+		if b == blog {
+			want = runtimes.DBEndpoint{Engine: model.EngineMySQL, Version: "8.4", Network: "dokploy-network", Host: "blog-db-abc", Port: "3306",
+				User: "root", Password: fmt.Sprint(db["databaseRootPassword"]), Database: "app"}
+			// The app's rewired variables resolve to the new database.
+			var env string
+			for _, a := range fd.apps {
+				env = fmt.Sprint(a["env"])
+			}
+			for _, v := range []string{"DB_HOST=blog-db-abc", "DB_PORT=3306", "DB_DATABASE=app", "DB_USERNAME=app", "DB_PASSWORD=" + pw} {
+				if !strings.Contains(env, v) {
+					t.Errorf("blog's variables lack %s: %s", v, env)
+				}
+			}
+		}
+		if d.DBEndpoints["db"] != want || want.Password == "" || !strings.Contains(strings.Join(added, " "), want.Password) {
+			t.Errorf("%s: deploy reported %+v, want %+v", b.App, d.DBEndpoints, want)
+		}
+		// Cutover finds them again with the key PaaSOut kept (no settings), changing nothing.
+		fd.mu.Lock()
+		fd.calls = nil
+		fd.mu.Unlock()
+		for i := 0; i < 2; i++ {
+			again := &runtimes.Deployment{Server: srv, Bundle: b, Settings: map[string]string{"DOKPLOY_URL": ts.URL}, Output: &log}
+			if err := (Runtime{}).FindDatabases(context.Background(), again); err != nil || again.DBEndpoints["db"] != want {
+				t.Errorf("%s: find %d: %+v %v", b.App, i, again.DBEndpoints, err)
+			}
+		}
+		for _, c := range fd.calls {
+			if strings.HasPrefix(c, "POST") {
+				t.Errorf("FindDatabases changed something: %s", c)
+			}
+		}
+		if err := (Runtime{}).Restart(context.Background(), &runtimes.Deployment{Server: srv, Bundle: b, Settings: map[string]string{"DOKPLOY_URL": ts.URL}, Output: &log}); err != nil {
+			t.Fatal(err)
+		}
+		spec := selfhosted.ReadRecord(b, RecordFile).Spec
+		if fd.count("POST application.reload") != len(spec.Applications) || fd.count("POST application.deploy") != 0 {
+			t.Errorf("%s: calls %v", b.App, fd.calls)
+		}
+		for _, v := range append([]string{"dokploykeyvalue123"}, added...) {
+			if len(v) >= 6 && strings.Contains(log.String(), v) {
+				t.Errorf("a secret reached the output:\n%s", log.String())
+			}
+		}
+		ts.Close()
 	}
 }

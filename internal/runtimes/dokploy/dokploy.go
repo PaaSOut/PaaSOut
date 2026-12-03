@@ -43,13 +43,15 @@ const (
 	AdminPath = Dir + "/admin.env"
 	// InstallURL is Dokploy's official install script.
 	InstallURL = "https://dokploy.com/install.sh"
+	// Network is the attachable overlay network Dokploy runs services and databases on.
+	Network = "dokploy-network"
 )
 
 var engines = map[model.Engine]bool{model.EnginePostgres: true, model.EngineMySQL: true, model.EngineRedis: true, model.EngineMongo: true}
 
 func (Runtime) Info() runtimes.Info {
 	return runtimes.Info{
-		Name: "dokploy", Title: "Dokploy",
+		Name: "dokploy", Title: "Dokploy", DataMove: true,
 		Notes: "Hands the app to Dokploy through its API: one project, an application per service and worker, Dokploy databases, schedules. Installs Dokploy (Docker Swarm + Traefik; admin login and API key kept in " + Dir + ") if the server doesn't have it. Manage it afterwards in Dokploy's dashboard on port 3000.",
 		Needs: []string{"DOKPLOY_API_KEY (optional on a fresh install: PaaSOut creates the admin and a key)", "DOKPLOY_URL (optional, default http://127.0.0.1:3000 as seen from the server)",
 			"DOKPLOY_ADMIN_EMAIL (optional: the admin login PaaSOut creates on install)",
