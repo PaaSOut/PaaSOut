@@ -222,6 +222,10 @@ func (g *gen) deployScript() string {
 		w("done")
 		w(`printf '%%s\n' %s > accessories`, strings.Join(names, " "))
 	}
+	if dirs := g.volumeDirs(); len(dirs) > 0 {
+		w("# Persistent volumes: host directories the containers mount, kept across deploys and rollbacks.")
+		w("mkdir -p %s", strings.Join(dirs, " "))
+	}
 	w(`FIRST=""; [ -f %s ] || FIRST=1`, EnvFile(g.name, g.primary()))
 	w(`log "deploying $APP $COMMIT with Kamal (kamal setup)"`)
 	w(`VERSION="$COMMIT" PAASOUT_FIRST_DEPLOY="$FIRST" bin/kamal setup`)

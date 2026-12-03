@@ -7,6 +7,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 
@@ -220,6 +221,28 @@ func TestNodeBuildpack(t *testing.T) {
 	plan := Runtime{}.PlanServer(runtimes.ServerState{New: true, Bundle: b})
 	if !hasFinding(plan, "kamal-not-migrated", gotchas.Warning) {
 		t.Errorf("no warning: %+v", plan.Findings)
+	}
+}
+
+func TestVolumes(t *testing.T) {
+	b := adaptertest.Runtime(t, Runtime{}, adaptertest.VolumesApp())
+	var cfg struct {
+		Servers map[string]struct {
+			Options map[string]any `yaml:"options"`
+		} `yaml:"servers"`
+	}
+	if err := yaml.Unmarshal([]byte(file(t, b, "config/deploy.yml")), &cfg); err != nil {
+		t.Fatal(err)
+	}
+	uploads, db := "/opt/paasout/volumes/acme-shop/uploads:/app/uploads", "/opt/paasout/volumes/acme-shop/acme-db:/data"
+	if got := cfg.Servers["web"].Options["volume"]; !reflect.DeepEqual(got, []any{uploads, db}) {
+		t.Errorf("web volumes: %v", got)
+	}
+	if got := cfg.Servers["worker"].Options["volume"]; !reflect.DeepEqual(got, []any{uploads}) {
+		t.Errorf("worker volumes: %v", got)
+	}
+	if !strings.Contains(file(t, b, "deploy.sh"), "mkdir -p /opt/paasout/volumes/acme-shop/uploads /opt/paasout/volumes/acme-shop/acme-db\n") {
+		t.Error("deploy.sh doesn't create the volume directories")
 	}
 }
 

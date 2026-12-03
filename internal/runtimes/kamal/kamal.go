@@ -39,6 +39,7 @@ import (
 	"fmt"
 	"path"
 	"regexp"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -513,6 +514,46 @@ func envNode(clear *yaml.Node, secret []string) *yaml.Node {
 
 func (g *gen) srcDir() string { return "src/" + g.name }
 
+// VolumeDir is the host directory that holds an app's persistent volume. Containers come and
+// go; the directory stays, so deploys and rollbacks keep its files.
+func VolumeDir(app, volume string) string {
+	return runtimes.Root + "/volumes/" + app + "/" + compose.Slug(volume)
+}
+
+// volumes are a role's persistent volumes as host-directory:path binds: its component's and,
+// for the primary role, those of the jobs Kamal runs in it (`kamal app exec` uses its options).
+func (g *gen) volumes(r role) []string {
+	comps := []*model.Component{r.Comp}
+	if r.Comp == g.main {
+		comps = append(append(append(comps, g.pre...), g.post...), g.crons...)
+	}
+	var out []string
+	seen := map[string]bool{}
+	for _, c := range comps {
+		for _, v := range c.Volumes {
+			if !seen[v.Path] {
+				seen[v.Path] = true
+				out = append(out, VolumeDir(g.name, v.Name)+":"+v.Path)
+			}
+		}
+	}
+	return out
+}
+
+// volumeDirs are every host directory the roles mount.
+func (g *gen) volumeDirs() []string {
+	var out []string
+	for _, r := range g.roles {
+		for _, v := range g.volumes(r) {
+			dir, _, _ := strings.Cut(v, ":")
+			if !slices.Contains(out, dir) {
+				out = append(out, dir)
+			}
+		}
+	}
+	return out
+}
+
 func (g *gen) deployYML() ([]byte, error) {
 	root := &yaml.Node{Kind: yaml.MappingNode}
 	set := func(k string, v *yaml.Node) { root.Content = append(root.Content, str(k), v) }
@@ -532,6 +573,9 @@ func (g *gen) deployYML() ([]byte, error) {
 		}
 		if c.MemoryMB > 0 {
 			opts.Content = append(opts.Content, str("memory"), str(strconv.Itoa(c.MemoryMB)+"m"))
+		}
+		if vols := g.volumes(r); len(vols) > 0 {
+			opts.Content = append(opts.Content, mapping("volume", vols).Content...) // --volume, once each
 		}
 		if len(opts.Content) > 0 {
 			rn.Content = append(rn.Content, str("options"), opts)
