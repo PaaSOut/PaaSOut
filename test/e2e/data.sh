@@ -16,7 +16,7 @@ RUNTIME=${PAASOUT_E2E_RUNTIME:-compose}
 WORK=$(mktemp -d)
 NAME=paasout-e2e-data-$RUNTIME-$$
 PORT=${PAASOUT_E2E_PORT:-}
-cleanup() { [ -n "${PAASOUT_E2E_KEEP:-}" ] || docker rm -f "$NAME" >/dev/null 2>&1 || true; rm -rf "$WORK"; }
+cleanup() { [ -n "${PAASOUT_E2E_KEEP:-}" ] || docker rm -fv "$NAME" >/dev/null 2>&1 || true; rm -rf "$WORK"; }
 trap cleanup EXIT
 step() { printf '\n=== [%s] %s\n' "$RUNTIME" "$*"; }
 fail() {
@@ -90,8 +90,16 @@ step "the old platform's databases, with data"
 S 'docker run -d --name old-pg -p 15432:5432 -e POSTGRES_USER=doadmin -e POSTGRES_PASSWORD=pg-old-pass-123 -e POSTGRES_DB=shop postgres:16 >/dev/null'
 S 'docker run -d --name old-my -p 13306:3306 -e MYSQL_ROOT_PASSWORD=root-pass-123 -e MYSQL_DATABASE=blog -e MYSQL_USER=doadmin -e MYSQL_PASSWORD=my-old-pass-123 mysql:8.4 >/dev/null'
 # Wait for real queries: both images report "ready" during first-boot initialisation, then restart.
-until S "docker exec old-pg psql -U doadmin -d shop -Atc 'SELECT 1'" >/dev/null 2>&1 && sleep 3 && S "docker exec old-pg psql -U doadmin -d shop -Atc 'SELECT 1'" >/dev/null 2>&1; do sleep 1; done
-until S "docker exec old-my mysql -udoadmin -pmy-old-pass-123 blog -e 'SELECT 1'" >/dev/null 2>&1; do sleep 2; done
+for i in $(seq 1 90); do
+  S "docker exec old-pg psql -U doadmin -d shop -Atc 'SELECT 1'" >/dev/null 2>&1 && sleep 3 && S "docker exec old-pg psql -U doadmin -d shop -Atc 'SELECT 1'" >/dev/null 2>&1 && break
+  [ "$i" = 90 ] && { S 'docker logs old-pg 2>&1 | tail -5'; fail "the old Postgres didn't start"; }
+  sleep 2
+done
+for i in $(seq 1 90); do
+  S "docker exec old-my mysql -udoadmin -pmy-old-pass-123 blog -e 'SELECT 1'" >/dev/null 2>&1 && break
+  [ "$i" = 90 ] && { S 'docker logs old-my 2>&1 | tail -5'; fail "the old MySQL didn't start"; }
+  sleep 2
+done
 S "docker exec old-pg psql -U doadmin -d shop -qc \"CREATE TABLE orders(id serial primary key, total int); INSERT INTO orders(total) SELECT g FROM generate_series(1,500) g; CREATE TABLE users(id serial primary key, email text); INSERT INTO users(email) VALUES ('a@example.com'),('b@example.com');\""
 S "docker exec old-my mysql -uroot -proot-pass-123 blog -e \"CREATE TABLE posts(id int auto_increment primary key, title varchar(50)); INSERT INTO posts(title) VALUES ('one'),('two'),('three'); CREATE TABLE audit(n int); CREATE DEFINER='doadmin'@'%' TRIGGER posts_ai AFTER INSERT ON posts FOR EACH ROW INSERT INTO audit VALUES (NEW.id);\" 2>/dev/null"
 
