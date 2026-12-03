@@ -40,14 +40,19 @@ type fakeServer struct {
 	files   map[string]string
 	scripts []string
 	say     string // printed by every Run
+	fail    string // a Run whose script contains this fails
 }
 
 func (f *fakeServer) Host() string { return f.host }
 func (f *fakeServer) Run(_ context.Context, script string, out io.Writer) error {
 	f.mu.Lock()
 	f.scripts = append(f.scripts, script)
+	fail := f.fail != "" && strings.Contains(script, f.fail)
 	f.mu.Unlock()
 	fmt.Fprintln(out, f.say)
+	if fail {
+		return errors.New("exit status 1")
+	}
 	return nil
 }
 func (f *fakeServer) Upload(_ context.Context, path string, content []byte, _ uint32) error {
@@ -291,6 +296,37 @@ func TestApplyExisting(t *testing.T) {
 	}
 	if out.PreviewURL != "https://acme-shop.203.0.113.5.sslip.io" {
 		t.Errorf("preview %s", out.PreviewURL)
+	}
+}
+
+// An approval covers one successful apply: a failed apply keeps it (apply is safe to run again
+// after a failure), a successful one uses it up, so applying again needs a person again.
+func TestApplyUsesUpItsApproval(t *testing.T) {
+	servers, facts := setup(t)
+	facts["root@203.0.113.5"] = readyFacts(8192)
+	b, err := BuildPlan(context.Background(), Inputs{Source: laravel, Host: "root@203.0.113.5", Server: "apps-1", EnvFile: envFile(t, laravelEnv)}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	id := b.Plan.PlanID
+	if err := state.Approve(id, "someone"); err != nil {
+		t.Fatal(err)
+	}
+	connect("root@203.0.113.5")
+	servers["root@203.0.113.5"].fail = "deploy.sh"
+	env, _ := testEnv()
+	if _, err := Apply(context.Background(), env, b); err == nil {
+		t.Fatal("the deploy was meant to fail")
+	}
+	if !state.Approved(id) {
+		t.Fatal("a failed apply used up the approval: the retry would need a person again")
+	}
+	servers["root@203.0.113.5"].fail = ""
+	if _, err := Apply(context.Background(), env, b); err != nil {
+		t.Fatal(err)
+	}
+	if state.Approved(id) {
+		t.Error("the approval still covers further applies after a successful one")
 	}
 }
 

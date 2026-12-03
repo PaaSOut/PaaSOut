@@ -169,6 +169,9 @@ func Apply(ctx context.Context, e *commands.Env, built *Built) (*Outcome, error)
 	if t.Address != "" {
 		out.PreviewURL = "https://" + p.App + "." + t.Address + ".sslip.io"
 	}
+	// An approval covers one successful apply. A failed apply keeps it, so the retry needs no
+	// one; applying again after success (a redeploy) needs a person again.
+	_ = state.Unapprove(p.PlanID)
 	return out, nil
 }
 

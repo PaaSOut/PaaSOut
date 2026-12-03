@@ -180,7 +180,7 @@ func init() {
 	commands.Register(&commands.Command{
 		Name: "approve", Effect: commands.EffectApprove, CLIOnly: true,
 		Summary:     "Approve a plan as a person, so an agent (or a later apply) may run it",
-		Description: "Shows the plan and records your approval of its plan_id in ~/.paasout/approvals. Not offered over MCP: approval is the step a person keeps. If anything changes, the plan_id changes and needs a new approval.",
+		Description: "Shows the plan and records your approval of its plan_id in ~/.paasout/approvals. Not offered over MCP: approval is the step a person keeps. If anything changes, the plan_id changes and needs a new approval. An approval is used up by a successful apply (or cutover).",
 		Examples:    []commands.Example{{Description: "Approve a plan an agent prepared", CLI: "paasout approve paasout-plan-shop.json"}},
 		Input:       &approveIn{},
 		Run: func(ctx context.Context, e *commands.Env, raw any) (*commands.Result, error) {
@@ -225,7 +225,7 @@ func init() {
 		Name: "apply", Effect: commands.EffectCostsMoney,
 		Summary: "Apply an approved plan: create or prepare the server, upload the app, build and start it",
 		Description: "Recomputes the plan and refuses if anything changed (PLAN_STALE). Needs a person's approval: `paasout approve`, a terminal confirmation, or --yes on the CLI. " +
-			"Safe to run again after a failure. The old platform is never touched.",
+			"Safe to run again after a failure. An approval covers one successful apply: applying the same plan again afterwards needs a new approval. The old platform is never touched.",
 		Examples: []commands.Example{
 			{Description: "Apply, confirming in the terminal", CLI: "paasout apply paasout-plan-shop.json"},
 			{Description: "Apply from CI (a person committed to it)", CLI: "paasout apply paasout-plan-shop.json --yes --events"},
