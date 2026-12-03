@@ -30,9 +30,9 @@ All landing page copy is in the template of `Landing-Page.dc.html`, top to botto
 
 ## Before launch
 
-- Search both pages for `TODO`: the terminal output and the agent conversation are placeholders, to be replaced with a real run (the golden-path test produces one).
-- Add a real Open Graph image at `/og.png` (1200×630); the meta tags already point to it.
-- Point the footer guide links at the real `/migrate/...` routes.
+- The landing page's `paasout plan` output and the agent conversation come from a real run; keep them that way (replace both together if you rerun it).
+- Guide copy must read right for every pair, including "your own server" as the target and "DigitalOcean App Platform" to "DigitalOcean": write "on {{ to }}" or "to {{ to }}", never "a {{ to }} server".
+- Savings figures in the copy (about 38% on Hetzner, about 28% on a DigitalOcean Droplet, Heroku 70% or more) come from `prices.json`; recheck them when prices change.
 
 ## Hosting (Cloudflare Pages)
 
