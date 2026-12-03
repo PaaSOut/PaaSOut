@@ -17,6 +17,7 @@ Without a token, get an App Platform spec with `doctl apps spec get <app-id> > a
 
 Runtimes (`--runtime`): `compose` (default: plain Docker Compose + Caddy), `coolify`, `dokploy`,
 `kamal`, `dokku`. PaaSOut installs the runtime on the server if it isn't there.
+
 Secret values are never in a spec: put them in an env file (KEY=VALUE lines) and pass
 `--env-file`. `paasout export` writes `secrets.env.example` listing every key the app needs.
 
