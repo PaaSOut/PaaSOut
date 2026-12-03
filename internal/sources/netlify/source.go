@@ -12,9 +12,8 @@ import (
 	"github.com/hillelcoren/paasout/internal/sources/gitinfo"
 )
 
-// The vercel package, whose framework tables this source shares, is initialised first, so a
-// repo with both a vercel.json and a netlify.toml keeps resolving to vercel.json (pass the
-// netlify.toml itself to read that).
+// A repo with both a vercel.json and a netlify.toml resolves to vercel.json (the sources
+// package's spec file order; pass the netlify.toml itself to read that).
 func init() {
 	sources.Register(&APISource{})
 	sources.Register(tomlFile{})

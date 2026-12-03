@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 
@@ -118,12 +119,19 @@ func (e *UnknownError) Error() string {
 	return fmt.Sprintf("no source recognises %q", e.Ref)
 }
 
-// specFiles are looked for, in order, when ref is a directory. File sources add theirs with
-// RegisterSpecFile.
-var specFiles = []string{".do/app.yaml", ".do/app.yml", ".do/deploy.template.yaml"}
+// specFiles are looked for, in order, when ref is a directory: the order `paasout docs sources`
+// gives (Go initialises the source packages in import-path order, so registration order can't
+// set it). File sources add theirs with RegisterSpecFile; a file not listed here goes last.
+var specFiles = []string{".do/app.yaml", ".do/app.yml", ".do/deploy.template.yaml",
+	"fly.toml", "railway.json", "railway.toml", "vercel.json", "netlify.toml", "app.json", "heroku.yml", "Procfile",
+	"compose.yaml", "compose.yml", "docker-compose.yaml", "docker-compose.yml", "render.yaml", "render.yml"}
 
 // RegisterSpecFile adds a file name (relative to a repo root) that marks a source's input.
-func RegisterSpecFile(name string) { specFiles = append(specFiles, name) }
+func RegisterSpecFile(name string) {
+	if !slices.Contains(specFiles, name) {
+		specFiles = append(specFiles, name)
+	}
+}
 
 func resolve(ref string) (string, error) {
 	if IsAPIRef(ref) {
