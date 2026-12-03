@@ -1,3 +1,5 @@
+<img src="site/brand/icon-512.png" width="72" alt="PaaSOut">
+
 # PaaSOut
 
 **Get off your PaaS. Keep the app, lose the bill.**

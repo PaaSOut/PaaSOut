@@ -43,3 +43,11 @@ engines), `sitemap.xml`, `robots.txt`, `_headers` (cache rules) and `_redirects`
 Cloudflare Pages settings: build command `python3 site/build.py`, build output directory `site/dist`,
 production branch `main`. Add `paasout.com` as a custom domain (its DNS must be on Cloudflare to
 serve the bare domain).
+
+## Brand
+
+- `icon.svg` (also `brand/icon.svg`): the orange block with the exit arrow, `#FB6C2B` on `#110C09`.
+  PNG sizes in `brand/` (16, 32 for favicons; 180 for Apple touch; 192, 512 for app icons).
+- `brand/logo-light.png`, `brand/logo-dark.png`: the wordmark "PaaS" + "Out" in the orange badge,
+  set in Bricolage Grotesque 800 (as in the page header).
+- `og.png`: the 1200x630 social preview.

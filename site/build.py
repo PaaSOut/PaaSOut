@@ -61,8 +61,9 @@ def main():
     landing = landing.replace('href="Migration-Guide.dc.html">Railway to Vultr', 'href="/migrate/railway-to-vultr/">Railway to Vultr')
     landing = landing.replace('href="Migration-Guide.dc.html"', 'href="/migrate/digitalocean-app-platform-to-hetzner/"')
     write("index.html", landing)
-    for f in ["support.js", "prices.json", "llms.txt"]:
+    for f in ["support.js", "prices.json", "llms.txt", "icon.svg", "og.png"]:
         shutil.copy(os.path.join(SITE, f), os.path.join(DIST, f))
+    shutil.copytree(os.path.join(SITE, "brand"), os.path.join(DIST, "brand"))
 
     template = read("Migration-Guide.dc.html")
     sources = [p for p in prices["platforms"] if p["id"] in SOURCE_SLUGS]
