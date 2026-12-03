@@ -1,0 +1,15 @@
+# An App Platform app as most are written: buildpack (no Dockerfile), a dev Postgres, a health check.
+name: example-node
+region: nyc
+envs:
+  - { key: APP_NAME, value: example-node }
+  - { key: DATABASE_URL, scope: RUN_TIME, value: '${db.DATABASE_URL}' }
+services:
+  - name: web
+    github: { repo: hillelcoren/paasout, branch: main, deploy_on_push: true }
+    source_dir: examples/node-postgres
+    http_port: 8080
+    instance_size_slug: apps-s-1vcpu-0.5gb
+    health_check: { http_path: /healthz }
+databases:
+  - { name: db, engine: PG, version: '16', production: false }

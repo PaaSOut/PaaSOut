@@ -1,0 +1,7 @@
+{
+  "name": "paasout-example-node",
+  "private": true,
+  "engines": { "node": "22.x" },
+  "scripts": { "start": "node server.js" },
+  "dependencies": { "pg": "^8.13.0" }
+}
