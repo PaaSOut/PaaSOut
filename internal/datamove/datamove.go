@@ -76,8 +76,15 @@ func Verify(ctx context.Context, srv Server, name string, src dbenv.Conn, dst ru
 	}
 	r := &Result{Database: name, Engine: src.Engine, From: src.Redacted(), Source: map[string]int64{}, Target: map[string]int64{}}
 	sc := bufio.NewScanner(&buf)
+	dumped := int64(-1) // tables in the source's schema dump (MySQL), -1 if not reported
 	for sc.Scan() {
 		side, rest, ok := strings.Cut(sc.Text(), " ")
+		if ok && side == "DUMP" {
+			if n, err := strconv.ParseInt(strings.TrimSpace(rest), 10, 64); err == nil {
+				dumped = n
+			}
+			continue
+		}
 		if !ok || (side != "SRC" && side != "DST") {
 			continue
 		}
@@ -92,6 +99,9 @@ func Verify(ctx context.Context, srv Server, name string, src dbenv.Conn, dst ru
 		} else {
 			r.Target[table] = count
 		}
+	}
+	if dumped > 0 && len(r.Source) == 0 {
+		return nil, fmt.Errorf("counting rows in %s failed: the old database's schema has %d table(s) but none were listed", name, dumped)
 	}
 	tables := map[string]bool{}
 	for t := range r.Source {
@@ -183,7 +193,13 @@ count SRC src; count DST dst`
 	default:
 		// The backticks quoting the table name are escaped: inside double quotes the shell would
 		// run them as a command substitution.
-		return env, `count() { # side host port user pw db
+		// pipefail: a table listing that fails must fail the count, not read as "no tables".
+		// DUMP is how many tables the source's schema dump has, so a listing that comes back
+		// empty without an error can't pass as an empty database either.
+		return env, `set -eo pipefail
+n=$(MYSQL_PWD="$SPW" mysqldump -h"$SH" -P"$SP" -u"$SU" --no-data --skip-triggers --set-gtid-purged=OFF --no-tablespaces "$SDB" | { grep -c '^CREATE TABLE' || true; })
+echo "DUMP $n"
+count() { # side host port user pw db
   MYSQL_PWD="$5" mysql -N -B -h"$2" -P"$3" -u"$4" -e "SELECT table_name FROM information_schema.tables WHERE table_schema='$6' AND table_type='BASE TABLE' ORDER BY 1" | while read -r t; do
     echo "$1 $t $(MYSQL_PWD="$5" mysql -N -B -h"$2" -P"$3" -u"$4" "$6" -e "SELECT COUNT(*) FROM \` + "`" + `$t\` + "`" + `")"
   done

@@ -22,15 +22,43 @@ func TestMySQLCountScript(t *testing.T) {
 	}
 	env, script := countScript(dbenv.Conn{Engine: model.EngineMySQL, Host: "old", Port: "3306", User: "u", Password: "p", Database: "blog"},
 		runtimes.DBEndpoint{Engine: model.EngineMySQL, Host: "new", Port: "3306", User: "root", Password: "r", Database: "app"})
+	dump := "mysqldump() { printf 'CREATE TABLE `posts` (\\n  id int\\n);\\n'; }\n"
 	stub := "mysql() { case \"$*\" in *information_schema*) printf 'posts\\n' ;; *'FROM `posts`'*) echo 3 ;; *) return 1 ;; esac; }\n"
-	cmd := exec.Command("bash", "-c", stub+script)
-	cmd.Env = os.Environ()
-	for k, v := range env {
-		cmd.Env = append(cmd.Env, k+"="+v)
+	run := func(stubs string) (string, error) {
+		cmd := exec.Command("bash", "-c", stubs+script)
+		cmd.Env = os.Environ()
+		for k, v := range env {
+			cmd.Env = append(cmd.Env, k+"="+v)
+		}
+		out, err := cmd.CombinedOutput()
+		return string(out), err
 	}
-	out, err := cmd.CombinedOutput()
-	if err != nil || string(out) != "SRC posts 3\nDST posts 3\n" {
+	out, err := run(dump + stub)
+	if err != nil || out != "DUMP 1\nSRC posts 3\nDST posts 3\n" {
 		t.Fatalf("%v\n%s", err, out)
+	}
+	// A table listing that fails must fail the count, not come back as "no tables".
+	failing := "mysql() { case \"$*\" in *information_schema*) echo 'ERROR 1045 (28000): Access denied' >&2; return 1 ;; *) echo 3 ;; esac; }\n"
+	if out, err := run(dump + failing); err == nil {
+		t.Errorf("a failed table listing passed:\n%s", out)
+	}
+	// So must a schema dump that fails.
+	if out, err := run("mysqldump() { return 2; }\n" + stub); err == nil {
+		t.Errorf("a failed schema dump passed:\n%s", out)
+	}
+}
+
+// A source that lists no tables although its dump has some: the listing went wrong, and an
+// empty copy must never pass as a match.
+func TestVerifyRefusesNoSourceTablesWithADump(t *testing.T) {
+	src := dbenv.Conn{Engine: model.EngineMySQL, Host: "old", Port: "3306", Database: "blog"}
+	dst := runtimes.DBEndpoint{Engine: model.EngineMySQL, Network: "n", Host: "new", Port: "3306", Database: "app"}
+	if r, err := Verify(context.Background(), countServer{"DUMP 2\n"}, "db", src, dst); err == nil {
+		t.Errorf("no tables listed but the dump has 2: %+v", r)
+	}
+	// A database that's really empty is fine.
+	if r, err := Verify(context.Background(), countServer{"DUMP 0\n"}, "db", src, dst); err != nil || !r.OK() || r.Tables != 0 {
+		t.Errorf("empty database: %+v %v", r, err)
 	}
 }
 
