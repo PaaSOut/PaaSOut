@@ -53,3 +53,41 @@ func TestDatabaseImagesExact(t *testing.T) {
 		}
 	}
 }
+
+// ${{svc.RAILWAY_PUBLIC_DOMAIN}} is ${APP_DOMAIN} only for the service that serves it; another
+// public service's is its own custom domain, and one with no custom domain stays a Railway value.
+func TestPublicDomainReferences(t *testing.T) {
+	refs := map[string]string{
+		"WEB_HOST":   "${{web.RAILWAY_PUBLIC_DOMAIN}}",
+		"API_HOST":   "${{api.RAILWAY_PUBLIC_DOMAIN}}",
+		"ADMIN_HOST": "${{admin.RAILWAY_PUBLIC_DOMAIN}}",
+	}
+	app := translate(
+		repoService("web", &Domains{Custom: []string{"shop.acme.test"}}, refs),
+		repoService("api", &Domains{Custom: []string{"api.acme.test"}}, nil),
+		repoService("admin", &Domains{Railway: []string{"admin-production.up.railway.app"}}, nil),
+	)
+	env := envOf(app, "web")
+	if e := env["WEB_HOST"]; e.Value != "${APP_DOMAIN}" || e.Secret {
+		t.Errorf("WEB_HOST: %+v", e)
+	}
+	if e := env["API_HOST"]; e.Value != "api.acme.test" || e.Secret || len(e.Bindings) != 0 {
+		t.Errorf("API_HOST must be api's own domain: %+v", e)
+	}
+	if e := env["ADMIN_HOST"]; !e.Secret || !e.FromSource || e.Value != "" {
+		t.Errorf("ADMIN_HOST must stay a Railway value: %+v", e)
+	}
+
+	// One public service serves every host, the preview URL included.
+	app = translate(repoService("web", &Domains{Railway: []string{"web.up.railway.app"}}, map[string]string{"HOST": "${{RAILWAY_PUBLIC_DOMAIN}}"}),
+		repoService("worker", nil, map[string]string{"WEB_HOST": "${{web.RAILWAY_PUBLIC_DOMAIN}}", "SELF": "${{worker.RAILWAY_PUBLIC_DOMAIN}}"}))
+	if e := envOf(app, "web")["HOST"]; e.Value != "${APP_DOMAIN}" {
+		t.Errorf("HOST: %+v", e)
+	}
+	if e := envOf(app, "worker")["WEB_HOST"]; e.Value != "${APP_DOMAIN}" {
+		t.Errorf("worker WEB_HOST: %+v", e)
+	}
+	if e := envOf(app, "worker")["SELF"]; !e.FromSource || e.Value != "" {
+		t.Errorf("a private service's public domain isn't the app's: %+v", e)
+	}
+}

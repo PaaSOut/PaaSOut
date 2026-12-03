@@ -74,6 +74,10 @@ type translator struct {
 	comps  map[string]string          // Railway service name -> component name
 	ports  map[string]int             // Railway service name -> HTTP port
 	hashes map[string]map[[32]byte]bool
+	// siteOwner is the Railway service that serves ${APP_DOMAIN} on the target; custom holds
+	// every other public service's custom domains.
+	siteOwner string
+	custom    map[string][]string
 }
 
 // Translate maps a snapshot to the canonical model. Every variable is a secret the source can
@@ -108,10 +112,25 @@ func Translate(snap *Snapshot, ref string) *model.App {
 	// Public services (with a domain) first: with no routes, the first one serves the site.
 	sort.SliceStable(apps, func(i, j int) bool { return public(apps[i]) && !public(apps[j]) })
 	publicCount := 0
+	firstPublic, primaryOwner := "", ""
+	t.custom = map[string][]string{}
 	for _, s := range apps {
 		if public(s) && s.Instance.CronSchedule == "" {
 			publicCount++
+			t.custom[s.Name] = s.Domains.Custom
+			if firstPublic == "" {
+				firstPublic = s.Name
+			}
+			if primaryOwner == "" && len(s.Domains.Custom) > 0 {
+				primaryOwner = s.Name // its first custom domain becomes the primary domain
+			}
 		}
+	}
+	// With one public service (or none with a custom domain) there are no routes and the first
+	// serves every host; otherwise the primary domain's service serves APP_DOMAIN.
+	t.siteOwner = firstPublic
+	if publicCount > 1 && primaryOwner != "" {
+		t.siteOwner = primaryOwner
 	}
 	var ids []string
 	for _, s := range apps {
@@ -325,8 +344,10 @@ func (t *translator) bind(s ServiceData, v string) (string, bool) {
 		switch {
 		case field == "RAILWAY_GIT_COMMIT_SHA":
 			return "${_self.COMMIT_HASH}"
-		case field == "RAILWAY_PUBLIC_DOMAIN" && t.comps[obj] != "":
+		case field == "RAILWAY_PUBLIC_DOMAIN" && obj == t.siteOwner && obj != "":
 			return "${APP_DOMAIN}"
+		case field == "RAILWAY_PUBLIC_DOMAIN" && len(t.custom[obj]) > 0:
+			return t.custom[obj][0] // another public service answers on its own domain
 		case t.dbs[obj] != nil:
 			if f, known := dbFields[field]; known {
 				return "${" + t.dbs[obj].Name + "." + f + "}"
