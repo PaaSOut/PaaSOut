@@ -61,6 +61,7 @@ func TestHerokuRules(t *testing.T) {
 		{"heroku-postdeploy-once", web, Warning},
 		{"heroku-addons", web, Warning},
 		{"heroku-optional-env", web, Info},
+		{"heroku-scaled-to-zero", web, Info},
 		{"heroku-repo-unknown", docker, Blocker},
 		{"heroku-release-phase", docker, Info},
 		{"heroku-eco-sleep", liveFs, Info},
@@ -73,7 +74,7 @@ func TestHerokuRules(t *testing.T) {
 		}
 	}
 	for _, r := range []string{"heroku-repo-unknown", "heroku-release-phase", "heroku-data-addons", "heroku-scheduler", "heroku-eco-sleep",
-		"heroku-platform-vars", "heroku-postdeploy-once", "heroku-addons", "heroku-container-stack", "heroku-optional-env"} {
+		"heroku-platform-vars", "heroku-postdeploy-once", "heroku-addons", "heroku-container-stack", "heroku-optional-env", "heroku-scaled-to-zero"} {
 		if _, ok := plainFs[r]; ok {
 			t.Errorf("%s fired on a plain Heroku app", r)
 		}

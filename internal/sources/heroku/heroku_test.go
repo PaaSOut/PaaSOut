@@ -93,7 +93,7 @@ func TestAPIContract(t *testing.T) {
 	if r := app.Component("release"); r == nil || r.Trigger != model.TriggerPreDeploy || r.Command != "bin/rails db:migrate" {
 		t.Errorf("release phase from the slug's process_types: %+v", r)
 	}
-	if app.Component("console") != nil {
+	if app.Component("console") != nil || app.Extra["scaled_to_zero"] != "console" {
 		t.Error("a process type scaled to 0 must be left out")
 	}
 	if got := strings.Join(app.SecretNames(), ","); got != "DATABASE_URL,PAPERTRAIL_API_TOKEN,RAILS_ENV,REDIS_URL,SECRET_KEY_BASE" {

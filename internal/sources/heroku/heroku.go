@@ -155,7 +155,7 @@ type process struct {
 
 // components turns process types into components: web is a service on $PORT, release is the
 // pre-deploy job, everything else is a worker. Process types scaled to 0 are left out and
-// listed in Unmapped.
+// listed in Extra["scaled_to_zero"].
 func components(app *model.App, procs []process) {
 	sort.SliceStable(procs, func(i, j int) bool { return rank(procs[i].Type) < rank(procs[j].Type) })
 	for _, p := range procs {
@@ -170,7 +170,7 @@ func components(app *model.App, procs []process) {
 		}
 		if c.Kind != model.KindJob {
 			if p.Quantity == 0 {
-				app.Unmapped = append(app.Unmapped, "formation."+p.Type+" (scaled to 0 on Heroku, not migrated)")
+				app.Extra["scaled_to_zero"] = appendList(app.Extra["scaled_to_zero"], p.Type)
 				continue
 			}
 			c.Instances = p.Quantity

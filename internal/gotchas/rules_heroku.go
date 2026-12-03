@@ -24,6 +24,18 @@ func init() {
 	register(Rule{ID: "heroku-addons", Title: "Other Heroku add-ons", Sources: on, Check: checkHerokuAddons})
 	register(Rule{ID: "heroku-container-stack", Title: "heroku.yml isn't readable from the API", Sources: on, Check: checkHerokuContainer})
 	register(Rule{ID: "heroku-optional-env", Title: "Optional app.json variables", Sources: on, Check: checkHerokuOptional})
+	register(Rule{ID: "heroku-scaled-to-zero", Title: "Process types scaled to 0", Sources: on, Check: checkHerokuScaledToZero})
+}
+
+func checkHerokuScaledToZero(in Input) []Finding {
+	list := in.App.Extra["scaled_to_zero"]
+	if list == "" {
+		return nil
+	}
+	return []Finding{{Severity: Info, Components: strings.Split(list, ","),
+		Detail: "These process types were scaled to 0 on Heroku (" + strings.ReplaceAll(list, ",", ", ") + "), so they aren't migrated: nothing on the server runs them.",
+		Fix:    "If one runs on demand (a console, a one-off task), run it in a fresh container: `docker compose run --rm web <command>` in the app's directory.",
+	}}
 }
 
 func checkHerokuRepo(in Input) []Finding {
