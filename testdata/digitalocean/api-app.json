@@ -1,0 +1,61 @@
+{
+  "app": {
+    "id": "4f6c71e2-1e90-4762-9fee-6cc4a0a9f2cf",
+    "owner_uuid": "ff36cbc6-0000-4000-8000-0123456789ab",
+    "default_ingress": "https://acme-live-x7k2p.ondigitalocean.app",
+    "live_url": "https://shop.example.com",
+    "live_url_base": "https://shop.example.com",
+    "live_domain": "shop.example.com",
+    "created_at": "2025-03-01T10:00:00Z",
+    "updated_at": "2025-06-01T10:00:00Z",
+    "tier_slug": "professional",
+    "region": {
+      "slug": "nyc",
+      "label": "New York",
+      "flag": "usa",
+      "continent": "North America",
+      "data_centers": ["nyc1", "nyc3"]
+    },
+    "spec": {
+      "name": "acme-live",
+      "region": "nyc",
+      "envs": [
+        {"key": "APP_ENV", "value": "production", "scope": "RUN_AND_BUILD_TIME"},
+        {"key": "APP_KEY", "value": "EV[1:c2VjcmV0:bm90LWEtcmVhbC1zZWNyZXQ=]", "scope": "RUN_TIME", "type": "SECRET"},
+        {"key": "CONSOLE_ONLY_FLAG", "value": "on", "scope": "RUN_TIME"}
+      ],
+      "services": [
+        {
+          "name": "web",
+          "github": {"repo": "acme/live", "branch": "main", "deploy_on_push": true},
+          "dockerfile_path": "Dockerfile",
+          "http_port": 8080,
+          "instance_size_slug": "apps-s-1vcpu-1gb",
+          "instance_count": 1,
+          "health_check": {"http_path": "/up"},
+          "envs": [
+            {"key": "DB_PASSWORD", "value": "EV[1:ZGJwYXNz:b3RoZXItc2VjcmV0]", "scope": "RUN_TIME", "type": "SECRET"}
+          ]
+        }
+      ],
+      "workers": [
+        {
+          "name": "queue",
+          "github": {"repo": "acme/live", "branch": "main", "deploy_on_push": true},
+          "dockerfile_path": "Dockerfile",
+          "run_command": "php artisan queue:work",
+          "instance_size_slug": "apps-s-1vcpu-0.5gb",
+          "instance_count": 1
+        }
+      ],
+      "domains": [
+        {"domain": "acme-live-x7k2p.ondigitalocean.app", "type": "DEFAULT"},
+        {"domain": "shop.example.com", "type": "PRIMARY", "zone": "example.com"}
+      ],
+      "vpc": {"id": "c22d8f48-4bc4-49f5-8ca0-58e7164427ac"},
+      "ingress": {
+        "rules": [{"match": {"path": {"prefix": "/"}}, "component": {"name": "web"}}]
+      }
+    }
+  }
+}

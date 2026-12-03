@@ -1,5 +1,5 @@
 // Package digitalocean reads DigitalOcean App Platform apps: from an app spec file
-// (.do/app.yaml) now, and from the DO API (same structure, as JSON) later.
+// (.do/app.yaml) and from the App Platform API (do:<app>; the same structure, as JSON).
 package digitalocean
 
 // The structs mirror the App Platform spec (https://docs.digitalocean.com/products/app-platform/reference/app-spec/).

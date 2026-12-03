@@ -5,6 +5,7 @@ import (
 	"context"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 
 	"github.com/hillelcoren/paasout/internal/model"
@@ -30,8 +31,11 @@ func (specFile) Match(ref string) bool {
 	if ext != ".yaml" && ext != ".yml" && ext != ".json" {
 		return false
 	}
+	if b := strings.ToLower(filepath.Base(ref)); b == "render.yaml" || b == "render.yml" {
+		return false // a Render Blueprint also has services:
+	}
 	data, err := os.ReadFile(ref)
-	if err != nil {
+	if err != nil || renderTypeRe.Match(data) {
 		return false
 	}
 	// An App Platform spec has a top-level name plus one of the component lists.
@@ -42,6 +46,9 @@ func (specFile) Match(ref string) bool {
 	}
 	return false
 }
+
+// renderTypeRe matches a Render Blueprint service type line, which App Platform specs never have.
+var renderTypeRe = regexp.MustCompile(`(?m)^\s*-?\s*type:\s*["']?(web|pserv|worker|cron|keyvalue|redis)["']?\s*$`)
 
 func (specFile) Load(_ context.Context, ref string) (*model.App, error) {
 	data, err := os.ReadFile(ref)
