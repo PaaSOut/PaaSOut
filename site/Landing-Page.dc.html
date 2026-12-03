@@ -858,7 +858,8 @@ class Component extends DCLogic {
       // File storage (Spaces, S3, R2) stays where it is: the same on both sides of the receipt.
       storageCost = s.storage ? (p.storage_price || 0) : 0;
       current = webCost + workerCost + dbCost + storageCost;
-      need = sized(s.web * s.webSize + s.workers * s.workerSize);
+      // A moved database runs on the server: plan allows 512 MB for each (Postgres; MySQL gets 768 MB).
+      need = sized(s.web * s.webSize + s.workers * s.workerSize + (s.moveDb ? s.dbs * 512 : 0));
       keptDb = s.moveDb ? 0 : dbCost;
     }
     const gb = mb => (mb >= 1024 ? Math.round(mb / 102.4) / 10 + ' GB' : mb + ' MB');
