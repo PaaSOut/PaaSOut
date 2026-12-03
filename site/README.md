@@ -66,11 +66,24 @@ After changing a command, a flag or a gotcha rule, regenerate them and commit:
   the green arrow icon, then "PaaS" in ink and "Out" in green, in IBM Plex Sans 700 (as in the page header).
 - `og.png`: the 1200x630 social preview.
 - `brand/logos/*.svg`: other companies' marks for the landing page's "Will it work for my app?"
-  grid, unmodified from [Simple Icons](https://simpleicons.org) 16.39.0
+  grid, mostly unmodified from [Simple Icons](https://simpleicons.org) 16.39.0
   (`https://cdn.jsdelivr.net/npm/simple-icons@16.39.0/icons/<slug>.svg`). The SVG files are CC0;
   the trademarks belong to their owners. The page inlines the same paths with `fill="currentColor"`
-  so they render monochrome in our palette. Only use marks Simple Icons ships (it has none for
-  Heroku, Dokploy, Kamal, Dokku or Lightsail, so those show their name as text); never draw one.
+  so they render monochrome in our palette. Use marks Simple Icons ships, or the project's own
+  SVG when its terms allow it; never draw or trace one. Simple Icons has none for Heroku, Dokploy,
+  Kamal, Dokku or Lightsail. Two come from the projects themselves, made one colour
+  (`currentColor`) with their shapes kept, each file saying where it came from:
+  - `dokploy.svg`: [Dokploy's repo](https://github.com/Dokploy/dokploy/blob/canary/apps/dokploy/public/logo.svg),
+    Apache-2.0 per its [LICENSE.MD](https://github.com/Dokploy/dokploy/blob/canary/LICENSE.MD) (only
+    `/proprietary` folders are under another license). No brand guidelines; its
+    [terms](https://dokploy.com/terms-of-service) grant no trademark rights but don't bar naming it.
+  - `dokku.svg`: [Dokku's repo](https://github.com/dokku/dokku/blob/master/docs/assets/dokku-logo.svg)
+    (the file dokku.com uses), [MIT](https://github.com/dokku/dokku/blob/master/LICENSE), no trademark
+    note. The colour boundaries (hat against whale, face lines) are cut-out masks.
+  Heroku, Kamal and Lightsail stay text-only: their owners ask for permission before logo use
+  (for Kamal, [37signals' terms](https://37signals.com/policies/terms) item 4 and its
+  [brand guidelines](https://github.com/basecamp/api/blob/master/sections/brand_guidelines.md);
+  Kamal's only mark is its site favicon).
   Frame them as compatibility ("From", "Runs on", "Onto", "Works with"), never as partners,
   customers or endorsements, and keep the trademark line in the footer.
 
