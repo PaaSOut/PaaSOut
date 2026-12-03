@@ -1,9 +1,10 @@
 # Runtimes: what the app runs on afterwards
 
-A runtime is the software on the server that builds, runs and routes your app. Pick one with `--runtime` on `plan` (and `export`); `paasout targets` lists them. Every runtime
-keeps the app's `paasout.json` in `/opt/paasout/apps/<app>` so later plans see every app on the
-server, whatever deployed it. One server runs one runtime that owns ports 80/443: a plan
-refuses to put Compose next to Coolify, Coolify next to Dokploy, and so on.
+A runtime is the software on the server that builds, runs and routes your app. Pick one with
+`--runtime` on `plan` (and `export`); `paasout targets` lists them. Every runtime keeps the app's
+`paasout.json` in `/opt/paasout/apps/<app>` so later plans see every app on the server, whatever
+deployed it. One server runs one runtime that owns ports 80/443: a plan refuses to put Compose next
+to Coolify, Coolify next to Dokploy, and so on.
 
 | | compose | coolify | dokploy | dokku | kamal |
 |---|---|---|---|---|---|
@@ -70,7 +71,8 @@ What the plan does:
   once: Coolify > Keys & Tokens > API tokens > create, then `COOLIFY_API_TOKEN=...` in the env
   file.
 - **Blockers**: the compose runtime's shared Caddy (its edge), Dokploy, Dokku or Kamal on the
-  server, or something else on ports 80/443 when Coolify isn't installed. A warning under 2 GB of memory.
+  server, or something else on ports 80/443 when Coolify isn't installed. A warning under 2 GB of
+  memory.
 
 What the deploy creates (found by name the next time, so re-running updates, never duplicates):
 
@@ -215,9 +217,9 @@ from a laptop or CI later.
   deploy.sh writes the real one (0600) from secrets.env, generated passwords and values built from
   them; it never leaves the server.
 - **Jobs**: pre-deploy jobs run in `.kamal/hooks/pre-deploy` with
-  `kamal app exec --version $KAMAL_VERSION` (a new container of the new version; a failure
-  stops the deploy). On the first deploy Kamal hasn't written the app's env file yet, so they
-  run from the post-deploy hook that once. Scheduled jobs: `/etc/cron.d/paasout-<app>` runs `bin/kamal app exec`.
+  `kamal app exec --version $KAMAL_VERSION` (a new container of the new version; a failure stops the
+  deploy). On the first deploy Kamal hasn't written the app's env file yet, so they run from the
+  post-deploy hook that once. Scheduled jobs: `/etc/cron.d/paasout-<app>` runs `bin/kamal app exec`.
 - **Dev databases**: accessories (postgres/mysql/redis/valkey) with a data directory, booted once by
   `kamal setup`; passwords generated on the server and passed as aliased secrets.
 - **Not carried over** (`NOT-MIGRATED.md`, plan warning): static sites, components built from a

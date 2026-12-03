@@ -17,17 +17,16 @@ engine, whether it's a managed database or a dev database, and whether it moves.
 ## Keep the database where it is (default)
 
 With `--databases attach`, the default, a managed database stays where it is and the new server
-connects to it. Put its connection values in
-your env file and add the server to the database's trusted sources (or put the server in the same
-VPC: an App Platform app moving to a new DigitalOcean droplet joins the app's VPC by default,
-`paasout docs servers`). Nothing is copied.
+connects to it. Put its connection values in your env file and add the server to the database's
+trusted sources (or put the server in the same VPC: an App Platform app moving to a new DigitalOcean
+droplet joins the app's VPC by default, `paasout docs servers`). Nothing is copied.
 
 ## Move the database to the server
 
-With `--databases move`, PaaSOut recreates Postgres, MySQL, Redis and Valkey on the server, points the app at them, and
-copies the data of Postgres and MySQL (Redis and Valkey start empty: they usually hold cache or
-queue entries, so let queued jobs drain on the old platform before cutover). Other engines (a
-managed MongoDB, say) stay attached. Every runtime can do it.
+With `--databases move`, PaaSOut recreates Postgres, MySQL, Redis and Valkey on the server, points
+the app at them, and copies the data of Postgres and MySQL (Redis and Valkey start empty: they
+usually hold cache or queue entries, so let queued jobs drain on the old platform before cutover).
+Other engines (a managed MongoDB, say) stay attached. Every runtime can do it.
 
 To move some and keep others, add `--keep NAME` for each database that stays:
 `--databases move --keep cache` moves every database except `cache`, which stays attached (its
@@ -47,9 +46,9 @@ neither. A dev database can't be kept: it lives inside the app on the platform. 
    The old app keeps running and writing; small differences are expected here.
 3. Check the app on its preview URL, with real data.
 4. Stop the old app's writes (maintenance mode, or scale it to zero).
-5. `paasout approve <plan-file> --cutover`, then `paasout cutover <plan-file>`: the **final copy** replaces
-   the test copy; cutover refuses to finish unless every table's row count matches exactly; the
-   app restarts on the copied data. The result lists the DNS records to change.
+5. `paasout approve <plan-file> --cutover`, then `paasout cutover <plan-file>`: the **final copy**
+   replaces the test copy; cutover refuses to finish unless every table's row count matches exactly;
+   the app restarts on the copied data. The result lists the DNS records to change.
 6. Change DNS. `paasout verify <app> --server <name>` tells you when it points at the server.
 
 Example:

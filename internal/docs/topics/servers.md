@@ -107,12 +107,12 @@ second one.
 `~/.ssh/config`. The user must be root or have passwordless sudo. For a non-standard port or a
 particular key, set `PAASOUT_SSH_OPTIONS` (for example `-p 2222 -i ~/.ssh/deploy_key`).
 
-The plan inspects it read-only first: OS and CPU, RAM (total and available), free disk, Docker
-and the Compose plugin, git/curl/openssl, what listens on ports 80 and 443, running containers,
-which runtimes are installed (PaaSOut's compose edge, Coolify, Dokploy, Dokku, kamal-proxy) and the apps
-PaaSOut already deployed there. Apply then installs Docker and the Compose plugin
-(get.docker.com) and git, curl and openssl if they're missing. It doesn't add a firewall, swap or
-any security setting.
+The plan inspects it read-only first: OS and CPU, RAM (total and available), free disk, Docker and
+the Compose plugin, git/curl/openssl, what listens on ports 80 and 443, running containers, which
+runtimes are installed (PaaSOut's compose edge, Coolify, Dokploy, Dokku, kamal-proxy) and the apps
+PaaSOut already deployed there. Apply then installs Docker and the Compose plugin (get.docker.com)
+and git, curl and openssl if they're missing. It doesn't add a firewall, swap or any security
+setting.
 
 PaaSOut never changes security settings on a server it didn't create. The plan and
 `paasout servers inspect` report them instead, with the commands to change each.
