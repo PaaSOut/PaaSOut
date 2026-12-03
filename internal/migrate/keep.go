@@ -311,11 +311,17 @@ func split(app *model.App, keep map[string]bool) *Kept {
 			urls[c.Name] = u
 		}
 	}
+	// Only kept components: a kept database's ${name.*} variables are handled like any database
+	// that stays where it is (the env file supplies its connection values).
+	keptComps := map[string]bool{}
+	for _, c := range k.Components {
+		keptComps[c.Name] = true
+	}
 	var resolved, ask, private []string
 	fix := func(env []model.EnvVar) {
 		for i := range env {
 			e := &env[i]
-			r, a, p := rewriteKeptRefs(e, keep, k.Components, urls)
+			r, a, p := rewriteKeptRefs(e, keptComps, k.Components, urls)
 			resolved, ask, private = append(resolved, r...), append(ask, a...), append(private, p...)
 		}
 	}

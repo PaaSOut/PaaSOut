@@ -351,3 +351,20 @@ func TestPlacementWithoutKeep(t *testing.T) {
 		t.Error("platform titles")
 	}
 }
+
+// A kept database isn't a kept component: its ${name.*} variables are a database that stays
+// where it is (connection values from the env file), not a private address of a component.
+func TestKeptDatabaseIsNotAPrivateComponent(t *testing.T) {
+	b := partsPlan(t, Inputs{Databases: "move", Keep: []string{"docs", "reports"}})
+	if g := finding(b.Plan.Gotchas, "kept-private-address"); g != nil && strings.Contains(g.Detail, "REPORTS_URL") {
+		t.Errorf("the kept reports database is called a component's private address: %+v", g)
+	}
+	if len(b.Plan.MissingSecrets) != 0 {
+		t.Errorf("REPORTS_URL is in the env file, nothing should be missing: %v", b.Plan.MissingSecrets)
+	}
+	for _, c := range b.Plan.DataCopies {
+		if c.Database == "reports" {
+			t.Errorf("the kept reports database is copied: %+v", c)
+		}
+	}
+}
