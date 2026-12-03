@@ -26,3 +26,13 @@ func TestGitTokenOnlyForGitHub(t *testing.T) {
 		t.Errorf("the token's header must be scoped to github.com:\n%s", d)
 	}
 }
+
+// Finding: .kamal/secrets was created with deploy.sh's umask 022 and chmodded afterwards.
+func TestKamalSecretsCreatedPrivate(t *testing.T) {
+	d := file(t, generate(t, "laravel-multi.yaml"), "deploy.sh")
+	for _, l := range strings.Split(d, "\n") {
+		if strings.Contains(l, "> .kamal/secrets") && !strings.Contains(l, "umask 077") {
+			t.Errorf("the secrets file is created with the default umask: %s", l)
+		}
+	}
+}

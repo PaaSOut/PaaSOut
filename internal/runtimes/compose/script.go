@@ -141,7 +141,7 @@ func (g *gen) deployScript() string {
 		}
 	}
 	w("# Promote the release: later `docker compose` commands and cron jobs use it from now on.")
-	w(`{ cat generated.env; echo "PAASOUT_TAG=$TAG"; echo "PAASOUT_COMMIT=$PAASOUT_COMMIT"; echo "PAASOUT_PREVIEW_URL=$PAASOUT_PREVIEW_URL"; echo "PAASOUT_PREVIEW_DOMAIN=$PAASOUT_PREVIEW_DOMAIN"; } > .env`)
+	w(`( umask 077; { cat generated.env; echo "PAASOUT_TAG=$TAG"; echo "PAASOUT_COMMIT=$PAASOUT_COMMIT"; echo "PAASOUT_PREVIEW_URL=$PAASOUT_PREVIEW_URL"; echo "PAASOUT_PREVIEW_DOMAIN=$PAASOUT_PREVIEW_DOMAIN"; } > .env )`)
 	w("chmod 600 .env")
 	w("# Keep this release's compose file: a later failed deploy rolls back to it, with its image.")
 	w("mkdir -p release && cp compose.yml release/compose.yml")

@@ -265,7 +265,7 @@ func (g *gen) writeEnv(w func(string, ...any)) {
 		w("else")
 		w("  # an older Dokku without config:import: the values go in a 0600 file only Dokku reads,")
 		w("  # passed to the app's containers by Docker (not visible in `dokku config`).")
-		w(`  secret_env docker > %s.new`, EnvFile(g.name))
+		w(`  ( umask 077; secret_env docker > %s.new )`, EnvFile(g.name))
 		w(`  chown dokku:dokku %s.new && chmod 600 %s.new && mv %s.new %s`, EnvFile(g.name), EnvFile(g.name), EnvFile(g.name), EnvFile(g.name))
 		w(`  dokku docker-options:list "$APP" --phase deploy 2>/dev/null | grep -qF -- "--env-file %s" || dokku docker-options:add "$APP" deploy,run "--env-file %s" >/dev/null`, EnvFile(g.name), EnvFile(g.name))
 		w("fi")

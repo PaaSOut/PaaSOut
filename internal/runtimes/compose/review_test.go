@@ -96,6 +96,17 @@ func TestStaticSiteBuildKnowsItsCommit(t *testing.T) {
 	}
 }
 
+// Finding: secret files (.env with the database passwords) were created with the default umask
+// and chmodded afterwards.
+func TestEnvFileCreatedPrivate(t *testing.T) {
+	d := file(t, generate(t, "node-buildpack.yaml"), "deploy.sh")
+	for _, l := range strings.Split(d, "\n") {
+		if strings.Contains(l, "> .env") && !strings.Contains(l, "umask 077") {
+			t.Errorf(".env is created with the default umask: %s", l)
+		}
+	}
+}
+
 type localServer struct{ path string }
 
 func (s localServer) Run(_ context.Context, script string, out io.Writer) error {

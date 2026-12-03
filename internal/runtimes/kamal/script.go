@@ -201,7 +201,7 @@ func (g *gen) deployScript() string {
 	w("")
 	w("# .kamal/secrets with the values (0600): generated passwords, your secrets, and values built")
 	w("# from them (dotenv ${VAR} references). Kamal reads it; it never leaves this server.")
-	w(`mkdir -p .kamal && { echo "# Written by deploy.sh; do not commit."; cat generated.env secrets.env secrets.derived; } > .kamal/secrets.new`)
+	w(`mkdir -p .kamal && ( umask 077; { echo "# Written by deploy.sh; do not commit."; cat generated.env secrets.env secrets.derived; } > .kamal/secrets.new )`)
 	w(`chmod 600 .kamal/secrets.new && mv .kamal/secrets.new .kamal/secrets`)
 	w(`FIRST=""; [ -f %s ] || FIRST=1`, EnvFile(g.name, g.primary()))
 	w(`log "deploying $APP $COMMIT with Kamal (kamal setup)"`)
