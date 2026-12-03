@@ -329,9 +329,10 @@ func (t *translator) env(s ServiceData) []model.EnvVar {
 
 // bind rewrites a value made only of references PaaSOut can resolve on the server, e.g.
 // ${{Postgres.DATABASE_URL}} -> ${postgres.DATABASE_URL}. ok=false when the value has no
-// references or one that can't be mapped (it's then read from Railway at apply time).
+// references, one that can't be mapped, or a literal credential around them (it's then a secret
+// read from Railway at apply time, never a plain value).
 func (t *translator) bind(s ServiceData, v string) (string, bool) {
-	if !strings.Contains(v, "${{") {
+	if !strings.Contains(v, "${{") || literalCredential(v) {
 		return "", false
 	}
 	ok := true
@@ -367,6 +368,28 @@ func (t *translator) bind(s ServiceData, v string) (string, bool) {
 		return "", false
 	}
 	return out, true
+}
+
+var (
+	// userinfoRe finds user:password@ (the password group may hold references).
+	userinfoRe = regexp.MustCompile(`([^\s/@:]*):([^\s/@]*)@`)
+	// credParamRe finds a credential in a query string.
+	credParamRe = regexp.MustCompile(`(?i)[?&;](?:password|passwd|pass|pwd|secret|token|access_token|auth|key|api_key|apikey)=([^&;#\s]*)`)
+)
+
+// literalCredential reports whether the text outside a value's references carries a credential:
+// a password in a URL's userinfo or a credential query parameter that isn't itself a reference.
+func literalCredential(v string) bool {
+	const ref = "\x00"
+	masked := refRe.ReplaceAllString(v, ref)
+	for _, re := range []*regexp.Regexp{userinfoRe, credParamRe} {
+		for _, m := range re.FindAllStringSubmatch(masked, -1) {
+			if strings.ReplaceAll(m[len(m)-1], ref, "") != "" {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 var bindRe = regexp.MustCompile(`\$\{([A-Za-z0-9_.\-]+)\}`)

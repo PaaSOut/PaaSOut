@@ -91,3 +91,27 @@ func TestPublicDomainReferences(t *testing.T) {
 		t.Errorf("a private service's public domain isn't the app's: %+v", e)
 	}
 }
+
+// A value mixing a literal credential with references stays a secret read from Railway.
+func TestBindKeepsLiteralCredentialsSecret(t *testing.T) {
+	app := translate(imageService("Postgres", "postgres:16", nil), repoService("web", nil, map[string]string{
+		"LEAKY_URL":   "postgres://admin:hunter2@${{Postgres.RAILWAY_PRIVATE_DOMAIN}}:5432/app",
+		"REDIS_LEAK":  "redis://:hunter2@${{Postgres.RAILWAY_PRIVATE_DOMAIN}}:6379",
+		"QUERY_LEAK":  "http://${{Postgres.RAILWAY_PRIVATE_DOMAIN}}/x?token=hunter2",
+		"BOUND_URL":   "postgresql://${{Postgres.PGUSER}}:${{Postgres.PGPASSWORD}}@${{Postgres.PGHOST}}:5432/${{Postgres.PGDATABASE}}?sslmode=disable",
+		"LITERAL_USR": "postgresql://app:${{Postgres.PGPASSWORD}}@${{Postgres.PGHOST}}:5432/app",
+	}))
+	env := envOf(app, "web")
+	for _, k := range []string{"LEAKY_URL", "REDIS_LEAK", "QUERY_LEAK"} {
+		if e := env[k]; !e.Secret || !e.FromSource || e.Value != "" {
+			t.Errorf("%s must stay secret: %+v", k, e)
+		}
+	}
+	for _, k := range []string{"BOUND_URL", "LITERAL_USR"} {
+		if e := env[k]; e.Secret || len(e.Bindings) == 0 {
+			t.Errorf("%s has no literal credential and binds: %+v", k, e)
+		}
+	}
+}
+
+// Variables bound to a database stay readable from Railway, so --databases move (which rewrites
