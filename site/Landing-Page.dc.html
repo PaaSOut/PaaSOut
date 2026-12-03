@@ -65,14 +65,15 @@ summary{cursor:pointer}
       <p style="margin:10px 0 0;font-size:14.5px;color:var(--mut)">Then run <code style="font-family:var(--mono)">paasout analyze</code>. It's read-only, so it can't break anything.</p>
     </div>
 
-    <div aria-live="polite" style="background:var(--acc);color:var(--on-acc);border-radius:20px;padding:clamp(22px,3.5vw,40px);display:flex;flex-direction:column;justify-content:space-between;gap:20px;min-height:min(440px,70vw)">
-      <div style="font-family:var(--mono);font-size:13.5px;font-weight:600;text-transform:uppercase;letter-spacing:0.06em">You'd save</div>
-      <div>
+    <div aria-live="polite" style="background:var(--acc);color:var(--on-acc);border-radius:20px;padding:clamp(22px,3.5vw,40px);display:flex;flex-direction:column;gap:24px;min-height:min(440px,70vw)">
+      <div style="flex:1;display:flex;flex-direction:column;justify-content:center">
+        <p style="font-family:var(--disp);font-size:clamp(21px,2.3vw,30px);line-height:1.12;font-weight:800;letter-spacing:-0.02em;margin:0 0 clamp(10px,1.4vw,18px);text-wrap:balance">{{ heroLead }}</p>
         <div style="font-family:var(--disp);font-size:clamp(110px,19vw,230px);line-height:0.8;font-weight:800;letter-spacing:-0.06em;margin-left:-0.04em">{{ bigText }}</div>
         <div style="font-family:var(--disp);font-size:clamp(22px,3vw,34px);font-weight:800;letter-spacing:-0.02em;margin-top:18px;text-wrap:balance">{{ bigSub }}</div>
+        <p style="font-size:clamp(16px,1.5vw,18px);font-weight:500;margin:8px 0 0;text-wrap:balance">{{ heroCompare }}</p>
       </div>
       <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;border-top:1.5px solid var(--on-acc);padding-top:14px">
-        <div style="font-size:14.5px;flex:1 1 200px">{{ scenarioText }}</div>
+        <div style="font-size:15px;flex:1 1 200px">{{ scenarioText }}</div>
         <button type="button" onClick="{{ goCalc }}" style="font:inherit;font-size:15px;font-weight:700;min-height:44px;padding:8px 16px;border:0;border-radius:8px;background:var(--on-acc);color:var(--acc);cursor:pointer">Use my numbers ↓</button>
       </div>
     </div>
@@ -444,7 +445,9 @@ Next: a person approves it, then <span style="color:var(--acc)">paasout apply</s
 </x-dc>
 <script type="text/x-dc" data-dc-script>
 class Component extends DCLogic {
-  state = { prices: null, err: false, from: 'app-platform', mode: 'services', web: 1, webSize: 1024, workers: 2, workerSize: 512, dbs: 1, moveDb: true, storage: true, bill: '', ram: 2048, to: 'hetzner', copied: '', theme: null };
+  // The example the hero card shows until the visitor puts in their own numbers.
+  typical = { from: 'app-platform', mode: 'services', web: 1, webSize: 1024, workers: 2, workerSize: 512, dbs: 1, moveDb: true, storage: true, to: 'hetzner' };
+  state = { prices: null, err: false, ...this.typical, bill: '', ram: 2048, copied: '', theme: null };
   calcRef = React.createRef();
 
   componentDidMount() {
@@ -553,10 +556,12 @@ class Component extends DCLogic {
       modeServices: () => this.setState({ mode: 'services' }), modeBill: () => this.setState({ mode: 'bill' }),
       platforms: [], providerOptions: [], sizeOptions: [], partnerLinks: [],
       ramOptions: [1024, 2048, 4096, 8192, 16384].map(x => ({ value: x, label: gbl(x) })),
+      heroLead: 'A typical small App\u00a0Platform app saves', heroCompare: '',
       bigText: '–', bigSub: 'Loading prices', scenarioText: '',
     };
     if (!p) return v;
     const c = this.calc(), svc = c.mode === 'services', has = c.current > 0 && c.saving > 0, none = c.current > 0 && c.saving <= 0;
+    const typical = Object.keys(this.typical).every(k => s[k] === this.typical[k]);
     const on = 'var(--p-ink)', onFg = 'var(--paper)';
     return Object.assign(v, {
       platforms: p.platforms.map(x => { const a = x.id === c.plat.id; return { short: x.short, pressed: a, select: () => this.setState({ from: x.id }), bg: a ? 'var(--acc)' : 'transparent', fg: a ? 'var(--on-acc)' : 'var(--band-ink)', border: a ? 'var(--acc)' : 'var(--band-line)' }; }),
@@ -575,7 +580,10 @@ class Component extends DCLogic {
       bigText: has ? c.pct + '%' : (none ? '0%' : '–'),
       bigSub: has ? this.money(c.saving) + ' a month. ' + this.money(c.saving * 12) + ' a year.' : (none ? 'No saving at this size. Stay where you are.' : 'Enter your bill to see what you would save.'),
       resultLine: has ? 'You save ' + this.money(c.saving) + '/mo, ' + this.money(c.saving * 12) + '/yr (' + c.pct + '%)' : (none ? 'No saving at this size. Stay where you are.' : 'Enter what you run today.'),
-      scenarioText: c.plat.short + ' → ' + c.prov.name + ' · ' + (svc ? [pl(s.web, 'web service'), pl(s.workers, 'worker'), pl(s.dbs, 'database')].join(', ') : this.money(c.current) + '/mo bill'),
+      // Hero card: say whose app the number is for and what it is compared with.
+      heroLead: (typical ? 'A typical small ' : 'Your ') + c.plat.short.replace(/ /g, '\u00a0') + (typical ? ' app saves' : ' app would save'),
+      heroCompare: c.current > 0 ? this.money(c.current) + '/mo on ' + c.plat.short + ' becomes ' + this.money(c.after) + '/mo on ' + (c.prov.own ? 'your own server' : c.prov.name) + '.' : '',
+      scenarioText: (svc ? [pl(s.web, 'web service'), pl(s.workers, 'worker')].concat(s.dbs ? [pl(s.dbs, 'database') + (s.moveDb ? ' moved onto the server' : ' kept managed')] : []).join(', ') : 'Based on your ' + this.money(c.current) + '/mo bill') + '. List prices, ' + new Date(p.as_of + 'T12:00:00').toLocaleDateString('en-US', { month: 'short', year: 'numeric' }) + '.',
       guideLabel: c.plat.short + ' to ' + (c.prov.own ? 'your own server' : c.prov.name),
       isPlaceholder: !!p.placeholder, asOf: p.as_of,
     });
