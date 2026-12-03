@@ -372,7 +372,7 @@ func TestVolumesAgainstFakeDokploy(t *testing.T) {
 			got[a["name"].(string)] = append(got[a["name"].(string)], mm["volumeName"].(string)+":"+mm["mountPath"].(string))
 		}
 	}
-	if strings.Join(got["acme-shop-web"], ",") != "acme-shop-uploads:/app/uploads,acme-shop-acme-db:/data" || strings.Join(got["acme-shop-worker"], ",") != "acme-shop-uploads:/app/uploads" {
+	if strings.Join(got["acme-shop-web"], ",") != "acme-shop--uploads:/app/uploads,acme-shop--acme-db:/data" || strings.Join(got["acme-shop-worker"], ",") != "acme-shop--uploads:/app/uploads" {
 		t.Errorf("mounts: %v\n%s", got, log.String())
 	}
 }

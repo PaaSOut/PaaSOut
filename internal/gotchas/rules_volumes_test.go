@@ -26,18 +26,18 @@ func TestVolumeFindings(t *testing.T) {
 		export        string // in the Warning's Fix
 		restore       string
 	}{
-		{"render-persistent-disks", "compose", renderFixture(t, "acme-blog"), "blog: /var/data (Docker volume acme-blog-uploads)",
+		{"render-persistent-disks", "compose", renderFixture(t, "acme-blog"), "blog: /var/data (Docker volume acme-blog--uploads)",
 			"ssh <blog's Render SSH address> 'tar cz -C /var/data .' > uploads.tgz",
-			"ssh root@<server> 'docker run --rm -i -v acme-blog-uploads:/v alpine tar xz -C /v' < uploads.tgz"},
+			"ssh root@<server> 'docker run --rm -i -v acme-blog--uploads:/v alpine tar xz -C /v' < uploads.tgz"},
 		{"fly-volumes", "kamal", flyToml(t, "acme-api"), "web: /rails/storage (directory /opt/paasout/volumes/acme-api/acme-storage)",
 			"fly ssh console -a acme-api -s -C 'tar cz -C /rails/storage .' > acme-storage.tgz",
 			"ssh root@<server> 'mkdir -p /opt/paasout/volumes/acme-api/acme-storage && tar xz -C /opt/paasout/volumes/acme-api/acme-storage' < acme-storage.tgz"},
-		{"railway-volumes", "dokku", railwaySnapshot(t), "web: /app/uploads (directory /var/lib/dokku/data/storage/acme-store-uploads)",
+		{"railway-volumes", "dokku", railwaySnapshot(t), "web: /app/uploads (directory /var/lib/dokku/data/storage/acme-store--uploads)",
 			"railway ssh --service web -- sh -c 'tar cz -C /app/uploads . | base64' | tr -d '\\r' | base64 -d > uploads.tgz",
-			"tar xz -C /var/lib/dokku/data/storage/acme-store-uploads' < uploads.tgz"},
-		{"compose-volumes", "coolify", composeFixture(t, "acme-shop/compose.yaml"), "web: /app/uploads (Docker volume acme-shop-uploads)",
+			"tar xz -C /var/lib/dokku/data/storage/acme-store--uploads' < uploads.tgz"},
+		{"compose-volumes", "coolify", composeFixture(t, "acme-shop/compose.yaml"), "web: /app/uploads (Docker volume acme-shop--uploads)",
 			"docker run --rm -v acme-shop_uploads:/v alpine tar cz -C /v . > uploads.tgz",
-			"docker run --rm -i -v acme-shop-uploads:/v alpine tar xz -C /v' < uploads.tgz"},
+			"docker run --rm -i -v acme-shop--uploads:/v alpine tar xz -C /v' < uploads.tgz"},
 	} {
 		fs := Check(Input{App: c.app, Runtime: c.runtime})
 		info, warn := findings(fs, c.rule, Info), findings(fs, c.rule, Warning)

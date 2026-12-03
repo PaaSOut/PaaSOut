@@ -40,7 +40,7 @@ func TestJobVolumesMountInTheHost(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := s.Applications[0].Volumes; len(got) != 2 || got[0] != (Volume{"acme-uploads", "/u"}) || got[1] != (Volume{"acme-sqlite", "/db"}) {
+	if got := s.Applications[0].Volumes; len(got) != 2 || got[0] != (Volume{"acme--uploads", "/u"}) || got[1] != (Volume{"acme--sqlite", "/db"}) {
 		t.Errorf("web volumes: %+v", got)
 	}
 }

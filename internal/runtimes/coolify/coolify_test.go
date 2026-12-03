@@ -577,7 +577,7 @@ func TestVolumesAgainstFakeCoolify(t *testing.T) {
 			got[a["name"].(string)] = append(got[a["name"].(string)], s["name"].(string)+":"+s["mount_path"].(string))
 		}
 	}
-	if strings.Join(got["acme-shop-web"], ",") != "acme-shop-uploads:/app/uploads,acme-shop-acme-db:/data" || strings.Join(got["acme-shop-worker"], ",") != "acme-shop-uploads:/app/uploads" {
+	if strings.Join(got["acme-shop-web"], ",") != "acme-shop--uploads:/app/uploads,acme-shop--acme-db:/data" || strings.Join(got["acme-shop-worker"], ",") != "acme-shop--uploads:/app/uploads" {
 		t.Errorf("storages: %v\n%s", got, log.String())
 	}
 }

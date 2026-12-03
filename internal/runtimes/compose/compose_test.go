@@ -258,7 +258,7 @@ func TestVolumes(t *testing.T) {
 		t.Errorf("the worker shares uploads only:\n%s", c)
 	}
 	top := c[strings.LastIndex(c, "\nvolumes:"):]
-	for _, want := range []string{"uploads:\n    name: acme-shop-uploads", "acme-db:\n    name: acme-shop-acme-db"} {
+	for _, want := range []string{"uploads:\n    name: acme-shop--uploads", "acme-db:\n    name: acme-shop--acme-db"} {
 		if !strings.Contains(top, want) {
 			t.Errorf("compose.yml lacks the named volume %q:\n%s", want, top)
 		}

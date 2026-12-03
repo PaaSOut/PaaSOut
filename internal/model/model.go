@@ -105,9 +105,10 @@ type Volume struct {
 	SizeGB int    `json:"size_gb,omitempty"` // its size on the platform, when declared
 }
 
-// VolumeName is a volume's name on the server: <app>-<volume>, in lowercase letters, digits
-// and hyphens, so two apps' volumes never meet.
-func VolumeName(app, volume string) string { return Slug(app) + "-" + Slug(volume) }
+// VolumeName is a volume's name on the server: <app>--<volume>, in lowercase letters, digits
+// and hyphens. A slug never contains "--", so two apps' volumes never meet (blog + main-data
+// and blog-main + data stay apart).
+func VolumeName(app, volume string) string { return Slug(app) + "--" + Slug(volume) }
 
 var slugRe = regexp.MustCompile(`[^a-z0-9]+`)
 

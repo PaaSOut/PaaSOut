@@ -69,10 +69,10 @@ func TestVolumesAndSkip(t *testing.T) {
 	if vol == nil || !strings.Contains(vol.Title, "uploads at /var/data (acme-web)") {
 		t.Errorf("no volumes action: %s", actionIDs(b.Plan))
 	}
-	if !strings.Contains(composeYML(b), "name: acme-web-uploads") || !hasRule(b.Plan, "volume-disk") {
+	if !strings.Contains(composeYML(b), "name: acme-web--uploads") || !hasRule(b.Plan, "volume-disk") {
 		t.Errorf("volume or disk note missing:\n%s", composeYML(b))
 	}
-	if g := finding(b.Plan, "render-persistent-disks"); g == nil || !strings.Contains(g.Detail+g.Fix, "acme-web-uploads") {
+	if g := finding(b.Plan, "render-persistent-disks"); g == nil || !strings.Contains(g.Detail+g.Fix, "acme-web--uploads") {
 		t.Errorf("render-persistent-disks: %+v", g)
 	}
 
