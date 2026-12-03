@@ -85,7 +85,8 @@ func Verify(ctx context.Context, srv Server, name string, src dbenv.Conn, dst ru
 		table, n, ok := strings.Cut(rest, " ")
 		count, err := strconv.ParseInt(strings.TrimSpace(n), 10, 64)
 		if !ok || err != nil {
-			continue
+			// A table whose count came back empty: the query failed. Never let that pass as a match.
+			return nil, fmt.Errorf("counting rows in %s failed: no count for table %s", name, table)
 		}
 		if side == "SRC" {
 			r.Source[table] = count
@@ -172,9 +173,11 @@ func countScript(src dbenv.Conn, dst runtimes.DBEndpoint) (map[string]string, st
 }
 count SRC "$SRC_URL"; count DST "$DST_URL"`
 	default:
+		// The backticks quoting the table name are escaped: inside double quotes the shell would
+		// run them as a command substitution.
 		return env, `count() { # side host port user pw db
   MYSQL_PWD="$5" mysql -N -B -h"$2" -P"$3" -u"$4" -e "SELECT table_name FROM information_schema.tables WHERE table_schema='$6' AND table_type='BASE TABLE' ORDER BY 1" | while read -r t; do
-    echo "$1 $t $(MYSQL_PWD="$5" mysql -N -B -h"$2" -P"$3" -u"$4" "$6" -e "SELECT COUNT(*) FROM ` + "`$t`" + `")"
+    echo "$1 $t $(MYSQL_PWD="$5" mysql -N -B -h"$2" -P"$3" -u"$4" "$6" -e "SELECT COUNT(*) FROM \` + "`" + `$t\` + "`" + `")"
   done
 }
 count SRC "$SH" "$SP" "$SU" "$SPW" "$SDB"; count DST "$DH" "$DP" "$DU" "$DPW" "$DDB"`
