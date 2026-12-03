@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"sort"
+	"sync"
 	"time"
 )
 
@@ -63,14 +64,63 @@ func load() (inventory, error) {
 func save(inv inventory) error {
 	sort.Slice(inv.Servers, func(i, j int) bool { return inv.Servers[i].Name < inv.Servers[j].Name })
 	data, _ := json.MarshalIndent(inv, "", "  ")
+	return writeAtomic(inventoryPath(), append(data, '\n'))
+}
+
+// writeAtomic writes data to path through a temp file of its own in the same directory, so a
+// reader never sees a half-written file and concurrent writers never share a temp file.
+func writeAtomic(path string, data []byte) error {
+	dir := filepath.Dir(path)
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		return err
+	}
+	f, err := os.CreateTemp(dir, "."+filepath.Base(path)+".*.tmp")
+	if err != nil {
+		return err
+	}
+	tmp := f.Name()
+	if _, err := f.Write(data); err != nil {
+		f.Close()
+		os.Remove(tmp)
+		return err
+	}
+	if err := f.Close(); err != nil {
+		os.Remove(tmp)
+		return err
+	}
+	if err := os.Rename(tmp, path); err != nil {
+		os.Remove(tmp)
+		return err
+	}
+	return nil
+}
+
+// inventoryMu serialises updates within this process; the file lock serialises them across
+// processes (two agents, or a person and an agent, running at once).
+var inventoryMu sync.Mutex
+
+// update runs a load-modify-save of the inventory under an exclusive lock. fn returns whether
+// to save.
+func update(fn func(inv *inventory) (bool, error)) error {
+	inventoryMu.Lock()
+	defer inventoryMu.Unlock()
 	if err := os.MkdirAll(Home(), 0o700); err != nil {
 		return err
 	}
-	tmp := inventoryPath() + ".tmp"
-	if err := os.WriteFile(tmp, append(data, '\n'), 0o600); err != nil {
+	unlock, err := lockFile(inventoryPath() + ".lock")
+	if err != nil {
+		return fmt.Errorf("locking the inventory: %w", err)
+	}
+	defer unlock()
+	inv, err := load()
+	if err != nil {
 		return err
 	}
-	return os.Rename(tmp, inventoryPath())
+	changed, err := fn(&inv)
+	if err != nil || !changed {
+		return err
+	}
+	return save(inv)
 }
 
 // Servers lists the inventory.
@@ -109,61 +159,58 @@ func FindServerByHost(host string) (*Server, error) {
 
 // SaveServer adds or replaces a server (by name).
 func SaveServer(s Server) error {
-	inv, err := load()
-	if err != nil {
-		return err
-	}
 	if s.AddedAt.IsZero() {
 		s.AddedAt = time.Now().UTC()
 	}
-	for i := range inv.Servers {
-		if inv.Servers[i].Name == s.Name {
-			if s.Apps == nil {
-				s.Apps = inv.Servers[i].Apps
+	return update(func(inv *inventory) (bool, error) {
+		for i := range inv.Servers {
+			if inv.Servers[i].Name == s.Name {
+				if s.Apps == nil {
+					s.Apps = inv.Servers[i].Apps
+				}
+				inv.Servers[i] = s
+				return true, nil
 			}
-			inv.Servers[i] = s
-			return save(inv)
 		}
-	}
-	inv.Servers = append(inv.Servers, s)
-	return save(inv)
+		inv.Servers = append(inv.Servers, s)
+		return true, nil
+	})
 }
 
 // AddApp records that an app was deployed to a server.
 func AddApp(server, app string) error {
-	inv, err := load()
-	if err != nil {
-		return err
-	}
-	for i := range inv.Servers {
-		if inv.Servers[i].Name != server {
-			continue
-		}
-		for _, a := range inv.Servers[i].Apps {
-			if a == app {
-				return nil
+	return update(func(inv *inventory) (bool, error) {
+		for i := range inv.Servers {
+			if inv.Servers[i].Name != server {
+				continue
 			}
+			for _, a := range inv.Servers[i].Apps {
+				if a == app {
+					return false, nil
+				}
+			}
+			inv.Servers[i].Apps = append(inv.Servers[i].Apps, app)
+			sort.Strings(inv.Servers[i].Apps)
+			return true, nil
 		}
-		inv.Servers[i].Apps = append(inv.Servers[i].Apps, app)
-		sort.Strings(inv.Servers[i].Apps)
-		return save(inv)
-	}
-	return fmt.Errorf("no server named %q", server)
+		return false, fmt.Errorf("no server named %q", server)
+	})
 }
 
 // RemoveServer forgets a server (it does nothing to the machine).
 func RemoveServer(name string) (bool, error) {
-	inv, err := load()
-	if err != nil {
-		return false, err
-	}
-	for i := range inv.Servers {
-		if inv.Servers[i].Name == name {
-			inv.Servers = append(inv.Servers[:i], inv.Servers[i+1:]...)
-			return true, save(inv)
+	found := false
+	err := update(func(inv *inventory) (bool, error) {
+		for i := range inv.Servers {
+			if inv.Servers[i].Name == name {
+				inv.Servers = append(inv.Servers[:i], inv.Servers[i+1:]...)
+				found = true
+				return true, nil
+			}
 		}
-	}
-	return false, nil
+		return false, nil
+	})
+	return found, err
 }
 
 // Approve records a person's approval of a plan id.
@@ -173,7 +220,7 @@ func Approve(planID, by string) error {
 		return err
 	}
 	rec, _ := json.Marshal(map[string]any{"plan_id": planID, "approved_by": by, "at": time.Now().UTC()})
-	return os.WriteFile(filepath.Join(dir, safe(planID)+".json"), rec, 0o600)
+	return writeAtomic(filepath.Join(dir, safe(planID)+".json"), rec)
 }
 
 // Approved reports whether a plan id was approved.
@@ -209,7 +256,7 @@ func Mark(key string) error {
 		return err
 	}
 	rec, _ := json.Marshal(map[string]any{"key": key, "at": time.Now().UTC()})
-	return os.WriteFile(filepath.Join(dir, safe(key)+".json"), rec, 0o600)
+	return writeAtomic(filepath.Join(dir, safe(key)+".json"), rec)
 }
 
 // Marked reports whether Mark was called for key.
