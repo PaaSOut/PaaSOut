@@ -16,6 +16,18 @@ import (
 	"github.com/hillelcoren/paasout/internal/sources"
 )
 
+// VolumesApp is an app every runtime must mount volumes for: its web service and worker share
+// "uploads" at /app/uploads, and the web service has "acme_db" at /data of its own.
+func VolumesApp() *model.App {
+	build := model.Build{Git: &model.GitSource{Provider: "github", Repo: "acme/shop", URL: "https://github.com/acme/shop.git", Branch: "main"}, Dockerfile: "Dockerfile"}
+	uploads := model.Volume{Name: "uploads", Path: "/app/uploads", SizeGB: 5}
+	return &model.App{Name: "acme-shop", Source: model.Origin{Kind: "docker-compose", Ref: "compose.yaml"}, Components: []model.Component{
+		{Name: "web", Kind: model.KindService, HTTPPort: 3000, Build: build, Instances: 1,
+			Volumes: []model.Volume{uploads, {Name: "acme_db", Path: "/data"}}},
+		{Name: "worker", Kind: model.KindWorker, Command: "npm run worker", Build: build, Instances: 1, Volumes: []model.Volume{uploads}},
+	}}
+}
+
 // Source checks a source against a fixture reference (a file path, or an API ref served by a
 // fake API the caller set up). secretValues are values that appear in the fixture and must never
 // end up in the model.

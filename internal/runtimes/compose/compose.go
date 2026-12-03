@@ -445,6 +445,14 @@ func (g *gen) composeFile() ([]byte, error) {
 		if len(env.Content) > 0 {
 			s.Environment = env
 		}
+		// Persistent volumes: named Docker volumes (<app>-<volume>), shared by the components
+		// that name the same one, and kept by deploys and rollbacks (only `docker compose down
+		// -v` removes them).
+		for _, v := range c.Volumes {
+			key := Slug(v.Name)
+			volumes[key] = map[string]any{"name": model.VolumeName(g.name, v.Name)}
+			s.Volumes = append(s.Volumes, key+":"+v.Path)
+		}
 		if err := addSvc(Slug(c.Name), s); err != nil {
 			return nil, err
 		}

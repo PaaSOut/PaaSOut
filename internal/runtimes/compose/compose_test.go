@@ -245,6 +245,26 @@ func TestHostRouteReplacesCatchAll(t *testing.T) {
 	}
 }
 
+func TestVolumes(t *testing.T) {
+	b := adaptertest.Runtime(t, Runtime{}, adaptertest.VolumesApp())
+	c := file(t, b, "compose.yml")
+	web, worker := c[strings.Index(c, "\n  web:"):strings.Index(c, "\n  worker:")], c[strings.Index(c, "\n  worker:"):]
+	for _, want := range []string{"- uploads:/app/uploads", "- acme-db:/data"} {
+		if !strings.Contains(web, want) {
+			t.Errorf("web lacks %q:\n%s", want, c)
+		}
+	}
+	if !strings.Contains(worker, "- uploads:/app/uploads") || strings.Contains(worker, "/data") {
+		t.Errorf("the worker shares uploads only:\n%s", c)
+	}
+	top := c[strings.LastIndex(c, "\nvolumes:"):]
+	for _, want := range []string{"uploads:\n    name: acme-shop-uploads", "acme-db:\n    name: acme-shop-acme-db"} {
+		if !strings.Contains(top, want) {
+			t.Errorf("compose.yml lacks the named volume %q:\n%s", want, top)
+		}
+	}
+}
+
 func TestMongoAndDollarCommands(t *testing.T) {
 	app := &model.App{Name: "m", Databases: []model.Database{{Name: "docs", Engine: model.EngineMongo}, {Name: "search", Engine: model.EngineOther}},
 		Components: []model.Component{{Name: "worker", Kind: model.KindWorker, Command: `while :; do run & sleep $((60 - $(date +%s) % 60)); done`,
