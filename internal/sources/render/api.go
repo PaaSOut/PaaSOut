@@ -263,17 +263,54 @@ func (c *client) envKeys(ctx context.Context, id string) ([]string, error) {
 	return keys, nil
 }
 
+type envGroup struct {
+	ID           string `json:"id"`
+	ServiceLinks []struct {
+		ID string `json:"id"`
+	} `json:"serviceLinks"`
+}
+
+// envGroups lists every environment group of the workspace, a page of 100 at a time: the next
+// page starts at the last item's cursor (a sibling of the item, or of a wrapped envGroup). A full
+// page without a cursor is an error, so groups are never silently left out.
+func (c *client) envGroups(ctx context.Context) ([]envGroup, error) {
+	var out []envGroup
+	cursor := ""
+	for i := 0; i < 1000; i++ {
+		p := "/env-groups?limit=100"
+		if cursor != "" {
+			p += "&cursor=" + url.QueryEscape(cursor)
+		}
+		var page []struct {
+			envGroup
+			EnvGroup *envGroup `json:"envGroup"`
+			Cursor   string    `json:"cursor"`
+		}
+		if err := c.get(ctx, p, &page); err != nil {
+			return nil, err
+		}
+		for _, g := range page {
+			if g.EnvGroup != nil {
+				g.envGroup = *g.EnvGroup
+			}
+			out = append(out, g.envGroup)
+		}
+		if len(page) < 100 {
+			return out, nil
+		}
+		if cursor = page[len(page)-1].Cursor; cursor == "" {
+			return nil, fmt.Errorf("Render API: more than 100 environment groups and no cursor to read the rest")
+		}
+	}
+	return nil, fmt.Errorf("Render API: too many environment groups to read")
+}
+
 // envValues reads a service's variables: linked environment groups first, the service's own
 // variables override them.
 func (c *client) envValues(ctx context.Context, id string) (map[string]string, error) {
 	out := map[string]string{}
-	var groups []struct {
-		ID           string `json:"id"`
-		ServiceLinks []struct {
-			ID string `json:"id"`
-		} `json:"serviceLinks"`
-	}
-	if err := c.get(ctx, "/env-groups?limit=100", &groups); err != nil {
+	groups, err := c.envGroups(ctx)
+	if err != nil {
 		return nil, err
 	}
 	for _, g := range groups {

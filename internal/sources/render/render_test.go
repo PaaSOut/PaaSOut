@@ -7,6 +7,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -308,6 +309,58 @@ func TestBlueprintRepoFromGit(t *testing.T) {
 	}
 	if _, err := (compose.Runtime{}).Generate(app, runtimes.Options{}); err != nil {
 		t.Errorf("compose: %v", err)
+	}
+}
+
+// fakeGroups serves one worker and env groups over two pages (the linked one on the second);
+// withCursor says whether the first page's items carry a cursor.
+func fakeGroups(t *testing.T, withCursor bool) *httptest.Server {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch p := strings.TrimPrefix(r.URL.Path, "/v1"); p {
+		case "/services/srv-acmewrk":
+			w.Write([]byte(`{"id":"srv-acmewrk","name":"acme-worker","type":"background_worker","imagePath":"docker.io/acme/worker:1","serviceDetails":{"runtime":"image"}}`))
+		case "/services/srv-acmewrk/env-vars":
+			w.Write([]byte(`[]`))
+		case "/env-groups":
+			if r.URL.Query().Get("cursor") == "" {
+				var items []string
+				for i := 0; i < 100; i++ {
+					c := ""
+					if withCursor {
+						c = `,"cursor":"cur` + strconv.Itoa(i) + `"`
+					}
+					items = append(items, `{"id":"evg-other`+strconv.Itoa(i)+`","name":"other","serviceLinks":[]`+c+`}`)
+				}
+				w.Write([]byte("[" + strings.Join(items, ",") + "]"))
+				return
+			}
+			if r.URL.Query().Get("cursor") != "cur99" {
+				t.Errorf("cursor %q, want the last item's", r.URL.Query().Get("cursor"))
+			}
+			w.Write([]byte(`[{"id":"evg-linked","name":"shared","serviceLinks":[{"id":"srv-acmewrk","name":"acme-worker","type":"background_worker"}],"cursor":"cur100"}]`))
+		case "/env-groups/evg-linked":
+			w.Write([]byte(`{"id":"evg-linked","envVars":[{"key":"SHARED_TOKEN","value":"render-acme-fixture-secret"}]}`))
+		default:
+			w.WriteHeader(404)
+			w.Write([]byte(`{"message":"not found"}`))
+		}
+	}))
+	t.Cleanup(srv.Close)
+	return srv
+}
+
+// Env groups past the first page of 100 are read too, never silently dropped.
+func TestEnvGroupsPaged(t *testing.T) {
+	t.Setenv("RENDER_API_KEY", "rnd_test")
+	app, err := API{BaseURL: fakeGroups(t, true).URL + "/v1"}.Load(context.Background(), "render:srv-acmewrk")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if env := app.Component("acme-worker").Env; len(env) != 1 || env[0].Key != "SHARED_TOKEN" {
+		t.Errorf("the linked group on page 2 is missing: %+v", env)
+	}
+	if _, err := (API{BaseURL: fakeGroups(t, false).URL + "/v1"}).Load(context.Background(), "render:srv-acmewrk"); err == nil {
+		t.Error("a full page without a cursor must be an error, not a silent truncation")
 	}
 }
 
