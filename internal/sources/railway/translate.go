@@ -37,16 +37,14 @@ type ServiceData struct {
 	Mounts    []string
 }
 
-// dbImages maps an image's base name prefix to an engine (Railway's templates use
+// dbImages maps an image's exact base name to an engine (Railway's templates use
 // ghcr.io/railwayapp-templates/postgres-ssl, and the official redis, mysql and mongo images).
-var dbImages = []struct {
-	prefix string
-	engine model.Engine
-}{
-	{"postgres", model.EnginePostgres}, {"postgis", model.EnginePostgres}, {"timescaledb", model.EnginePostgres},
-	{"mysql", model.EngineMySQL}, {"mariadb", model.EngineMySQL},
-	{"redis", model.EngineRedis}, {"valkey", model.EngineValkey},
-	{"mongo", model.EngineMongo},
+// Exact, so tools named after a database (postgrest, mongo-express, redis-commander,
+// redisinsight, mysql-router, postgres-backup, ...) stay app services.
+var dbImages = map[string]model.Engine{
+	"postgres": model.EnginePostgres, "postgres-ssl": model.EnginePostgres, "postgis": model.EnginePostgres,
+	"timescaledb": model.EnginePostgres, "mysql": model.EngineMySQL, "mariadb": model.EngineMySQL,
+	"redis": model.EngineRedis, "valkey": model.EngineValkey, "mongo": model.EngineMongo,
 }
 
 // dbFields maps the variables Railway's database templates expose to binding fields.
@@ -143,28 +141,26 @@ func (t *translator) database(s ServiceData) *model.Database {
 		return nil
 	}
 	img := imageref.Parse(s.Instance.Source.Image)
-	base := imageref.Base(img.Repository)
-	for _, d := range dbImages {
-		if strings.HasPrefix(base, d.prefix) {
-			db := &model.Database{Name: bindName(s.Name), Engine: d.engine, Managed: true, ClusterName: s.Name}
-			if m := regexp.MustCompile(`^\d+(\.\d+)?`).FindString(img.Tag); m != "" {
-				db.Version = m
-			}
-			// Names only: the database and user names aren't secrets (the password is).
-			for _, k := range []string{"POSTGRES_DB", "MYSQL_DATABASE", "PGDATABASE", "MYSQLDATABASE"} {
-				if v := s.Variables[k]; v != "" && !strings.Contains(v, "${{") && db.DBName == "" {
-					db.DBName = v
-				}
-			}
-			for _, k := range []string{"POSTGRES_USER", "PGUSER", "MYSQLUSER"} {
-				if v := s.Variables[k]; v != "" && !strings.Contains(v, "${{") && db.DBUser == "" {
-					db.DBUser = v
-				}
-			}
-			return db
+	engine, ok := dbImages[strings.ToLower(imageref.Base(img.Repository))]
+	if !ok {
+		return nil
+	}
+	db := &model.Database{Name: bindName(s.Name), Engine: engine, Managed: true, ClusterName: s.Name}
+	if m := regexp.MustCompile(`^\d+(\.\d+)?`).FindString(img.Tag); m != "" {
+		db.Version = m
+	}
+	// Names only: the database and user names aren't secrets (the password is).
+	for _, k := range []string{"POSTGRES_DB", "MYSQL_DATABASE", "PGDATABASE", "MYSQLDATABASE"} {
+		if v := s.Variables[k]; v != "" && !strings.Contains(v, "${{") && db.DBName == "" {
+			db.DBName = v
 		}
 	}
-	return nil
+	for _, k := range []string{"POSTGRES_USER", "PGUSER", "MYSQLUSER"} {
+		if v := s.Variables[k]; v != "" && !strings.Contains(v, "${{") && db.DBUser == "" {
+			db.DBUser = v
+		}
+	}
+	return db
 }
 
 // httpPort is the port a service listens on: its PORT variable, the domain's target port, or
