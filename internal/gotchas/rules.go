@@ -238,11 +238,7 @@ func checkManagedDB(in Input) []Finding {
 		if d.Managed {
 			what := fmt.Sprintf("Database %q (%s, cluster %q) is a managed cluster outside the app.", d.Name, d.Engine, d.ClusterName)
 			if d.Inferred {
-				engine := string(d.Engine)
-				if d.Engine == model.EngineOther {
-					engine = "(MySQL or Postgres: pass an env file with its values, or --db-engine)"
-				}
-				what = fmt.Sprintf("The app connects to a database %s through %s, set outside the spec (likely a managed cluster).", engine, strings.Join(envKeyList(d.EnvKeys), ", "))
+				what = fmt.Sprintf("The app connects to %s through %s, set outside the spec (likely a managed cluster).", engineName(d.Engine), strings.Join(envKeyList(d.EnvKeys), ", "))
 			}
 			out = append(out, Finding{Severity: Warning,
 				Detail: what + " By default it stays where it is and the new server connects to it.",
@@ -480,4 +476,21 @@ func checkRepoSpec(in Input) []Finding {
 		Detail: "This spec comes from the repo. Variables, secrets, domains and the VPC set in the App Platform console aren't in it, so PaaSOut can't see them.",
 		Fix:    "Analyze the live spec instead: `doctl apps list` for the id, then `doctl apps spec get <app-id> > live.yaml` (secret values stay encrypted; only their names are read).",
 	}}
+}
+
+// engineName names a database engine in a sentence.
+func engineName(e model.Engine) string {
+	switch e {
+	case model.EnginePostgres:
+		return "a Postgres database"
+	case model.EngineMySQL:
+		return "a MySQL database"
+	case model.EngineRedis:
+		return "a Redis database"
+	case model.EngineValkey:
+		return "a Valkey database"
+	case model.EngineMongo:
+		return "a MongoDB database"
+	}
+	return "a database (MySQL or Postgres: pass an env file with its values, or --db-engine)"
 }

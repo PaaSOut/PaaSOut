@@ -40,7 +40,7 @@ func Register(kind string, e Estimator) { estimators[kind] = e }
 // set, else the source's estimator, else nil.
 func Estimate(ctx context.Context, app *model.App, override float64) *Current {
 	if override > 0 {
-		return &Current{MonthlyUSD: override, Basis: "your figure (--current-cost)"}
+		return &Current{MonthlyUSD: override, Basis: "your bill"}
 	}
 	e, ok := estimators[app.Source.Kind]
 	if !ok {

@@ -226,8 +226,16 @@ func parseFlags(cmd *commands.Command, argv []string, g *Globals) (any, bool, er
 				return nil, false, usage("--%s takes a number", name)
 			}
 			fv.SetInt(int64(n))
+		case reflect.Float64:
+			n, err := strconv.ParseFloat(strings.TrimPrefix(val, "$"), 64)
+			if err != nil {
+				return nil, false, usage("--%s takes a number", name)
+			}
+			fv.SetFloat(n)
 		case reflect.Slice:
 			fv.Set(reflect.Append(fv, reflect.ValueOf(val)))
+		default:
+			return nil, false, usage("--%s: unsupported flag type %s", name, fv.Kind())
 		}
 	}
 	return in, false, nil

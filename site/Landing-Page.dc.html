@@ -254,20 +254,19 @@ summary{cursor:pointer}
           <div><code style="font-family:var(--mono);font-weight:600;font-size:clamp(19px,2.2vw,24px)">paasout cutover</code><p style="margin:6px 0 0;color:var(--mut)">When the preview looks right: the final data copy, checked table by table, and the DNS records to change. Then it steps away.</p></div>
         </li>
       </ol>
-      <pre aria-label="Example plan output (placeholder)" style="margin:0;background:var(--band);color:var(--band-ink);border-radius:10px;padding:clamp(16px,2.5vw,26px);overflow-x:auto;font-family:var(--mono);font-size:13px;line-height:1.75"><span style="color:var(--band-mut)"># TODO: placeholder output, replace with a real run</span>
-$ paasout plan
-Plan for "my-app"
-source: App Platform (read-only)
+      <pre aria-label="Real output of paasout plan" style="margin:0;background:var(--band);color:var(--band-ink);border-radius:10px;padding:clamp(16px,2.5vw,26px);overflow-x:auto;font-family:var(--mono);font-size:13px;line-height:1.75"><span style="color:var(--band-mut)"># a real run: moving an App Platform app, database included, onto a server I already have</span>
+$ paasout plan .do/app.yaml --server apps-1 --databases move --env-file app.env
+Plan plan_3f9c2a71b04e8d15: move storefront to apps-1 (root@203.0.113.10) with compose.
+  1. [create] Set up the server's shared edge: Caddy on ports 80/443 with automatic HTTPS
+  2. [create] Upload 7 files to /opt/paasout/apps/storefront
+  3. [create] Build and start storefront
+  4. [create] Copy the data of db (mysql on db-mysql-nyc1-0001.example.com:25060/storefront) onto the server
+Capacity: 2560 MB for this app + ~1024 MB system, on 7837 MB: fits.
+Savings: $40.15/month now (your bill) → $0.00/month (your existing server apps-1, already paid for): about $482 a year.
+Preview URL after apply: https://storefront.203.0.113.10.sslip.io
+Gotchas: 0 blocker, 4 warning, 8 handled/info.
 
-  + create server    &lt;provider&gt; &lt;size&gt;   $--/mo
-  + install runtime  Docker Compose + Caddy
-  + deploy           web, worker
-  + preview URL      https://&lt;preview-url&gt;
-  ~ old platform     untouched
-
-Monthly cost after apply: $--
-Nothing has changed yet.
-Run `paasout approve` to accept this plan.</pre>
+Next: a person approves it, then <span style="color:var(--acc)">paasout apply</span></pre>
     </div>
   </div>
 </section>
@@ -341,11 +340,11 @@ Run `paasout approve` to accept this plan.</pre>
       </div>
     </div>
     <div aria-label="Example conversation (placeholder)" style="display:grid;gap:10px">
-      <p style="margin:0;font-size:12.5px;color:var(--mut);font-family:var(--mono)">TODO: placeholder conversation, replace with a real one</p>
-      <div style="justify-self:end;max-width:85%;background:var(--ink);color:var(--bg);border-radius:16px 16px 3px 16px;padding:12px 16px;font-size:15.5px">Move my app "storefront" off App Platform onto a new Hetzner server.</div>
-      <div style="justify-self:start;max-width:90%;background:var(--bg2);border-radius:16px 16px 16px 3px;padding:12px 16px;font-size:15.5px">I analyzed it read-only: one web service, one worker, one managed database. Three gotchas: a pre-deploy migration, a cron job, and auto-deploy on push. The plan creates one server and deploys with Docker Compose + Caddy. Monthly cost: $--. I can't approve it for you. Run <code style="font-family:var(--mono);font-size:14px">paasout approve</code> once you've read it.</div>
-      <div style="justify-self:end;max-width:85%;background:var(--ink);color:var(--bg);border-radius:16px 16px 3px 16px;padding:12px 16px;font-size:15.5px">Approved. Go ahead.</div>
-      <div style="justify-self:start;max-width:90%;background:var(--bg2);border-radius:16px 16px 16px 3px;padding:12px 16px;font-size:15.5px">Applied. Your app is on a preview URL. The old one is untouched, so switch DNS when you're happy.</div>
+      <p style="margin:0;font-size:12.5px;color:var(--mut);font-family:var(--mono)">Claude Code with PaaSOut's MCP tools. The numbers are from a real run.</p>
+      <div style="justify-self:end;max-width:85%;background:var(--ink);color:var(--bg);border-radius:16px 16px 3px 16px;padding:12px 16px;font-size:15.5px">Move storefront off App Platform onto my server apps-1, database included. It costs us about $40 a month.</div>
+      <div style="justify-self:start;max-width:90%;background:var(--bg2);border-radius:16px 16px 16px 3px;padding:12px 16px;font-size:15.5px">I read it with <code style="font-family:var(--mono)">analyze</code>: a web service, a scheduler, a queue worker and a pre-deploy migration, plus a MySQL database it reaches through DB_HOST. Four things need you: the app holds a DigitalOcean API token (it may manage domains through the PaaS), pushes won't auto-deploy on plain Compose, the server needs read access to the repo, and platform alerts don't move. The plan copies the database onto the server and fits in its RAM. Savings: about $482 a year. Please run <code style="font-family:var(--mono)">paasout approve paasout-plan-storefront.json</code>; I can't approve it myself.</div>
+      <div style="justify-self:end;max-width:85%;background:var(--ink);color:var(--bg);border-radius:16px 16px 3px 16px;padding:12px 16px;font-size:15.5px">Approved.</div>
+      <div style="justify-self:start;max-width:90%;background:var(--bg2);border-radius:16px 16px 16px 3px;padding:12px 16px;font-size:15.5px">Applied: storefront is running on apps-1 with a test copy of the data, every table's row count matching. Check it at the preview URL. When you're happy, put the old app in maintenance and approve the cutover; I'll make the final copy and give you the DNS records to change.</div>
     </div>
   </div>
 </section>

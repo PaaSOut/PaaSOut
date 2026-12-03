@@ -1,9 +1,12 @@
 package cli
 
 import (
+	"reflect"
+
 	"bytes"
 	"context"
 	"encoding/json"
+	"github.com/hillelcoren/paasout/internal/commands"
 	"os"
 	"path/filepath"
 	"strings"
@@ -107,4 +110,33 @@ func TestEventsStream(t *testing.T) {
 	if err := json.Unmarshal([]byte(lines[len(lines)-1]), &last); err != nil || last["type"] != "result" {
 		t.Errorf("last NDJSON line: %s", lines[len(lines)-1])
 	}
+}
+
+// TestEveryFlagTypeParses guards against a flag being silently ignored: every input field of
+// every command must have a type the CLI can set.
+func TestEveryFlagTypeParses(t *testing.T) {
+	for _, c := range commands.All() {
+		for _, f := range c.Fields() {
+			switch f.Type {
+			case "string", "bool", "int", "float64", "[]string":
+			default:
+				t.Errorf("%s --%s has type %s, which the CLI can't set", c.Name, f.Flag, f.Type)
+			}
+		}
+	}
+	in, _, err := parseFlags(mustGet(t, "plan"), []string{"x.yaml", "--current-cost", "$40.15"}, &Globals{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := reflect.ValueOf(in).Elem().FieldByName("CurrentCost").Float(); got != 40.15 {
+		t.Errorf("--current-cost parsed as %v", got)
+	}
+}
+
+func mustGet(t *testing.T, name string) *commands.Command {
+	c, ok := commands.Get(name)
+	if !ok {
+		t.Fatalf("no command %s", name)
+	}
+	return c
 }
