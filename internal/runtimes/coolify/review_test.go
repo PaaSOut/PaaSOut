@@ -1,10 +1,15 @@
 package coolify
 
 import (
+	"context"
+	"io"
+	"os/exec"
+	"strings"
 	"testing"
 
 	"github.com/hillelcoren/paasout/internal/model"
 	"github.com/hillelcoren/paasout/internal/runtimes/selfhosted"
+	"github.com/hillelcoren/paasout/internal/runtimes/selfhosted/fake"
 )
 
 func TestAccessMatches(t *testing.T) {
@@ -15,6 +20,34 @@ func TestAccessMatches(t *testing.T) {
 		!accessMatches(coolifyApp{GitRepository: "https://github.com/acme/app"}, gitAccess{Mode: "public"}) ||
 		!accessMatches(coolifyApp{}, gitAccess{Mode: "deploy-key"}) {
 		t.Error("same access must update in place")
+	}
+}
+
+// Finding: the install script redacted Coolify's admin password with sed "s/$PASSWORD/...",
+// putting the password on sed's command line (visible in ps).
+func TestInstallKeepsAdminPasswordOffArgv(t *testing.T) {
+	srv := fake.New()
+	if err := install(context.Background(), srv, "", io.Discard); err != nil {
+		t.Fatal(err)
+	}
+	var line string
+	for _, l := range strings.Split(srv.Scripts[0], "\n") {
+		if strings.Contains(l, "bash /tmp/paasout-coolify-install.sh") {
+			line = l
+		}
+	}
+	if line == "" {
+		t.Fatalf("no installer line in:\n%s", srv.Scripts[0])
+	}
+	// Any external command the output goes through reports its arguments.
+	stub := `set -eo pipefail; ROOT_USER_PASSWORD=Pa0123abcd-x9Z
+bash() { echo "installing with $ROOT_USER_PASSWORD"; }
+for c in sed awk perl grep tr; do eval "$c() { echo \"ARGV $c \$*\" >&2; command $c \"\$@\"; }"; done
+`
+	cmd := exec.Command("bash", "-c", stub+line)
+	out, err := cmd.CombinedOutput()
+	if err != nil || strings.Contains(string(out), "Pa0123abcd") || !strings.Contains(string(out), "installing with [redacted]") {
+		t.Errorf("%v\n%s", err, out)
 	}
 }
 
