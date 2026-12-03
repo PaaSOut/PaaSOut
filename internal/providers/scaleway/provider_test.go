@@ -34,6 +34,10 @@ type fake struct {
 	actions  []string
 	polls    int
 	keyAdds  int
+	// Failure modes for the half-created server tests.
+	failUserData  bool
+	alwaysStopped bool
+	deleted       []string
 }
 
 func serverType(eur float64, cpus int, ramGB int64, arch string, minDisk int64, eos bool) map[string]any {
@@ -138,6 +142,18 @@ func newFake(t *testing.T) (*fake, *httptest.Server) {
 		}
 		f.mu.Lock()
 		f.userData = string(b)
+		fail := f.failUserData
+		f.mu.Unlock()
+		if fail {
+			w.WriteHeader(500)
+			json.NewEncoder(w).Encode(map[string]any{"type": "internal_error", "message": "boom"})
+			return
+		}
+		w.WriteHeader(204)
+	})
+	mux.HandleFunc("DELETE /instance/v1/zones/fr-par-1/servers/"+serverID, func(w http.ResponseWriter, r *http.Request) {
+		f.mu.Lock()
+		f.deleted = append(f.deleted, serverID)
 		f.mu.Unlock()
 		w.WriteHeader(204)
 	})
@@ -161,7 +177,12 @@ func newFake(t *testing.T) (*fake, *httptest.Server) {
 		f.mu.Lock()
 		f.polls++
 		n := f.polls
+		stopped := f.alwaysStopped
 		f.mu.Unlock()
+		if stopped {
+			json.NewEncoder(w).Encode(map[string]any{"server": instance(serverID, "apps-3", []string{"paasout"}, "stopped", "")})
+			return
+		}
 		switch n {
 		case 1:
 			json.NewEncoder(w).Encode(map[string]any{"server": instance(serverID, "apps-3", []string{"paasout"}, "starting", "")})
@@ -281,5 +302,21 @@ func TestCreateAndWait(t *testing.T) {
 	}
 	if _, err := c.CreateServer(context.Background(), providers.CreateRequest{Name: "x", Region: "fr-par-1", Size: "NOPE-1"}); err == nil {
 		t.Error("unknown type accepted")
+	}
+}
+
+func TestHalfCreatedServer(t *testing.T) {
+	f, c := testClient(t)
+	f.failUserData = true
+	_, err := c.CreateServer(context.Background(), providers.CreateRequest{Name: "apps-3", Region: "fr-par-1", Size: "DEV1-M", SSHKeyID: "key-2", UserData: providers.CloudInit})
+	if err == nil || len(f.deleted) != 1 || !strings.Contains(err.Error(), "deleted the Instance") {
+		t.Errorf("a failed setup must delete the Instance: %v, deleted %v", err, f.deleted)
+	}
+	f.alwaysStopped = true
+	old := stoppedGrace
+	stoppedGrace = 5 * time.Millisecond
+	defer func() { stoppedGrace = old }()
+	if _, err := c.WaitReady(context.Background(), "fr-par-1/"+serverID); err == nil || !strings.Contains(err.Error(), "stays stopped") {
+		t.Errorf("a stopped Instance must fail fast: %v", err)
 	}
 }

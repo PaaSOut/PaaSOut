@@ -407,6 +407,16 @@ func (b *builder) routes() {
 	for _, c := range b.app.Components {
 		anyRoutes = anyRoutes || len(c.Routes) > 0
 	}
+	// Hosts a component claims at a path specifically (ingress authority rules): a catch-all route
+	// must not also claim them, or the platform's proxy picks between two equal routers.
+	own := map[string]bool{}
+	for _, c := range b.app.Components {
+		for _, r := range c.Routes {
+			if r.Domain != "" {
+				own[r.Domain+"|"+strings.TrimSuffix(r.Path, "/")] = true
+			}
+		}
+	}
 	first := true
 	for _, a := range b.spec.Applications {
 		c := b.app.Component(a.Component)
@@ -426,6 +436,9 @@ func (b *builder) routes() {
 				hs = []string{r.Domain}
 			}
 			for _, h := range hs {
+				if r.Domain == "" && own[h+"|"+p] {
+					continue
+				}
 				a.Domains = append(a.Domains, Domain{Host: h, Path: p, StripPrefix: p != "" && !r.PreservePathPrefix})
 			}
 			if p != "" {
@@ -688,4 +701,14 @@ func orDefault(v, d string) string {
 		return d
 	}
 	return v
+}
+
+// RegistryHost returns the private registry host of an image reference ("ghcr.io" for
+// ghcr.io/acme/app:1), or "" for Docker Hub images ("nginx:1.25", "library/redis").
+func RegistryHost(image string) string {
+	host, _, ok := strings.Cut(image, "/")
+	if !ok || !strings.ContainsAny(host, ".:") || host == "docker.io" || host == "index.docker.io" {
+		return ""
+	}
+	return host
 }

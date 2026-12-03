@@ -89,6 +89,20 @@ func coolifyProblems(s *selfhosted.Spec) {
 	}
 	var push []string
 	for _, a := range s.Applications {
+		// Coolify's API has no per-variable build-only flag (v4.7 envs take key, value,
+		// is_preview, is_literal, is_multiline, is_shown_once): every variable reaches both the
+		// build and the running container.
+		var buildOnly []string
+		for _, e := range a.Env {
+			if e.Build && !e.Runtime && e.Secret {
+				buildOnly = append(buildOnly, e.Key)
+			}
+		}
+		if len(buildOnly) > 0 {
+			add(gotchas.Warning, "Build-only secrets are visible at run time on Coolify",
+				fmt.Sprintf("%s were available only while building on the PaaS. Coolify has no build-only variables, so they'll also be in %s's running container.", strings.Join(buildOnly, ", "), a.Component),
+				"Use short-lived or read-only tokens for builds, or choose the dokploy or compose runtime, which keep build arguments out of the running app.", a.Component)
+		}
 		if a.Replicas > 1 {
 			add(gotchas.Warning, a.Component+" runs one container", fmt.Sprintf("It ran %d instances on the PaaS; Coolify runs one container per application on a single server.", a.Replicas),
 				"Give the server enough capacity for one instance, or use a Coolify Swarm server.", a.Component)

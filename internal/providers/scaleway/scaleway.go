@@ -292,6 +292,12 @@ func (c *Client) Action(ctx context.Context, zone, id, action string) error {
 	return err
 }
 
+// Delete deletes a stopped Instance (its block storage volume stays).
+func (c *Client) Delete(ctx context.Context, zone, id string) error {
+	_, err := c.do(ctx, "DELETE", fmt.Sprintf("/instance/v1/zones/%s/servers/%s", url.PathEscape(zone), url.PathEscape(id)), nil, nil)
+	return err
+}
+
 // Get returns an Instance.
 func (c *Client) Get(ctx context.Context, zone, id string) (*Server, error) {
 	var out struct {

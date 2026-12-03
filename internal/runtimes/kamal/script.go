@@ -219,8 +219,11 @@ func (g *gen) deployScript() string {
 }
 
 func imageVersion(tag, digest string) string {
-	if digest != "" {
-		return strings.TrimPrefix(digest, "sha256:")[:12]
+	if d := strings.TrimPrefix(digest, "sha256:"); d != "" {
+		if len(d) > 12 {
+			d = d[:12]
+		}
+		return d
 	}
 	return orDefault(tag, "latest")
 }

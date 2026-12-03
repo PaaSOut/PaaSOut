@@ -164,6 +164,9 @@ type Deployment struct {
 	// Progress reports a step; Output reports a line of remote output (redacted by the caller).
 	Progress func(step, message string)
 	Output   io.Writer
+	// AddSecret registers values the runtime creates or learns on the server (database
+	// passwords, API tokens, keys) so the caller scrubs them from all output too. May be nil.
+	AddSecret func(values ...string)
 }
 
 var registry = map[string]Runtime{}

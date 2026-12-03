@@ -156,8 +156,13 @@ func (c *client) CreateServer(ctx context.Context, r providers.CreateRequest) (*
 	if err != nil {
 		return nil, err
 	}
+	// A half-set-up Instance must not be left for the next apply to reuse (it would never
+	// start properly): delete it, so retrying creates a fresh one.
 	fail := func(step string, err error) (*providers.Server, error) {
-		return nil, fmt.Errorf("Scaleway Instance %s (%s) was created but %s failed: %w; delete it in the console and retry", r.Name, s.ID, step, err)
+		if derr := c.c.Delete(ctx, zone, s.ID); derr != nil {
+			return nil, fmt.Errorf("Scaleway Instance %s (%s) was created but %s failed: %w; deleting it also failed (%v): delete it and its root volume in the console, then retry", r.Name, s.ID, step, err, derr)
+		}
+		return nil, fmt.Errorf("Scaleway Instance %s was created but %s failed: %w. PaaSOut deleted the Instance; its %d GB root volume may remain under Block Storage in the console (delete it to stop its billing). Retry when ready", r.Name, step, err, rootGB(t))
 	}
 	if err := c.c.SetUserData(ctx, zone, s.ID, "cloud-init", r.UserData); err != nil {
 		return fail("setting its cloud-init", err)
@@ -173,12 +178,16 @@ func (c *client) CreateServer(ctx context.Context, r providers.CreateRequest) (*
 	return server(s, zone), nil
 }
 
+// stoppedGrace is how long WaitReady tolerates a stopped Instance.
+var stoppedGrace = 90 * time.Second
+
 // WaitReady polls until the Instance is running with a public IPv4. The id is zone/uuid.
 func (c *client) WaitReady(ctx context.Context, id string) (*providers.Server, error) {
 	zone, uuid, ok := strings.Cut(id, "/")
 	if !ok || zone == "" || uuid == "" {
 		return nil, fmt.Errorf("bad Scaleway server id %q (want zone/id)", id)
 	}
+	var stoppedSince time.Time
 	for {
 		s, err := c.c.Get(ctx, zone, uuid)
 		if err != nil {
@@ -186,6 +195,17 @@ func (c *client) WaitReady(ctx context.Context, id string) (*providers.Server, e
 		}
 		if s.State == "running" && s.IPv4() != "" {
 			return server(s, zone), nil
+		}
+		// Briefly "stopped" right after power-on is normal; staying stopped means it was left
+		// by an interrupted create and will never come up by waiting.
+		if s.State == "stopped" {
+			if stoppedSince.IsZero() {
+				stoppedSince = time.Now()
+			} else if time.Since(stoppedSince) > stoppedGrace {
+				return nil, fmt.Errorf("Scaleway Instance %s (%s) stays stopped; it was probably left by an interrupted create. Delete it (and its root volume) in the console, then apply again", s.Name, uuid)
+			}
+		} else {
+			stoppedSince = time.Time{}
 		}
 		select {
 		case <-ctx.Done():

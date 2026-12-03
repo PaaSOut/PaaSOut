@@ -477,7 +477,7 @@ func (g *gen) dbService(d model.Database, svc string) (service, string) {
 		set("MONGO_INITDB_ROOT_PASSWORD", pw)
 		set("MONGO_INITDB_DATABASE", dbName(d))
 		s.Volumes = []string{vol + ":/data/db"}
-		s.Healthcheck = map[string]any{"test": []string{"CMD-SHELL", "mongosh --quiet --eval 'db.adminCommand(\"ping\")' || exit 1"}, "interval": "5s", "retries": 30}
+		s.Healthcheck = map[string]any{"test": []string{"CMD-SHELL", "(mongosh --quiet --eval 'db.adminCommand(\"ping\")' || mongo --quiet --eval 'db.adminCommand(\"ping\")') >/dev/null 2>&1 || exit 1"}, "interval": "5s", "retries": 30}
 	default: // redis
 		s.Image = "redis:" + orDefault(majorVersion(d.Version), "7")
 		s.Volumes = []string{vol + ":/data"}

@@ -14,7 +14,6 @@ import (
 	"github.com/hillelcoren/paasout/internal/model"
 	"github.com/hillelcoren/paasout/internal/runtimes"
 	"github.com/hillelcoren/paasout/internal/runtimes/selfhosted"
-	"github.com/hillelcoren/paasout/internal/secrets"
 )
 
 // Timeouts (tests shorten them).
@@ -30,7 +29,7 @@ type deployer struct {
 	spec  *selfhosted.Spec
 	api   *selfhosted.API
 	out   io.Writer
-	red   *secrets.Redactor
+	red   *selfhosted.Redactor
 	vals  *selfhosted.Values
 	envID string
 	env   environment
@@ -73,7 +72,8 @@ func (Runtime) Deploy(ctx context.Context, d *runtimes.Deployment) error {
 			known = append(known, v)
 		}
 	}
-	out, red := selfhosted.Redacting(d.Output, known...)
+	out, red := selfhosted.Redacting(d.Output, d.AddSecret, known...)
+	defer out.Flush()
 	dp := &deployer{d: d, spec: rec.Spec, out: out, red: red, apps: map[string]*app{}}
 	srv := d.Server
 
@@ -174,7 +174,7 @@ func waitUp(ctx context.Context, srv runtimes.Server, base string) error {
 // ensureKey returns the API key PaaSOut kept, or (on a Dokploy without an admin, or with the admin
 // PaaSOut registered) signs in and creates one. better-auth's sign-up makes the first user the
 // owner; the session cookie then creates the key (user.createApiKey).
-func ensureKey(ctx context.Context, srv runtimes.Server, base, email string, red *secrets.Redactor) (string, bool, error) {
+func ensureKey(ctx context.Context, srv runtimes.Server, base, email string, red *selfhosted.Redactor) (string, bool, error) {
 	if k, err := selfhosted.ReadSecretFile(ctx, srv, KeyPath); err == nil && k != "" {
 		return k, true, nil
 	}
@@ -425,8 +425,8 @@ func (dp *deployer) configure(ctx context.Context, a *selfhosted.Application) er
 		}
 	} else {
 		var user, pw, reg any
-		if u := dp.d.Settings["PAASOUT_REGISTRY_USER"]; u != "" {
-			host, _, _ := strings.Cut(a.Image, "/")
+		// Registry credentials only for a private registry host, never for Docker Hub images.
+		if u, host := dp.d.Settings["PAASOUT_REGISTRY_USER"], selfhosted.RegistryHost(a.Image); u != "" && host != "" {
 			user, pw, reg = u, dp.d.Settings["PAASOUT_REGISTRY_PASSWORD"], host
 		}
 		if err := dp.api.Do(ctx, "POST", "/application.saveDockerProvider", map[string]any{"applicationId": x.ID, "dockerImage": a.Image, "username": user, "password": pw, "registryUrl": reg}, nil); err != nil {

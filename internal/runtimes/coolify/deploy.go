@@ -12,7 +12,6 @@ import (
 	"github.com/hillelcoren/paasout/internal/commands"
 	"github.com/hillelcoren/paasout/internal/runtimes"
 	"github.com/hillelcoren/paasout/internal/runtimes/selfhosted"
-	"github.com/hillelcoren/paasout/internal/secrets"
 )
 
 // Timeouts (tests shorten them).
@@ -27,7 +26,7 @@ type deployer struct {
 	spec   *selfhosted.Spec
 	api    *selfhosted.API
 	out    io.Writer
-	red    *secrets.Redactor
+	red    *selfhosted.Redactor
 	vals   *selfhosted.Values
 	server string // Coolify server uuid
 	proj   string // project uuid
@@ -65,7 +64,8 @@ func (Runtime) Deploy(ctx context.Context, d *runtimes.Deployment) error {
 			known = append(known, v)
 		}
 	}
-	out, red := selfhosted.Redacting(d.Output, known...)
+	out, red := selfhosted.Redacting(d.Output, d.AddSecret, known...)
+	defer out.Flush()
 	dp := &deployer{d: d, spec: rec.Spec, out: out, red: red, apps: map[string]string{}}
 	srv := d.Server
 
@@ -418,6 +418,17 @@ type coolifyApp struct {
 	UUID          string `json:"uuid"`
 	Name          string `json:"name"`
 	EnvironmentID int    `json:"environment_id"`
+	GitRepository string `json:"git_repository"`
+}
+
+// accessMatches reports whether an existing application was created with the same kind of git
+// access: Coolify can't switch an application between a public clone and a deploy key by PATCH.
+func accessMatches(x coolifyApp, acc gitAccess) bool {
+	if x.GitRepository == "" {
+		return true // an image app, or unknown: update in place
+	}
+	isSSH := strings.HasPrefix(x.GitRepository, "git@")
+	return isSSH == (acc.Mode == "deploy-key")
 }
 
 func (dp *deployer) gitAccess(ctx context.Context, a *selfhosted.Application) (gitAccess, error) {
@@ -484,14 +495,25 @@ func (dp *deployer) applications(ctx context.Context) error {
 		return h
 	}
 	for _, a := range dp.spec.Applications {
-		for _, x := range list {
+		var existing *coolifyApp
+		for i, x := range list {
 			if x.Name == a.Name && x.EnvironmentID == dp.envID {
 				dp.apps[a.Name] = x.UUID
+				existing = &list[i]
 			}
 		}
 		acc, err := dp.gitAccess(ctx, a)
 		if err != nil {
 			return err
+		}
+		if existing != nil && !accessMatches(*existing, acc) {
+			// e.g. a private repo first applied without PAASOUT_GIT_TOKEN: recreate it with the
+			// right kind of access (keeping its volumes), since a PATCH can't switch it.
+			dp.progress("deploy", "recreating application %s to switch its git access", a.Name)
+			if err := dp.api.Do(ctx, "DELETE", "/applications/"+existing.UUID+"?delete_volumes=false&delete_connected_networks=false", nil, nil); err != nil {
+				return err
+			}
+			delete(dp.apps, a.Name)
 		}
 		body := appBody(a, domainList(a, resolveHost), hookCommand(dp.spec, a), acc)
 		if uuid := dp.apps[a.Name]; uuid != "" {

@@ -136,8 +136,9 @@ func Apply(ctx context.Context, e *commands.Env, built *Built) (*Outcome, error)
 	tail := &tailWriter{max: 40, emit: func(l string) { e.Output("deploy", l) }}
 	err := built.Runtime.Deploy(ctx, &runtimes.Deployment{
 		Server: srv, Bundle: b, AppEnv: appEnv, Settings: settings, Address: t.Address,
-		Progress: func(step, msg string) { e.Progress(step, "%s", msg) },
-		Output:   tail,
+		Progress:  func(step, msg string) { e.Progress(step, "%s", msg) },
+		Output:    tail,
+		AddSecret: e.Redactor.Add,
 	})
 	if err != nil {
 		if ce, ok := err.(*commands.Error); ok {

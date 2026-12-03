@@ -1,11 +1,13 @@
 package selfhosted
 
 import (
+	"bytes"
 	"fmt"
 	"io"
 	"net/url"
 	"regexp"
 	"strings"
+	"sync"
 
 	"github.com/hillelcoren/paasout/internal/secrets"
 )
@@ -167,24 +169,64 @@ func dotenvQuote(v string) (string, error) {
 	return "", fmt.Errorf("the value mixes every kind of quote, which a dotenv file can't hold")
 }
 
-// Redacting wraps w so known secret values never pass through.
-func Redacting(w io.Writer, values ...string) (io.Writer, *secrets.Redactor) {
-	r := &secrets.Redactor{}
+// Redactor scrubs secret values from a runtime's output and passes every value it learns to
+// the caller's redactor too (Deployment.AddSecret), so they're scrubbed everywhere.
+type Redactor struct {
+	local *secrets.Redactor
+	also  func(...string)
+}
+
+// Add registers values.
+func (r *Redactor) Add(values ...string) {
+	r.local.Add(values...)
+	if r.also != nil {
+		r.also(values...)
+	}
+}
+
+// Redact scrubs s.
+func (r *Redactor) Redact(s string) string { return r.local.Redact(s) }
+
+// Redacting wraps w so known secret values never pass through. It works on whole lines, so a
+// value split across two writes is still caught; Flush writes a final partial line.
+func Redacting(w io.Writer, also func(...string), values ...string) (*RedactWriter, *Redactor) {
+	r := &Redactor{local: &secrets.Redactor{}, also: also}
 	r.Add(values...)
-	return redactWriter{w: w, r: r}, r
+	return &RedactWriter{w: w, r: r}, r
 }
 
-type redactWriter struct {
-	w io.Writer
-	r *secrets.Redactor
+// RedactWriter is a line-buffered, redacting writer.
+type RedactWriter struct {
+	mu  sync.Mutex
+	w   io.Writer
+	r   *Redactor
+	buf []byte
 }
 
-func (rw redactWriter) Write(p []byte) (int, error) {
+func (rw *RedactWriter) Write(p []byte) (int, error) {
+	rw.mu.Lock()
+	defer rw.mu.Unlock()
 	if rw.w == nil {
 		return len(p), nil
 	}
-	if _, err := io.WriteString(rw.w, rw.r.Redact(string(p))); err != nil {
+	rw.buf = append(rw.buf, p...)
+	i := bytes.LastIndexByte(rw.buf, '\n')
+	if i < 0 {
+		return len(p), nil
+	}
+	if _, err := io.WriteString(rw.w, rw.r.Redact(string(rw.buf[:i+1]))); err != nil {
 		return 0, err
 	}
+	rw.buf = append([]byte(nil), rw.buf[i+1:]...)
 	return len(p), nil
+}
+
+// Flush writes what's left of a final line without a newline.
+func (rw *RedactWriter) Flush() {
+	rw.mu.Lock()
+	defer rw.mu.Unlock()
+	if rw.w != nil && len(rw.buf) > 0 {
+		_, _ = io.WriteString(rw.w, rw.r.Redact(string(rw.buf))+"\n")
+	}
+	rw.buf = nil
 }
