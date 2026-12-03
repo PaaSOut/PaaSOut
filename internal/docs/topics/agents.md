@@ -22,4 +22,5 @@ Rules that make it safe and predictable:
   `--events` streams NDJSON progress on stdout.
 
 Typical flow: `analyze` → (person supplies the env file) → `plan` → person runs `approve` →
-`apply` → `verify`.
+`apply` → `verify` → (person stops the old app and runs `approve --cutover`) → `cutover` → `verify`.
+`cutover` replaces the server's data with a final copy, so it needs its own approval.

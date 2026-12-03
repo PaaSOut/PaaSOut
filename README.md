@@ -15,6 +15,7 @@ paasout analyze .do/app.yaml                                   # what moves, wha
 paasout plan .do/app.yaml --new --server apps-1 --env-file shop.env
 paasout apply paasout-plan-acme-shop.json                      # shows the plan, asks, does it
 paasout verify acme-shop --server apps-1                       # preview URL, health, DNS
+paasout cutover paasout-plan-acme-shop.json                    # final data copy, then switch DNS
 
 # The next app goes onto the same droplet:
 paasout plan ../blog/.do/app.yaml --server apps-1 --env-file blog.env
@@ -30,6 +31,18 @@ paasout plan ../blog/.do/app.yaml --server apps-1 --env-file blog.env
   switch DNS when you're happy, keep the old app paused until you're sure.
 - **Plain files.** `paasout export` shows exactly what goes on the server: `compose.yml`, a
   `Caddyfile`, a readable `deploy.sh`. Nothing on the server depends on PaaSOut.
+
+## Databases, moved for you
+
+Keep a managed database where it is, or add `--databases move`: PaaSOut recreates Postgres, MySQL
+or Redis on the server, points the app at it, copies the data (a test copy first, the final one at
+cutover) and checks every table's row count. The copy runs on the server; data never passes through
+your machine.
+
+## See the savings first
+
+Every plan shows today's cost next to the new server's: App Platform's own prices, or your bill
+with `--current-cost`.
 
 ## What it handles
 
@@ -54,9 +67,9 @@ the server with `--approve=auto`.
 
 | | Available | Planned |
 |---|---|---|
-| Inputs | DigitalOcean App Platform spec (`.do/app.yaml`, `doctl apps spec get`) | DO API, Render, Railway, Heroku, Fly.io, Vercel |
-| Runtimes | Docker Compose + Caddy | Coolify, Dokploy, Kamal, Dokku |
-| Servers | Any server over SSH, new DigitalOcean droplets | Hetzner, Vultr |
+| Inputs | DigitalOcean App Platform (spec file or API), Heroku, Render, Railway, Fly.io, Vercel, Docker Compose files | |
+| Runtimes | Docker Compose + Caddy, Coolify, Dokploy, Kamal, Dokku | |
+| Servers | Any server over SSH; new servers on DigitalOcean, Hetzner, Vultr, Linode, Lightsail, Scaleway | |
 
 ## Install
 

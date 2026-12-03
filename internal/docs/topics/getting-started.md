@@ -7,6 +7,7 @@ anything on the old platform.
     paasout plan .do/app.yaml --new --server apps-1 --env-file shop.env
     paasout apply paasout-plan-shop.json               # shows the plan, asks, then does it
     paasout verify shop --server apps-1                # preview URL, health, DNS
+    paasout cutover paasout-plan-shop.json             # final data copy, DNS records to change
 
 Get the spec of a running App Platform app with `doctl apps spec get <app-id> > app.yaml`.
 Secret values are never in a spec: put them in an env file (KEY=VALUE lines) and pass
@@ -40,3 +41,13 @@ Move the first app with `--new --server apps-1`; move the next ones with `--serv
 Each app is its own Compose project in `/opt/paasout/apps/<app>`; one shared Caddy routes every
 app's domains with automatic HTTPS. Each plan checks RAM against the apps already there and
 refuses clashing domains.
+
+## Databases
+
+By default a managed database stays where it is. Add `--databases move` to recreate it on the
+server and copy its data (a test copy at apply, the final one at cutover). See `paasout docs databases`.
+
+## Savings
+
+Plans show what the app costs today (App Platform's own prices, or `--current-cost` with your bill)
+next to the new server's price.
