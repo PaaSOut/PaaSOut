@@ -17,7 +17,7 @@ supply them in an env file: `KEY=VALUE` lines, passed as `--env-file`.
   `--env-file` which ones are still missing.
 - `paasout export <app>` writes `secrets.env.example` listing every key, ready to fill in.
 - A plan lists the secrets still missing, and `apply` refuses to run until every one has a
-  value ([MISSING_SECRETS](/docs/troubleshooting/#missing-secrets)): add them to the env file and plan again.
+  value (`MISSING_SECRETS`): add them to the env file and plan again.
 
 PaaSOut reads only the keys when analyzing and planning (and a few values, only to tell a
 database's engine or host apart). The values are read at apply, sent to the server, and scrubbed
@@ -26,10 +26,10 @@ from everything the server prints back.
 ## Values read from the source
 
 Some API sources return secret values: Heroku config vars, Render env vars, Railway variables,
-Vercel's encrypted variables, Netlify's variables (except those marked secret). For those, PaaSOut reads the values itself at apply and sends them
-straight to the server; you don't need an env file for them. `analyze` lists them under "Read
-from ... at apply". When the env file has the same key, the env file wins. See
-`paasout docs sources`.
+Vercel's encrypted variables, Netlify's variables (except those marked secret). For those, PaaSOut
+reads the values itself at apply and sends them straight to the server; you don't need an env file
+for them. `analyze` lists them under "Read from ... at apply". When the env file has the same key,
+the env file wins. See `paasout docs sources`.
 
 ## Settings for PaaSOut and the runtimes
 

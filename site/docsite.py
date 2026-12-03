@@ -148,9 +148,10 @@ def indent(line):
 
 
 class Converter:
-    def __init__(self, topics, commands):
+    def __init__(self, topics, commands, codes=()):
         self.topics = topics          # topic slugs that have pages
         self.commands = commands      # command names, longest first
+        self.codes = set(codes)       # error codes with a row on the troubleshooting page
         self.seen_ids = set()
         self.headings = []            # (level, id, text)
         self.linked_cmds = set()
@@ -192,6 +193,9 @@ class Converter:
     def ref(self, code):
         """Cross-references: `paasout docs X` links to that topic; the first `paasout <command>`
         on a page links to the command reference."""
+        if code in self.codes:
+            # An error code (`PLAN_STALE`) links to its row on the troubleshooting page.
+            return "/docs/troubleshooting/#" + code.lower().replace("_", "-")
         m = re.match(r"^paasout docs ([a-z0-9-]+)$", code)
         if m and m.group(1) in self.topics:
             return "/docs/%s/" % m.group(1)
@@ -844,6 +848,8 @@ def build(write, origin, social):
         order[-1][1].extend(extra)
     flat = [s for _, slugs in order for s in slugs]
     cmd_names = sorted((c["name"] for c in cmds), key=len, reverse=True)
+    # Error codes in prose (`PLAN_STALE`) link to their troubleshooting row; generic ones don't.
+    codes = set(re.findall(r"(?m)^\| `([A-Z][A-Z_]+)`", topics.get("troubleshooting", ""))) - {"ERROR", "COOLIFY", "DOKPLOY"}
     for s, text in topics.items():
         LABELS.setdefault(s, text.split("\n", 1)[0].lstrip("# ").strip())
 
@@ -854,7 +860,7 @@ def build(write, origin, social):
 
     rendered, index = {}, []
     for s in flat:
-        conv = Converter(set(pages), cmd_names)
+        conv = Converter(set(pages), cmd_names, codes if s != "troubleshooting" else ())
         if s == "commands":
             title = "Commands"
             body = commands_page(cmds, conv)

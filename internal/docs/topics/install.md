@@ -72,7 +72,7 @@ Next: move your first app with `paasout docs getting-started`.
 - Go: run the same `go install ...@latest` again.
 
 The files a plan generates record the PaaSOut version, so a plan made before an update is stale
-after it: `apply` refuses with [PLAN_STALE](/docs/troubleshooting/#plan-stale). Plan again, and approve the new plan.
+after it: `apply` refuses with `PLAN_STALE`. Plan again, and approve the new plan.
 
 ## Uninstall
 

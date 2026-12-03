@@ -72,7 +72,7 @@ Removing is a person's step each time. Any one of these approves it:
 The approval covers that server (its host and address), that app and the choice of data:
 approving a removal that keeps the data doesn't cover `--delete-data`. It's used up when the
 removal succeeds; a failed removal keeps it, so the retry needs no new one. Over MCP, `remove`
-without an approval returns [NEEDS_APPROVAL](/docs/troubleshooting/#needs-approval) with the `approve` command to show the person.
+without an approval returns `NEEDS_APPROVAL` with the `approve` command to show the person.
 
 ## Before you remove
 
@@ -82,5 +82,5 @@ became the live one at cutover, copy the data back to the old database before re
 the data: that's the default).
 
 A failed removal is safe to run again: every step checks what's already gone. Removing an app
-that PaaSOut didn't deploy there is refused ([APP_NOT_FOUND](/docs/troubleshooting/#app-not-found)); if your inventory still listed it,
+that PaaSOut didn't deploy there is refused (`APP_NOT_FOUND`); if your inventory still listed it,
 it stops listing it.
