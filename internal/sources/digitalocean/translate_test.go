@@ -135,3 +135,18 @@ func TestRealSpecs(t *testing.T) {
 func TestContract(t *testing.T) {
 	adaptertest.Source(t, specFile{}, filepath.Join("..", "..", "..", "testdata", "digitalocean", "laravel-multi.yaml"), "EV[1:abc:def]")
 }
+
+// App Platform's default env scope is RUN_AND_BUILD_TIME: an unscoped variable (secret or not)
+// reaches the build too.
+func TestEnvScopeDefault(t *testing.T) {
+	app, err := ParseSpec([]byte("name: acme\nservices:\n- name: web\n  image: {registry_type: DOCKER_HUB, repository: nginx}\n  envs:\n  - {key: PLAIN, value: x}\n  - {key: TOKEN, type: SECRET, value: 'EV[1:abc]'}\n  - {key: RUN, value: y, scope: RUN_TIME}\n  - {key: BUILD, value: z, scope: BUILD_TIME}\n  - {key: BOTH, value: w, scope: RUN_AND_BUILD_TIME}\n"), "app.yaml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := map[string]model.EnvScope{"PLAIN": model.ScopeBoth, "TOKEN": model.ScopeBoth, "RUN": model.ScopeRuntime, "BUILD": model.ScopeBuild, "BOTH": model.ScopeBoth}
+	for _, e := range app.Component("web").Env {
+		if e.Scope != want[e.Key] {
+			t.Errorf("%s: scope %q, want %q", e.Key, e.Scope, want[e.Key])
+		}
+	}
+}

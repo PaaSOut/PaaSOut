@@ -7,10 +7,10 @@ envs:
   - { key: APP_DEBUG, value: 'false' }
   - { key: LOG_CHANNEL, value: stderr }
   - { key: BEHIND_APP_PLATFORM, value: 'true' }
-  - { key: APP_KEY, type: SECRET, value: 'EV[1:abc:def]' }
-  - { key: DB_HOST, type: SECRET }
-  - { key: DB_PASSWORD, type: SECRET }
-  - { key: DO_API_TOKEN, type: SECRET }
+  - { key: APP_KEY, type: SECRET, scope: RUN_TIME, value: 'EV[1:abc:def]' }
+  - { key: DB_HOST, type: SECRET, scope: RUN_TIME }
+  - { key: DB_PASSWORD, type: SECRET, scope: RUN_TIME }
+  - { key: DO_API_TOKEN, type: SECRET, scope: RUN_TIME }
   - { key: PRICE_NOTE, value: 'costs $5 a month' }
 services:
   - name: web

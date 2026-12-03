@@ -14,9 +14,9 @@ services:
       - path: /api
     envs:
       - { key: DATABASE_URL, scope: RUN_TIME, value: '${db.DATABASE_URL}' }
-      - { key: PUBLIC_URL, value: '${APP_URL}' }
+      - { key: PUBLIC_URL, scope: RUN_TIME, value: '${APP_URL}' }
       - { key: SENTRY_RELEASE, scope: BUILD_TIME, value: '${_self.COMMIT_HASH}' }
-      - { key: MYSTERY, value: '${other.THING}' }
+      - { key: MYSTERY, scope: RUN_TIME, value: '${other.THING}' }
 static_sites:
   - name: frontend
     github: { repo: acme/notes, branch: production }

@@ -230,10 +230,10 @@ func envs(in []EnvVar) []model.EnvVar {
 		switch strings.ToUpper(e.Scope) {
 		case "BUILD_TIME":
 			v.Scope = model.ScopeBuild
-		case "RUN_AND_BUILD_TIME":
-			v.Scope = model.ScopeBoth
-		default:
+		case "RUN_TIME":
 			v.Scope = model.ScopeRuntime
+		default: // RUN_AND_BUILD_TIME, App Platform's default when unset
+			v.Scope = model.ScopeBoth
 		}
 		if !v.Secret {
 			v.Value = e.Value
