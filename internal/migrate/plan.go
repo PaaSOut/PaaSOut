@@ -359,7 +359,8 @@ func planExistingServer(ctx context.Context, p *Plan, app *model.App, b *runtime
 		p.Target.Address = facts.PublicIP
 	}
 	p.Target.MemoryMB = facts.MemoryMB
-	if facts.Docker == "" || facts.Compose == "" {
+	// Only the compose runtime needs the Compose plugin; the others need Docker (or install it).
+	if facts.Docker == "" || (facts.Compose == "" && p.Runtime == "compose") {
 		p.Actions = append(p.Actions, Action{ID: "install-docker", Effect: commands.EffectCreate,
 			Title: "Install Docker and the Compose plugin (get.docker.com), plus git, curl and openssl if missing"})
 	} else if missing := missingTools(facts); len(missing) > 0 {
