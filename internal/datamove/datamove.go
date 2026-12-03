@@ -146,7 +146,10 @@ func copyScript(src dbenv.Conn, dst runtimes.DBEndpoint) (map[string]string, str
 		}
 		// Plain SQL with DROP ... IF EXISTS first, so a re-run (the final copy) replaces the test
 		// copy; ownership and grants are left out, since the users differ.
-		return env, `set -o pipefail
+		// set -e: a failed restore must fail the copy, not print "copy complete". A database
+		// the runtime just created may still be initialising: wait until it takes connections.
+		return env, `set -eo pipefail
+for i in $(seq 1 90); do pg_isready -q -d "$DST_URL" && break; sleep 2; done
 pg_dump --no-owner --no-privileges --clean --if-exists "$SRC_URL" | psql -v ON_ERROR_STOP=1 -q -o /dev/null "$DST_URL"
 echo "copy complete"`
 	default: // mysql
@@ -154,7 +157,8 @@ echo "copy complete"`
 			"DH": dst.Host, "DP": dst.Port, "DU": dst.User, "DPW": dst.Password, "DDB": dst.Database}
 		// DEFINER clauses name the old platform's users, which don't exist here; GTID purges are
 		// for replicas. mysqldump drops each table before recreating it.
-		return env, `set -o pipefail
+		return env, `set -eo pipefail
+for i in $(seq 1 90); do mysqladmin ping -h"$DH" -P"$DP" --silent >/dev/null 2>&1 && break; sleep 2; done
 MYSQL_PWD="$SPW" mysqldump -h"$SH" -P"$SP" -u"$SU" --single-transaction --routines --triggers --events --set-gtid-purged=OFF --no-tablespaces "$SDB" \
   | sed -E 's/DEFINER=` + "`[^`]+`@`[^`]+`" + `//g' \
   | MYSQL_PWD="$DPW" mysql -h"$DH" -P"$DP" -u"$DU" "$DDB"

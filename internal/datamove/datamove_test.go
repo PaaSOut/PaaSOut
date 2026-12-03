@@ -33,6 +33,30 @@ func TestMySQLCountScript(t *testing.T) {
 	}
 }
 
+// A restore that fails fails the copy (it once printed "copy complete" anyway), and the copy
+// waits for a new database that isn't taking connections yet.
+func TestCopyScriptFailsAndWaits(t *testing.T) {
+	if _, err := exec.LookPath("bash"); err != nil {
+		t.Skip("no bash")
+	}
+	src := dbenv.Conn{Engine: model.EnginePostgres, Host: "old", Port: "5432", User: "u", Password: "p", Database: "shop"}
+	dst := runtimes.DBEndpoint{Engine: model.EnginePostgres, Host: "new", Port: "5432", User: "app", Password: "r", Database: "app"}
+	_, script := copyScript(src, dst)
+	ready := "n=0; pg_isready() { n=$((n+1)); [ $n -ge 2 ]; }; sleep() { :; }; pg_dump() { echo dump; }; "
+	for _, c := range []struct {
+		psql, want string
+		ok         bool
+	}{
+		{"psql() { cat >/dev/null; echo \"ready after $n\"; }", "ready after 2\ncopy complete\n", true},
+		{"psql() { cat >/dev/null; return 2; }", "", false},
+	} {
+		out, err := exec.Command("bash", "-c", ready+c.psql+"\n"+script).CombinedOutput()
+		if (err == nil) != c.ok || string(out) != c.want {
+			t.Errorf("%s: %v %q", c.psql, err, out)
+		}
+	}
+}
+
 // countServer answers a count script with fixed output.
 type countServer struct{ out string }
 
