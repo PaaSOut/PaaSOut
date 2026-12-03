@@ -6,6 +6,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
+	"net"
 	"os"
 	"strings"
 	"time"
@@ -282,7 +283,9 @@ func planExistingServer(ctx context.Context, p *Plan, app *model.App, b *runtime
 		return err
 	}
 	p.ServerFacts = facts
-	if facts.PublicIP != "" {
+	if ip := net.ParseIP(hostAddress(p.Target.Host)); ip != nil && !ip.IsLoopback() && !ip.IsPrivate() {
+		p.Target.Address = ip.String() // the address we connect to is the public one
+	} else if facts.PublicIP != "" {
 		p.Target.Address = facts.PublicIP
 	}
 	p.Target.MemoryMB = facts.MemoryMB

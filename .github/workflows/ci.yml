@@ -21,3 +21,13 @@ jobs:
         run: go test -race ./...
       - name: Build
         run: go build -o paasout ./cmd/paasout && ./paasout version
+  e2e:
+    runs-on: ubuntu-latest
+    needs: test
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: Migrate two apps onto a throwaway ssh + Docker server
+        run: test/e2e/run.sh

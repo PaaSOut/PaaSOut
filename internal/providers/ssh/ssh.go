@@ -10,6 +10,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"os"
 	"os/exec"
 	"strconv"
 	"strings"
@@ -27,9 +28,12 @@ var _ runtimes.Server = Server{}
 
 func (s Server) Host() string { return s.Target }
 
+// baseArgs are the ssh flags for every call. PAASOUT_SSH_OPTIONS adds flags before the target
+// (e.g. "-p 2222 -i ~/.ssh/deploy_key"), for non-standard ports, CI keys and tests.
 func baseArgs(target string) []string {
-	return []string{"-o", "BatchMode=yes", "-o", "StrictHostKeyChecking=accept-new", "-o", "ConnectTimeout=10",
-		"-o", "ServerAliveInterval=30", target}
+	args := strings.Fields(os.Getenv("PAASOUT_SSH_OPTIONS"))
+	return append(args, "-o", "BatchMode=yes", "-o", "StrictHostKeyChecking=accept-new", "-o", "ConnectTimeout=10",
+		"-o", "ServerAliveInterval=30", target)
 }
 
 // asRoot runs the stdin script as root: directly when the user is root, else with sudo -n.

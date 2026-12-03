@@ -1,0 +1,118 @@
+#!/usr/bin/env bash
+# End-to-end test: migrates two apps onto one throwaway "server" (a local Docker-in-Docker
+# container reachable over ssh) through the real CLI: plan, apply, a second app on the same
+# server, and an idempotent redeploy. Needs Docker. Usage: test/e2e/run.sh
+set -euo pipefail
+cd "$(dirname "$0")/../.."
+ROOT=$(pwd)
+WORK=$(mktemp -d)
+NAME=paasout-e2e-$$
+PORT=${PAASOUT_E2E_PORT:-2222}
+cleanup() { docker rm -f "$NAME" >/dev/null 2>&1 || true; rm -rf "$WORK"; }
+trap cleanup EXIT
+step() { printf '\n=== %s\n' "$*"; }
+fail() { printf 'E2E FAIL: %s\n' "$*" >&2; exit 1; }
+
+step "build paasout and the test server"
+go build -o "$WORK/paasout" ./cmd/paasout
+docker build -q -t paasout-e2e-server -f test/e2e/server.Dockerfile test/e2e >/dev/null
+ssh-keygen -q -t ed25519 -N '' -f "$WORK/key"
+docker run -d --privileged --name "$NAME" -p "127.0.0.1:$PORT:22" paasout-e2e-server >/dev/null
+docker cp "$WORK/key.pub" "$NAME:/root/.ssh/authorized_keys"
+docker exec "$NAME" sh -c 'chown root:root /root/.ssh/authorized_keys && chmod 600 /root/.ssh/authorized_keys'
+until docker exec "$NAME" docker info >/dev/null 2>&1; do sleep 1; done
+
+step "make a git repo for the test app inside the server"
+mkdir -p "$WORK/app/www" && cd "$WORK/app"
+printf 'hello from paasout\n' > www/index.html && printf 'ok\n' > www/up
+printf 'FROM busybox:1.36\nCOPY www /www\nCMD ["httpd", "-f", "-p", "8080", "-h", "/www"]\n' > Dockerfile
+git init -q -b main && git add -A && git -c user.email=e2e@example.com -c user.name=e2e commit -qm app
+git clone -q --bare . "$WORK/app.git" && cd "$ROOT"
+docker cp "$WORK/app.git" "$NAME:/srv/app.git"
+
+spec() { # name
+cat <<YAML
+name: $1
+region: nyc
+envs:
+  - { key: GREETING, value: 'costs \$0' }
+  - { key: API_SECRET, type: SECRET }
+services:
+  - name: web
+    git: { repo_clone_url: 'file:///srv/app.git', branch: main }
+    dockerfile_path: Dockerfile
+    http_port: 8080
+    instance_size_slug: apps-s-1vcpu-0.5gb
+    health_check: { http_path: /up }
+    envs:
+      - { key: BUILD, value: '\${_self.COMMIT_HASH}' }
+      - { key: CACHE_URL, value: '\${cache.REDIS_URL}' }
+workers:
+  - name: ticker
+    git: { repo_clone_url: 'file:///srv/app.git', branch: main }
+    dockerfile_path: Dockerfile
+    instance_size_slug: apps-s-1vcpu-0.5gb
+    run_command: sh -c 'while true; do echo tick; sleep 30; done'
+jobs:
+  - name: migrate
+    kind: PRE_DEPLOY
+    git: { repo_clone_url: 'file:///srv/app.git', branch: main }
+    dockerfile_path: Dockerfile
+    run_command: sh -c 'echo migrated'
+databases:
+  - { name: cache, engine: REDIS, production: false }
+domains:
+  - { domain: $1.example.test, type: PRIMARY }
+YAML
+}
+spec e2e-shop > "$WORK/shop.yaml"
+spec e2e-blog > "$WORK/blog.yaml"
+printf "API_SECRET=very-secret-value-123\n" > "$WORK/app.env"
+
+export PAASOUT_HOME="$WORK/home"
+export PAASOUT_SSH_OPTIONS="-p $PORT -i $WORK/key -o UserKnownHostsFile=$WORK/known_hosts"
+P="$WORK/paasout"
+
+step "first app: plan against the existing server, then apply"
+$P plan "$WORK/shop.yaml" --host root@127.0.0.1 --server e2e --env-file "$WORK/app.env" -o "$WORK/shop-plan.json" --json > "$WORK/out.json" || { cat "$WORK/out.json"; fail "plan"; }
+grep -q '"install-docker"' "$WORK/shop-plan.json" && fail "Docker is already there"
+grep -q '"id": "edge"' "$WORK/shop-plan.json" || fail "first app must set up the edge"
+$P apply "$WORK/shop-plan.json" --yes --events > "$WORK/apply.ndjson" || { tail -30 "$WORK/apply.ndjson"; fail "apply"; }
+grep -q very-secret-value-123 "$WORK/apply.ndjson" && fail "a secret value leaked into the output"
+
+step "check the first app on the server"
+S() { docker exec "$NAME" sh -c "$1"; }
+S 'cd /opt/paasout/apps/e2e-shop && docker compose ps --format "{{.Service}} {{.State}}"' | tee "$WORK/ps"
+grep -q "web running" "$WORK/ps" && grep -q "ticker running" "$WORK/ps" && grep -q "cache running" "$WORK/ps" || fail "containers not running"
+S 'docker exec paasout-edge-caddy-1 wget -qO- http://e2e-shop-web:8080/' | grep -q "hello from paasout" || fail "the edge can't reach the app"
+S 'cd /opt/paasout/apps/e2e-shop && docker compose exec -T web env' > "$WORK/env"
+grep -q "API_SECRET=very-secret-value-123" "$WORK/env" || fail "secret not in the container"
+grep -q 'GREETING=costs \$0' "$WORK/env" || fail "literal \$ mangled"
+grep -Eq "BUILD=[0-9a-f]{12}" "$WORK/env" || fail "commit hash binding not filled"
+grep -q "CACHE_URL=redis://cache:6379" "$WORK/env" || fail "database binding not filled"
+grep -q PAASOUT_ "$WORK/env" && fail "PaaSOut's own settings leaked into the container"
+code=$(S "curl -s -o /dev/null -w '%{http_code}' -H 'Host: e2e-shop.example.test' http://127.0.0.1/")
+[ "$code" = 308 ] || fail "edge didn't route the domain (got $code, want the HTTPS redirect)"
+S 'stat -c %a /opt/paasout/apps/e2e-shop/secrets.env' | grep -q 600 || fail "secrets.env permissions"
+
+step "second app onto the same server"
+$P plan "$WORK/blog.yaml" --server e2e --env-file "$WORK/app.env" -o "$WORK/blog-plan.json" --json > "$WORK/out.json" || { cat "$WORK/out.json"; fail "plan 2"; }
+grep -q '"e2e-shop"' "$WORK/blog-plan.json" || fail "the second plan doesn't see the first app"
+grep -q '"id": "edge"' "$WORK/blog-plan.json" && fail "the edge must be set up only once"
+$P apply "$WORK/blog-plan.json" --yes --events > "$WORK/apply2.ndjson" || { tail -30 "$WORK/apply2.ndjson"; fail "apply 2"; }
+S 'docker exec paasout-edge-caddy-1 wget -qO- http://e2e-blog-web:8080/' | grep -q "hello" || fail "second app unreachable"
+S 'docker exec paasout-edge-caddy-1 wget -qO- http://e2e-shop-web:8080/' | grep -q "hello" || fail "first app broke"
+
+step "a domain clash is a blocker"
+sed 's/e2e-blog.example.test/e2e-shop.example.test/; s/name: e2e-blog/name: e2e-clash/' "$WORK/blog.yaml" > "$WORK/clash.yaml"
+$P plan "$WORK/clash.yaml" --server e2e --env-file "$WORK/app.env" -o "$WORK/clash-plan.json" > /dev/null
+grep -q '"domain-clash"' "$WORK/clash-plan.json" || fail "no domain clash detected"
+
+step "redeploy the first app (plan again, apply again)"
+$P plan "$WORK/shop.yaml" --server e2e --env-file "$WORK/app.env" -o "$WORK/shop-plan2.json" > /dev/null
+$P apply "$WORK/shop-plan2.json" --yes > /dev/null || fail "redeploy"
+[ "$(S 'wc -l < /opt/paasout/apps/e2e-shop/releases.log')" -eq 2 ] || fail "expected two releases"
+
+step "inventory"
+$P servers list
+printf '\nE2E PASSED\n'
