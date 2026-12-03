@@ -18,10 +18,14 @@
   }
 
   // Copy buttons on code blocks (the $ prompts are CSS, so they're not copied).
-  document.querySelectorAll('[data-copy]').forEach(function (btn) {
+  document.querySelectorAll('[data-copy],[data-copy-tab]').forEach(function (btn) {
     btn.hidden = false;
     btn.addEventListener('click', function () {
-      var el = document.getElementById(btn.getAttribute('data-copy'));
+      // An install tab copies the command of the tab that's selected.
+      var id = btn.hasAttribute('data-copy-tab')
+        ? 'inst-' + btn.closest('.tabs').querySelector('input:checked').id.slice(2)
+        : btn.getAttribute('data-copy');
+      var el = document.getElementById(id);
       var text = el.innerText.replace(/\n+$/, '');
       var done = function () {
         btn.textContent = 'Copied'; btn.classList.add('done');
