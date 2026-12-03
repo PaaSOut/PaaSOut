@@ -40,9 +40,8 @@ summary{cursor:pointer}
 <header style="display:flex;align-items:center;justify-content:space-between;gap:12px 16px;flex-wrap:wrap;padding:16px clamp(20px,5vw,48px);max-width:1296px;margin:0 auto;box-sizing:border-box">
   <a href="#top" style="font-family:var(--disp);font-weight:800;font-size:24px;letter-spacing:-0.03em;color:var(--ink);text-decoration:none">PaaS<span style="background:var(--acc);color:var(--on-acc);padding:0 6px;margin-left:2px;border-radius:4px">Out</span></a>
   <nav aria-label="Main" style="display:flex;align-items:center;gap:clamp(12px,2.5vw,26px);font-size:15px">
-    <a href="#calculator" style="color:var(--ink);text-decoration:none">Calculator</a>
     <a href="#how" style="color:var(--ink);text-decoration:none">How it works</a>
-    <a href="#safe" style="color:var(--ink);text-decoration:none">Safety</a>
+    <a href="#safe" style="color:var(--ink);text-decoration:none">Is it safe?</a>
     <a href="https://github.com/hillelcoren/paasout" style="color:var(--ink);text-decoration:none">GitHub</a>
     <button type="button" onClick="{{ toggleTheme }}" aria-label="Switch between light and dark mode" style="font:inherit;font-size:14px;min-height:36px;padding:6px 12px;border:1px solid var(--line);border-radius:999px;background:transparent;color:var(--ink);cursor:pointer">{{ themeLabel }}</button>
   </nav>
@@ -80,16 +79,16 @@ summary{cursor:pointer}
   </div>
   <ul style="list-style:none;max-width:1200px;margin:clamp(24px,4vw,40px) auto 0;padding:16px 0 0;border-top:1px solid var(--line);display:flex;flex-wrap:wrap;gap:8px clamp(20px,4vw,48px);font-size:15px;color:var(--mut)">
     <li><strong style="color:var(--ink)">Open source.</strong> Read every line.</li>
-    <li><strong style="color:var(--ink)">Runs on your machine.</strong> No account. Tokens stay with you.</li>
-    <li><strong style="color:var(--ink)">You approve every change.</strong> Cost included.</li>
+    <li><strong style="color:var(--ink)">Runs on your machine.</strong> Tokens stay with you.</li>
+    <li><strong style="color:var(--ink)">You approve every change.</strong></li>
     <li><strong style="color:var(--ink)">Old platform untouched.</strong> Switch DNS when you're ready.</li>
   </ul>
 </section>
 
 <section ref="{{ calcRef }}" id="calculator" aria-labelledby="calc-h" style="background:var(--band);color:var(--band-ink);padding:clamp(48px,7vw,96px) clamp(20px,5vw,48px)">
   <div style="max-width:1200px;margin:0 auto">
-    <h2 id="calc-h" style="font-family:var(--disp);font-size:clamp(32px,4.6vw,56px);line-height:1;letter-spacing:-0.035em;margin:0 0 10px">Itemise your bill.</h2>
-    <p style="color:var(--band-mut);margin:0 0 28px;max-width:38em">Put in what you run today. The right-hand receipt is what you'd pay after the move.</p>
+    <h2 id="calc-h" style="font-family:var(--disp);font-size:clamp(32px,4.6vw,56px);line-height:1;letter-spacing:-0.035em;margin:0 0 10px">Itemize your bill.</h2>
+    <p style="color:var(--band-mut);margin:0 0 28px;max-width:38em">Pick your platform and put in what you run today. The right-hand receipt is the same app on one server, at real list prices.</p>
     <sc-if value="{{ loadError }}" hint-placeholder-val="{{ false }}">
       <p role="alert" style="margin:0">Couldn't load prices.json. Serve this page over http(s) so the price file can be fetched.</p>
     </sc-if>
@@ -220,7 +219,7 @@ summary{cursor:pointer}
       </div>
 
       <div style="display:flex;flex-wrap:wrap;align-items:center;gap:12px 20px;margin-top:clamp(24px,3vw,36px)">
-        <a href="Migration-Guide.dc.html" style="display:inline-flex;align-items:center;font-weight:700;min-height:48px;padding:0 20px;border-radius:8px;background:var(--acc);color:var(--on-acc);text-decoration:none">Move this app: {{ guideLabel }} guide</a>
+        <a href="Migration-Guide.dc.html" style="display:inline-flex;align-items:center;font-weight:700;min-height:48px;padding:0 20px;border-radius:8px;background:var(--acc);color:var(--on-acc);text-decoration:none">Read the step-by-step migration guide</a>
         <button type="button" onClick="{{ copyShare }}" style="font:inherit;font-weight:700;min-height:48px;padding:0 18px;border:1.5px solid var(--band-ink);border-radius:8px;background:transparent;color:var(--band-ink);cursor:pointer">{{ shareLabel }}</button>
         <p style="margin:0;font-size:13px;color:var(--band-mut);flex:1 1 220px;text-align:right">
           <sc-if value="{{ isPlaceholder }}" hint-placeholder-val="{{ true }}"><strong style="color:var(--band-ink)">Placeholder prices, not real quotes.</strong> </sc-if>Prices as of {{ asOf }}, USD.
@@ -233,28 +232,28 @@ summary{cursor:pointer}
 <section id="how" aria-labelledby="how-h" style="padding:clamp(56px,9vw,120px) clamp(20px,5vw,48px)">
   <div style="max-width:1200px;margin:0 auto">
     <h2 id="how-h" style="font-family:var(--disp);font-size:clamp(34px,5vw,64px);line-height:0.98;letter-spacing:-0.04em;margin:0 0 14px;max-width:14em;text-wrap:balance">Five commands. You approve the ones that matter.</h2>
-    <p style="color:var(--mut);margin:0 0 clamp(28px,4vw,48px);max-width:40em;text-wrap:pretty">PaaSOut shows the plan, including any monthly cost, before doing anything. It never touches the old platform, so you test on a preview URL and switch DNS when you're ready.</p>
+    <p style="color:var(--mut);margin:0 0 clamp(28px,4vw,48px);max-width:40em;text-wrap:pretty">Every step tells you what it will do, and what it will cost per month, before it does it. The old platform is never touched: you test on a preview URL and switch DNS when you're ready.</p>
     <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,360px),1fr));gap:clamp(24px,4vw,56px);align-items:start">
       <ol style="list-style:none;padding:0;margin:0;border-top:1.5px solid var(--ink)">
         <li style="display:grid;grid-template-columns:36px 1fr;gap:4px 12px;padding:20px 0;border-bottom:1px solid var(--line)">
           <span style="font-family:var(--mono);font-size:13.5px;color:var(--mut);padding-top:5px">01</span>
-          <div><code style="font-family:var(--mono);font-weight:600;font-size:clamp(19px,2.2vw,24px)">paasout analyze</code><p style="margin:6px 0 0;color:var(--mut)">Reads your app's config from the platform, read-only, and lists the gotchas.</p></div>
+          <div><code style="font-family:var(--mono);font-weight:600;font-size:clamp(19px,2.2vw,24px)">paasout analyze</code><p style="margin:6px 0 0;color:var(--mut)">Reads your app from the platform, read-only: what it runs, which secrets it needs, what the platform was quietly doing, and what it costs today.</p></div>
         </li>
         <li style="display:grid;grid-template-columns:36px 1fr;gap:4px 12px;padding:20px 0;border-bottom:1px solid var(--line)">
           <span style="font-family:var(--mono);font-size:13.5px;color:var(--mut);padding-top:5px">02</span>
-          <div><code style="font-family:var(--mono);font-weight:600;font-size:clamp(19px,2.2vw,24px)">paasout plan</code><p style="margin:6px 0 0;color:var(--mut)">Shows every change it would make and what it will cost per month.</p></div>
+          <div><code style="font-family:var(--mono);font-weight:600;font-size:clamp(19px,2.2vw,24px)">paasout plan</code><p style="margin:6px 0 0;color:var(--mut)">Lists every action, the monthly cost before and after, whether it fits on the server, and the preview URL you'll get.</p></div>
         </li>
         <li style="display:grid;grid-template-columns:36px 1fr;gap:4px 12px;padding:20px 16px;margin:0 -16px;background:var(--acc);color:var(--on-acc);border-radius:8px">
           <span style="font-family:var(--mono);font-size:13.5px;padding-top:5px">03</span>
-          <div><code style="font-family:var(--mono);font-weight:600;font-size:clamp(19px,2.2vw,24px)">paasout approve</code><p style="margin:6px 0 0">You read the plan and sign off. Nothing has changed anywhere until you do.</p></div>
+          <div><code style="font-family:var(--mono);font-weight:600;font-size:clamp(19px,2.2vw,24px)">paasout approve</code><p style="margin:6px 0 0">You read the plan and sign off. Nothing has changed anywhere until you do, and if anything changes after, the plan is refused.</p></div>
         </li>
         <li style="display:grid;grid-template-columns:36px 1fr;gap:4px 12px;padding:20px 0;border-bottom:1px solid var(--line)">
           <span style="font-family:var(--mono);font-size:13.5px;color:var(--mut);padding-top:5px">04</span>
-          <div><code style="font-family:var(--mono);font-weight:600;font-size:clamp(19px,2.2vw,24px)">paasout apply</code><p style="margin:6px 0 0;color:var(--mut)">Prepares the server, deploys the app with a test copy of your data, and gives you a preview URL.</p></div>
+          <div><code style="font-family:var(--mono);font-weight:600;font-size:clamp(19px,2.2vw,24px)">paasout apply</code><p style="margin:6px 0 0;color:var(--mut)">Sets up the server, deploys the app with a test copy of your data, and gives you a preview URL to click around. <code style="font-family:var(--mono)">paasout verify</code> checks it's healthy.</p></div>
         </li>
         <li style="display:grid;grid-template-columns:36px 1fr;gap:4px 12px;padding:20px 0;border-bottom:1px solid var(--line)">
           <span style="font-family:var(--mono);font-size:13.5px;color:var(--mut);padding-top:5px">05</span>
-          <div><code style="font-family:var(--mono);font-weight:600;font-size:clamp(19px,2.2vw,24px)">paasout cutover</code><p style="margin:6px 0 0;color:var(--mut)">When the preview looks right: the final data copy, checked table by table, and the DNS records to change. Then it steps away.</p></div>
+          <div><code style="font-family:var(--mono);font-weight:600;font-size:clamp(19px,2.2vw,24px)">paasout cutover</code><p style="margin:6px 0 0;color:var(--mut)">When the preview looks right, you approve the cutover. PaaSOut makes the final data copy, checks every table's row count, and lists the DNS records to change. Then it steps away.</p></div>
         </li>
       </ol>
       <pre aria-label="Real output of paasout plan" style="margin:0;background:var(--band);color:var(--band-ink);border-radius:10px;padding:clamp(16px,2.5vw,26px);overflow-x:auto;font-family:var(--mono);font-size:13px;line-height:1.75"><span style="color:var(--band-mut)"># a real run: moving an App Platform app, database included, onto a server I already have</span>
@@ -276,25 +275,25 @@ Next: a person approves it, then <span style="color:var(--acc)">paasout apply</s
 
 <section aria-labelledby="any-h" style="padding:clamp(56px,9vw,120px) clamp(20px,5vw,48px);background:var(--bg2)">
   <div style="max-width:1200px;margin:0 auto">
-    <h2 id="any-h" style="font-family:var(--disp);font-size:clamp(34px,5vw,64px);line-height:0.98;letter-spacing:-0.04em;margin:0 0 14px">From anywhere, to anywhere.</h2>
-    <p style="color:var(--mut);margin:0 0 clamp(28px,4vw,48px);max-width:40em;text-wrap:pretty">PaaSOut does the move, then hands your app to tools people already trust. Nothing on the server depends on PaaSOut.</p>
+    <h2 id="any-h" style="font-family:var(--disp);font-size:clamp(34px,5vw,64px);line-height:0.98;letter-spacing:-0.04em;margin:0 0 14px">Will it work for my app?</h2>
+    <p style="color:var(--mut);margin:0 0 clamp(28px,4vw,48px);max-width:40em;text-wrap:pretty">Here's what it reads and where it can put it. For your exact app, <code style="font-family:var(--mono)">paasout analyze</code> tells you before anything moves. PaaSOut does the move, installs the runtime if it's missing, then hands your app to tools people already trust. Nothing on the server depends on PaaSOut.</p>
     <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:clamp(28px,4vw,56px)">
       <div>
-        <h3 style="font-family:var(--mono);font-size:13.5px;text-transform:uppercase;letter-spacing:0.06em;margin:0 0 14px;padding-bottom:10px;border-bottom:1.5px solid var(--ink)">From · sources</h3>
+        <h3 style="font-family:var(--mono);font-size:13.5px;text-transform:uppercase;letter-spacing:0.06em;margin:0 0 14px;padding-bottom:10px;border-bottom:1.5px solid var(--ink)">From · your platform</h3>
         <ul style="list-style:none;padding:0;margin:0;display:grid;gap:6px;font-family:var(--disp);font-weight:600;font-size:clamp(20px,2.2vw,26px);letter-spacing:-0.02em;line-height:1.2">
-          <li>DigitalOcean App Platform</li><li>Heroku</li><li>Render</li><li>Railway</li><li>Fly.io</li><li>Vercel</li>
+          <li>DigitalOcean App Platform</li><li>Heroku</li><li>Render</li><li>Railway</li><li>Fly.io</li><li>Vercel (static and Node)</li><li>Docker Compose files</li>
         </ul>
       </div>
       <div>
-        <h3 style="font-family:var(--mono);font-size:13.5px;text-transform:uppercase;letter-spacing:0.06em;margin:0 0 14px;padding-bottom:10px;border-bottom:1.5px solid var(--ink)">Run with · runtimes</h3>
+        <h3 style="font-family:var(--mono);font-size:13.5px;text-transform:uppercase;letter-spacing:0.06em;margin:0 0 14px;padding-bottom:10px;border-bottom:1.5px solid var(--ink)">Runs with · your pick</h3>
         <ul style="list-style:none;padding:0;margin:0;display:grid;gap:6px;font-family:var(--disp);font-weight:600;font-size:clamp(20px,2.2vw,26px);letter-spacing:-0.02em;line-height:1.2">
           <li>Docker Compose + Caddy</li><li>Coolify</li><li>Dokploy</li><li>Kamal</li><li>Dokku</li>
         </ul>
       </div>
       <div>
-        <h3 style="font-family:var(--mono);font-size:13.5px;text-transform:uppercase;letter-spacing:0.06em;margin:0 0 14px;padding-bottom:10px;border-bottom:1.5px solid var(--ink)">To · servers</h3>
+        <h3 style="font-family:var(--mono);font-size:13.5px;text-transform:uppercase;letter-spacing:0.06em;margin:0 0 14px;padding-bottom:10px;border-bottom:1.5px solid var(--ink)">To · your server</h3>
         <ul style="list-style:none;padding:0;margin:0;display:grid;gap:6px;font-family:var(--disp);font-weight:600;font-size:clamp(20px,2.2vw,26px);letter-spacing:-0.02em;line-height:1.2">
-          <li>Your own, via SSH</li><li>DigitalOcean</li><li>Hetzner</li><li>Vultr</li><li>Linode</li><li>Lightsail</li><li>Scaleway</li>
+          <li>Any server you have, over SSH</li><li>DigitalOcean</li><li>Hetzner</li><li>Vultr</li><li>Linode</li><li>Lightsail</li><li>Scaleway</li>
         </ul>
       </div>
     </div>
@@ -304,29 +303,32 @@ Next: a person approves it, then <span style="color:var(--acc)">paasout apply</s
 <section id="gotchas" aria-labelledby="got-h" style="padding:clamp(56px,9vw,120px) clamp(20px,5vw,48px)">
   <div style="max-width:1200px;margin:0 auto">
     <h2 id="got-h" style="font-family:var(--disp);font-size:clamp(34px,5vw,64px);line-height:0.98;letter-spacing:-0.04em;margin:0 0 14px">The gotchas it catches.</h2>
-    <p style="color:var(--mut);margin:0 0 clamp(28px,4vw,48px);max-width:40em;text-wrap:pretty">Your platform was quietly doing a lot for you. These are the things that usually break a do-it-yourself move.</p>
+    <p style="color:var(--mut);margin:0 0 clamp(28px,4vw,48px);max-width:40em;text-wrap:pretty">Your platform was quietly doing a lot for you. These are the things that usually break a do-it-yourself move, and <code style="font-family:var(--mono)">paasout analyze</code> finds them first.</p>
     <dl style="margin:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr));gap:clamp(12px,1.5vw,20px)">
-      <div style="background:var(--bg2);border-radius:10px;padding:20px"><dt style="font-weight:700;font-size:18px"><span style="display:block;font-family:var(--mono);font-size:13px;font-weight:400;color:var(--acc-ink);margin-bottom:8px">01</span>Pre-deploy migrations</dt><dd style="margin:6px 0 0;color:var(--mut);font-size:15.5px">The command that ran before each release still runs before each release.</dd></div>
+      <div style="background:var(--bg2);border-radius:10px;padding:20px"><dt style="font-weight:700;font-size:18px"><span style="display:block;font-family:var(--mono);font-size:13px;font-weight:400;color:var(--acc-ink);margin-bottom:8px">01</span>Pre-deploy migrations</dt><dd style="margin:6px 0 0;color:var(--mut);font-size:15.5px">The command that ran before each release (Heroku's release phase, App Platform's pre-deploy job) still runs before each release.</dd></div>
       <div style="background:var(--bg2);border-radius:10px;padding:20px"><dt style="font-weight:700;font-size:18px"><span style="display:block;font-family:var(--mono);font-size:13px;font-weight:400;color:var(--acc-ink);margin-bottom:8px">02</span>Workers and cron jobs</dt><dd style="margin:6px 0 0;color:var(--mut);font-size:15.5px">Background processes and scheduled jobs come along, not just the web service.</dd></div>
-      <div style="background:var(--bg2);border-radius:10px;padding:20px"><dt style="font-weight:700;font-size:18px"><span style="display:block;font-family:var(--mono);font-size:13px;font-weight:400;color:var(--acc-ink);margin-bottom:8px">03</span>Secrets the platform held</dt><dd style="margin:6px 0 0;color:var(--mut);font-size:15.5px">Environment variables and secrets that only lived in the dashboard are found and carried over.</dd></div>
+      <div style="background:var(--bg2);border-radius:10px;padding:20px"><dt style="font-weight:700;font-size:18px"><span style="display:block;font-family:var(--mono);font-size:13px;font-weight:400;color:var(--acc-ink);margin-bottom:8px">03</span>Secrets the platform held</dt><dd style="margin:6px 0 0;color:var(--mut);font-size:15.5px">Every variable and secret that lived only in the dashboard is listed by name, so none get left behind. Values are never printed.</dd></div>
       <div style="background:var(--bg2);border-radius:10px;padding:20px"><dt style="font-weight:700;font-size:18px"><span style="display:block;font-family:var(--mono);font-size:13px;font-weight:400;color:var(--acc-ink);margin-bottom:8px">04</span>Managed databases on private networks</dt><dd style="margin:6px 0 0;color:var(--mut);font-size:15.5px">If the database only accepted connections from inside the platform, you hear about it before the app can't connect.</dd></div>
       <div style="background:var(--bg2);border-radius:10px;padding:20px"><dt style="font-weight:700;font-size:18px"><span style="display:block;font-family:var(--mono);font-size:13px;font-weight:400;color:var(--acc-ink);margin-bottom:8px">05</span>Apps calling the PaaS's own API</dt><dd style="margin:6px 0 0;color:var(--mut);font-size:15.5px">Code that talks to the platform's API gets flagged, because that call won't mean anything on your server.</dd></div>
       <div style="background:var(--bg2);border-radius:10px;padding:20px"><dt style="font-weight:700;font-size:18px"><span style="display:block;font-family:var(--mono);font-size:13px;font-weight:400;color:var(--acc-ink);margin-bottom:8px">06</span>Real-IP headers</dt><dd style="margin:6px 0 0;color:var(--mut);font-size:15.5px">Your app keeps seeing the visitor's address, not the proxy's.</dd></div>
-      <div style="background:var(--bg2);border-radius:10px;padding:20px"><dt style="font-weight:700;font-size:18px"><span style="display:block;font-family:var(--mono);font-size:13px;font-weight:400;color:var(--acc-ink);margin-bottom:8px">07</span>Auto-deploy on push</dt><dd style="margin:6px 0 0;color:var(--mut);font-size:15.5px">Pushing to your branch used to deploy. PaaSOut notices so that doesn't silently stop.</dd></div>
+      <div style="background:var(--bg2);border-radius:10px;padding:20px"><dt style="font-weight:700;font-size:18px"><span style="display:block;font-family:var(--mono);font-size:13px;font-weight:400;color:var(--acc-ink);margin-bottom:8px">07</span>Auto-deploy on push</dt><dd style="margin:6px 0 0;color:var(--mut);font-size:15.5px">Pushing to your branch used to deploy. PaaSOut flags it, so you find out now and not after your next push goes nowhere.</dd></div>
       <div style="background:var(--bg2);border-radius:10px;padding:20px"><dt style="font-weight:700;font-size:18px"><span style="display:block;font-family:var(--mono);font-size:13px;font-weight:400;color:var(--acc-ink);margin-bottom:8px">08</span>Buildpacks</dt><dd style="margin:6px 0 0;color:var(--mut);font-size:15.5px">No Dockerfile because the platform built it for you? That's detected and handled.</dd></div>
     </dl>
+    <p style="color:var(--mut);margin:clamp(20px,3vw,32px) 0 0;max-width:40em;text-wrap:pretty">Plus volumes, scale-to-zero, bindable variables, private networks, edge functions and checks specific to each platform. Run <code style="font-family:var(--mono)">paasout gotchas</code> to see every rule.</p>
   </div>
 </section>
 
-<section aria-labelledby="trust-h" style="padding:clamp(56px,9vw,120px) clamp(20px,5vw,48px);background:var(--band);color:var(--band-ink)">
+<section id="safe" aria-labelledby="trust-h" style="padding:clamp(56px,9vw,120px) clamp(20px,5vw,48px);background:var(--band);color:var(--band-ink)">
   <div style="max-width:1200px;margin:0 auto">
     <h2 id="trust-h" style="font-family:var(--disp);font-size:clamp(34px,5vw,64px);line-height:0.98;letter-spacing:-0.04em;margin:0 0 14px">Is it safe?</h2>
-    <p style="color:var(--band-mut);margin:0 0 clamp(28px,4vw,48px);max-width:40em;text-wrap:pretty">You can check every claim here yourself. The code is public and the result is plain files.</p>
+    <p style="color:var(--band-mut);margin:0 0 clamp(28px,4vw,48px);max-width:40em;text-wrap:pretty">It touches production and needs your tokens, so here's exactly what it does and doesn't do. The code is public: check any of this yourself.</p>
     <ul style="list-style:none;padding:0;margin:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr));gap:clamp(20px,3vw,36px)">
       <li style="border-top:2px solid var(--acc);padding-top:14px"><strong style="display:block;font-family:var(--disp);font-size:21px;letter-spacing:-0.02em;line-height:1.15;margin-bottom:6px">Open source, Apache-2.0</strong><span style="color:var(--band-mut);font-size:15.5px">Read it, fork it, audit it.</span></li>
-      <li style="border-top:2px solid var(--acc);padding-top:14px"><strong style="display:block;font-family:var(--disp);font-size:21px;letter-spacing:-0.02em;line-height:1.15;margin-bottom:6px">Runs on your machine</strong><span style="color:var(--band-mut);font-size:15.5px">Your tokens never leave it.</span></li>
-      <li style="border-top:2px solid var(--acc);padding-top:14px"><strong style="display:block;font-family:var(--disp);font-size:21px;letter-spacing:-0.02em;line-height:1.15;margin-bottom:6px">Read-only source tokens</strong><span style="color:var(--band-mut);font-size:15.5px">PaaSOut can't change your old platform.</span></li>
-      <li style="border-top:2px solid var(--acc);padding-top:14px"><strong style="display:block;font-family:var(--disp);font-size:21px;letter-spacing:-0.02em;line-height:1.15;margin-bottom:6px">Every change is a plan you approve</strong><span style="color:var(--band-mut);font-size:15.5px">Including anything that costs money.</span></li>
+      <li style="border-top:2px solid var(--acc);padding-top:14px"><strong style="display:block;font-family:var(--disp);font-size:21px;letter-spacing:-0.02em;line-height:1.15;margin-bottom:6px">Runs on your machine</strong><span style="color:var(--band-mut);font-size:15.5px">No account, nothing hosted. Tokens and secret values go only to your own server.</span></li>
+      <li style="border-top:2px solid var(--acc);padding-top:14px"><strong style="display:block;font-family:var(--disp);font-size:21px;letter-spacing:-0.02em;line-height:1.15;margin-bottom:6px">Old platform untouched</strong><span style="color:var(--band-mut);font-size:15.5px">PaaSOut only reads from it. Use a read-only token where the platform offers one.</span></li>
+      <li style="border-top:2px solid var(--acc);padding-top:14px"><strong style="display:block;font-family:var(--disp);font-size:21px;letter-spacing:-0.02em;line-height:1.15;margin-bottom:6px">Every change is a plan you approve</strong><span style="color:var(--band-mut);font-size:15.5px">Cost included. Approvals are single-use, and a stale plan is refused.</span></li>
+      <li style="border-top:2px solid var(--acc);padding-top:14px"><strong style="display:block;font-family:var(--disp);font-size:21px;letter-spacing:-0.02em;line-height:1.15;margin-bottom:6px">Secrets stay secret</strong><span style="color:var(--band-mut);font-size:15.5px">Values never show up in output, and never reach an agent.</span></li>
+      <li style="border-top:2px solid var(--acc);padding-top:14px"><strong style="display:block;font-family:var(--disp);font-size:21px;letter-spacing:-0.02em;line-height:1.15;margin-bottom:6px">Bad releases roll back</strong><span style="color:var(--band-mut);font-size:15.5px">With the Compose runtime, a release that crash-loops is replaced by the previous one.</span></li>
       <li style="border-top:2px solid var(--acc);padding-top:14px"><strong style="display:block;font-family:var(--disp);font-size:21px;letter-spacing:-0.02em;line-height:1.15;margin-bottom:6px">Plain files on the server</strong><span style="color:var(--band-mut);font-size:15.5px">Read them, edit them and carry on without PaaSOut.</span></li>
     </ul>
   </div>
@@ -336,13 +338,13 @@ Next: a person approves it, then <span style="color:var(--acc)">paasout apply</s
   <div style="max-width:1200px;margin:0 auto;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,360px),1fr));gap:clamp(28px,5vw,72px);align-items:start">
     <div>
       <h2 id="agent-h" style="font-family:var(--disp);font-size:clamp(34px,5vw,64px);line-height:0.98;letter-spacing:-0.04em;margin:0 0 14px;text-wrap:balance">Ask Claude to move your app.</h2>
-      <p style="color:var(--mut);margin:0 0 22px;max-width:30em;text-wrap:pretty">PaaSOut is also an MCP server. An agent can analyze, plan and apply. Only a person can approve.</p>
+      <p style="color:var(--mut);margin:0 0 22px;max-width:30em;text-wrap:pretty">PaaSOut is also an MCP server. An agent can analyze, plan and apply. Only a person can approve, and secret values never reach the agent.</p>
       <div style="display:flex;align-items:stretch;background:var(--band);border-radius:8px;overflow:hidden">
         <code style="flex:1;min-width:0;overflow-x:auto;scrollbar-width:none;white-space:nowrap;padding:14px 16px;font-family:var(--mono);font-size:13px;color:var(--band-ink)"><span style="color:var(--band-mut)" aria-hidden="true">$ </span>claude mcp add paasout -- paasout mcp</code>
         <button type="button" onClick="{{ copyMcp }}" aria-label="Copy MCP command" style="font:inherit;font-size:14px;font-weight:700;min-width:76px;padding:0 14px;border:0;border-left:1px solid var(--band-line);background:transparent;color:var(--band-ink);cursor:pointer">{{ mcpCopyLabel }}</button>
       </div>
     </div>
-    <div aria-label="Example conversation (placeholder)" style="display:grid;gap:10px">
+    <div aria-label="Example conversation with Claude" style="display:grid;gap:10px">
       <p style="margin:0;font-size:12.5px;color:var(--mut);font-family:var(--mono)">Claude Code with PaaSOut's MCP tools. The numbers are from a real run.</p>
       <div style="justify-self:end;max-width:85%;background:var(--ink);color:var(--bg);border-radius:16px 16px 3px 16px;padding:12px 16px;font-size:15.5px">Move storefront off App Platform onto my server apps-1, database included. It costs us about $40 a month.</div>
       <div style="justify-self:start;max-width:90%;background:var(--bg2);border-radius:16px 16px 16px 3px;padding:12px 16px;font-size:15.5px">I read it with <code style="font-family:var(--mono)">analyze</code>: a web service, a scheduler, a queue worker and a pre-deploy migration, plus a MySQL database it reaches through DB_HOST. Four things need you: the app holds a DigitalOcean API token (it may manage domains through the PaaS), pushes won't auto-deploy on plain Compose, the server needs read access to the repo, and platform alerts don't move. The plan copies the database onto the server and fits in its RAM. Savings: about $482 a year. Please run <code style="font-family:var(--mono)">paasout approve paasout-plan-storefront.json</code>; I can't approve it myself.</div>
@@ -355,7 +357,7 @@ Next: a person approves it, then <span style="color:var(--acc)">paasout apply</s
 <section aria-labelledby="many-h" style="padding:clamp(56px,9vw,120px) clamp(20px,5vw,48px);background:var(--bg2)">
   <div style="max-width:1200px;margin:0 auto">
     <h2 id="many-h" style="font-family:var(--disp);font-size:clamp(34px,5vw,64px);line-height:0.98;letter-spacing:-0.04em;margin:0 0 14px">Many apps, one server.</h2>
-    <p style="color:var(--mut);margin:0 0 clamp(28px,4vw,48px);max-width:40em;text-wrap:pretty">Each app you move can share the same server. Four bills become one.</p>
+    <p style="color:var(--mut);margin:0 0 clamp(28px,4vw,48px);max-width:40em;text-wrap:pretty">Move the next app onto the same server and four bills become one. Each plan checks the new app fits in RAM and that no domains clash.</p>
     <div role="img" aria-label="Four apps, each with its own PaaS bill, move onto one server with one bill" style="display:flex;flex-wrap:wrap;align-items:center;gap:clamp(16px,3vw,36px)">
       <div style="flex:1 1 280px;display:grid;grid-template-columns:1fr 1fr;gap:12px">
         <div style="background:var(--paper);color:var(--p-ink);border-radius:4px;padding:14px 16px;font-family:var(--mono);font-size:13.5px"><div style="font-weight:600">App 1</div><div style="color:var(--p-mut);text-decoration:line-through">PaaS bill</div></div>
@@ -381,10 +383,14 @@ Next: a person approves it, then <span style="color:var(--acc)">paasout apply</s
   <div style="max-width:1200px;margin:0 auto;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:clamp(20px,4vw,56px)">
     <h2 id="faq-h" style="font-family:var(--disp);font-size:clamp(34px,5vw,64px);line-height:0.98;letter-spacing:-0.04em;margin:0">Questions</h2>
     <div style="grid-column:span 2;min-width:0">
-      <details open style="border-top:1.5px solid var(--ink);padding:16px 0"><summary style="font-weight:700;font-size:19px;min-height:32px">Will there be downtime?</summary><p style="margin:10px 0 0;color:var(--mut);max-width:38em">PaaSOut never touches the old platform. Your app keeps running there while you test the new one on a preview URL, and you switch DNS when you choose. If you also move your database, plan a few minutes in maintenance mode while the final copy runs.</p></details>
-      <details style="border-top:1px solid var(--line);padding:16px 0"><summary style="font-weight:700;font-size:19px;min-height:32px">What happens to my database?</summary><p style="margin:10px 0 0;color:var(--mut);max-width:38em">Your choice. It can stay where it is, with the new server connecting to it. Or PaaSOut recreates Postgres or MySQL on the server and copies the data: a test copy first, then a final copy at cutover, with every table's row count checked.</p></details>
+      <details open style="border-top:1.5px solid var(--ink);padding:16px 0"><summary style="font-weight:700;font-size:19px;min-height:32px">Will there be downtime?</summary><p style="margin:10px 0 0;color:var(--mut);max-width:38em">PaaSOut never touches the old platform. Your app keeps running there while you test the new one on a preview URL, and you switch DNS when you choose. If you also move your database, put the old app in maintenance mode while the final copy runs; how long that takes depends on how much data you have.</p></details>
+      <details style="border-top:1px solid var(--line);padding:16px 0"><summary style="font-weight:700;font-size:19px;min-height:32px">Is it worth it for a small app?</summary><p style="margin:10px 0 0;color:var(--mut);max-width:38em">Usually, if the database moves too. A typical small App Platform app (web service, queue worker, scheduler, managed Postgres and Spaces, about $40 a month) costs about $25 a month on a Hetzner 4 GB server, with Spaces left as it is: about $181 a year saved. Keep the managed database attached and one small app saves close to nothing, and the calculator will say so. Heroku apps, and several apps sharing one server, save the most.</p></details>
+      <details style="border-top:1px solid var(--line);padding:16px 0"><summary style="font-weight:700;font-size:19px;min-height:32px">What happens to my database?</summary><p style="margin:10px 0 0;color:var(--mut);max-width:38em">Your choice. By default it stays where it is and the new server connects to it. Or add <code style="font-family:var(--mono)">--databases move</code>: PaaSOut recreates Postgres or MySQL on the server and copies the data, a test copy first and a final copy at cutover, with every table's row count checked. Redis is recreated empty. The copy runs on the server, so your data doesn't pass through your laptop.</p></details>
+      <details style="border-top:1px solid var(--line);padding:16px 0"><summary style="font-weight:700;font-size:19px;min-height:32px">What access does it need?</summary><p style="margin:10px 0 0;color:var(--mut);max-width:38em">To read your app: its config file from your repo, or the platform's API with a token (read-only where the platform offers one). To set up the server: SSH to one you already have, or a provider API token if PaaSOut creates a new one. All of it stays on your machine; secret values go only to your server and never appear in output.</p></details>
+      <details style="border-top:1px solid var(--line);padding:16px 0"><summary style="font-weight:700;font-size:19px;min-height:32px">Will it work with my stack?</summary><p style="margin:10px 0 0;color:var(--mut);max-width:38em">PaaSOut reads apps from DigitalOcean App Platform, Heroku, Render, Railway, Fly.io and Docker Compose files, including workers, cron, pre-deploy commands, buildpack builds and volumes. Vercel apps move when they're static or Node; serverless and edge functions are flagged, not converted. For your exact app, run <code style="font-family:var(--mono)">paasout analyze</code>: it's read-only and lists anything that needs you.</p></details>
       <details style="border-top:1px solid var(--line);padding:16px 0"><summary style="font-weight:700;font-size:19px;min-height:32px">Can I roll back?</summary><p style="margin:10px 0 0;color:var(--mut);max-width:38em">Yes. The old app is still there and unchanged until you remove it yourself. Point DNS back and you're where you started. If you moved your database, anything written on the new server after cutover lives only there, so copy it back first if it matters.</p></details>
-      <details style="border-top:1px solid var(--line);padding:16px 0"><summary style="font-weight:700;font-size:19px;min-height:32px">What if I already use Coolify?</summary><p style="margin:10px 0 0;color:var(--mut);max-width:38em">Good. Point PaaSOut at your existing server and choose Coolify as the runtime. The app is added alongside what's already there.</p></details>
+      <details style="border-top:1px solid var(--line);padding:16px 0"><summary style="font-weight:700;font-size:19px;min-height:32px">Am I locked in to PaaSOut?</summary><p style="margin:10px 0 0;color:var(--mut);max-width:38em">No. Your server runs plain Docker Compose + Caddy, or Coolify, Dokploy, Kamal or Dokku if you prefer. Nothing on it depends on PaaSOut, so you can uninstall it the day after cutover and nothing changes.</p></details>
+      <details style="border-top:1px solid var(--line);padding:16px 0"><summary style="font-weight:700;font-size:19px;min-height:32px">What if I already use Coolify?</summary><p style="margin:10px 0 0;color:var(--mut);max-width:38em">Good. Point PaaSOut at your existing server and pick Coolify as the runtime. The app is added alongside what's already there. Dokploy, Kamal and Dokku work the same way.</p></details>
       <details style="border-top:1px solid var(--line);padding:16px 0"><summary style="font-weight:700;font-size:19px;min-height:32px">What does PaaSOut cost?</summary><p style="margin:10px 0 0;color:var(--mut);max-width:38em">Nothing. It's free and open source. You pay your server provider for the server, and the plan shows that cost before you approve.</p></details>
       <details style="border-top:1px solid var(--line);border-bottom:1px solid var(--line);padding:16px 0"><summary style="font-weight:700;font-size:19px;min-height:32px">Which regions?</summary><p style="margin:10px 0 0;color:var(--mut);max-width:38em">Any region your provider offers. PaaSOut picks the one nearest to where your app runs today, and you can change it with <code style="font-family:var(--mono)">--region</code>.</p></details>
     </div>
@@ -393,7 +399,8 @@ Next: a person approves it, then <span style="color:var(--acc)">paasout apply</s
 
 <section aria-labelledby="cta-h" style="padding:clamp(56px,9vw,120px) clamp(20px,5vw,48px);background:var(--acc);color:var(--on-acc)">
   <div style="max-width:1200px;margin:0 auto">
-    <h2 id="cta-h" style="font-family:var(--disp);font-size:clamp(44px,8vw,112px);line-height:0.92;letter-spacing:-0.05em;margin:0 0 28px;text-wrap:balance">Keep the app. Lose the bill.</h2>
+    <h2 id="cta-h" style="font-family:var(--disp);font-size:clamp(44px,8vw,112px);line-height:0.92;letter-spacing:-0.05em;margin:0 0 16px;text-wrap:balance">Keep the app. Lose the bill.</h2>
+    <p style="margin:0 0 28px;font-size:clamp(17px,1.8vw,20px);max-width:36em;text-wrap:pretty">Start with <code style="font-family:var(--mono)">paasout analyze</code>. It's read-only, so the worst that can happen is you learn what your PaaS was doing for you.</p>
     <div style="display:flex;flex-wrap:wrap;gap:12px;align-items:stretch">
       <div style="display:flex;align-items:stretch;background:var(--on-acc);border-radius:8px;overflow:hidden;flex:1 1 320px;max-width:640px;min-width:0">
         <code style="flex:1;min-width:0;overflow-x:auto;scrollbar-width:none;white-space:nowrap;padding:15px 16px;font-family:var(--mono);font-size:13px;color:var(--band-ink)"><span aria-hidden="true">$ </span>go install github.com/hillelcoren/paasout/cmd/paasout@latest</code>
@@ -414,7 +421,7 @@ Next: a person approves it, then <span style="color:var(--acc)">paasout apply</s
     <nav aria-label="Project" style="display:grid;gap:8px;align-content:start">
       <div style="font-weight:700">Project</div>
       <a href="https://github.com/hillelcoren/paasout">GitHub</a>
-      <a href="https://github.com/hillelcoren/paasout#readme">Docs</a>
+      <a href="https://github.com/hillelcoren/paasout#readme">Documentation</a>
       <a href="llms.txt">llms.txt</a>
     </nav>
     <nav aria-label="Migration guides" style="display:grid;gap:8px;align-content:start">
