@@ -33,7 +33,8 @@ Pre-deploy and release commands, workers and cron, secrets held by the platform,
 
 ## Install
 - CLI: `curl -fsSL https://PaaSOut.com/install.sh | sh` (or `go install github.com/hillelcoren/paasout/cmd/paasout@latest`
-- MCP (Claude Code): `claude mcp add paasout -- paasout mcp`
+- Claude Code plugin (MCP server plus a migration skill): `claude plugin install paasout --marketplace hillelcoren/paasout`
+- MCP server only: `paasout mcp` over stdio (in Claude Code: `claude mcp add paasout -- paasout mcp`)
 
 ## Links
 - Source and docs: https://github.com/hillelcoren/paasout
