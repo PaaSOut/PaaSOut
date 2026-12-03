@@ -60,7 +60,7 @@ func GitHeads(ctx context.Context, srv runtimes.Server, apps []*Application, tok
 	s.WriteString("command -v git >/dev/null || exit 0\n")
 	if token != "" {
 		auth := base64.StdEncoding.EncodeToString([]byte("x-access-token:" + token))
-		fmt.Fprintf(&s, "export GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=http.extraHeader GIT_CONFIG_VALUE_0='Authorization: Basic %s'\n", auth)
+		fmt.Fprintf(&s, "export GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=%s GIT_CONFIG_VALUE_0='Authorization: Basic %s'\n", runtimes.GitHubHeaderKey, auth)
 	}
 	seen := map[string]bool{}
 	var keys []string

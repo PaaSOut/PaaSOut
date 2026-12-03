@@ -2,12 +2,23 @@ package selfhosted
 
 import (
 	"bytes"
+	"context"
 	"strings"
 	"testing"
 
 	"github.com/hillelcoren/paasout/internal/model"
 	"github.com/hillelcoren/paasout/internal/runtimes"
+	"github.com/hillelcoren/paasout/internal/runtimes/selfhosted/fake"
 )
+
+// Finding: the git token's header went to any git host; it's a GitHub token.
+func TestGitHeadsTokenOnlyForGitHub(t *testing.T) {
+	srv := fake.New()
+	GitHeads(context.Background(), srv, []*Application{{Git: &Git{URL: "https://gitlab.example/acme/app.git", Branch: "main"}}}, "tok")
+	if len(srv.Scripts) != 1 || !strings.Contains(srv.Scripts[0], "GIT_CONFIG_KEY_0="+runtimes.GitHubHeaderKey+" ") {
+		t.Errorf("the token's header must be scoped to github.com: %q", srv.Scripts)
+	}
+}
 
 func TestRegistryHost(t *testing.T) {
 	for image, want := range map[string]string{"nginx:1.25": "", "library/redis": "", "docker.io/acme/x:1": "",

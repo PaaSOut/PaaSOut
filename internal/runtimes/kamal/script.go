@@ -191,7 +191,7 @@ func (g *gen) deployScript() string {
 		w(`log "fetching %s (%s)"`, g.build.Git.Repo, g.build.Git.Branch)
 		w(`mkdir -p src && { [ -d %s/.git ] || git init -q %s; }`, src, src)
 		w(`( if [ -n "${PAASOUT_GIT_TOKEN:-}" ]; then`)
-		w(`    export GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=http.extraHeader`)
+		w(`    export GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=%s`, runtimes.GitHubHeaderKey)
 		w(`    GIT_CONFIG_VALUE_0="Authorization: Basic $(printf 'x-access-token:%%s' "$PAASOUT_GIT_TOKEN" | base64 | tr -d '\n')"; export GIT_CONFIG_VALUE_0`)
 		w(`  fi`)
 		w(`  git -C %s fetch -q --depth 1 %s %s ) || fail "fetching %s failed (a private repo needs PAASOUT_GIT_TOKEN)"`, src, shq(g.build.Git.URL), shq(g.build.Git.Branch), g.build.Git.Repo)

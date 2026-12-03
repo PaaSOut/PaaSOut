@@ -311,7 +311,7 @@ func (g *gen) writeSource(w func(string, ...any)) {
 	} else {
 		w(`log "fetching %s (%s)"`, bd.Git.Repo, bd.Git.Branch)
 		w(`( if [ -n "${PAASOUT_GIT_TOKEN:-}" ]; then`)
-		w(`    export GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=http.extraHeader`)
+		w(`    export GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=%s`, runtimes.GitHubHeaderKey)
 		w(`    GIT_CONFIG_VALUE_0="Authorization: Basic $(printf 'x-access-token:%%s' "$PAASOUT_GIT_TOKEN" | base64 | tr -d '\n')"; export GIT_CONFIG_VALUE_0`)
 		w(`  fi`)
 		w(`  G -C %s fetch -q --depth 1 %s %s ) || fail "fetching %s failed (a private repo needs PAASOUT_GIT_TOKEN)"`, src, shq(bd.Git.URL), shq(bd.Git.Branch), bd.Git.Repo)
