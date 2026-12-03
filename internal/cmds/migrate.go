@@ -21,30 +21,32 @@ import (
 )
 
 type analyzeIn struct {
-	Source      string  `json:"source" cli:"arg" jsonschema:"the app to read: an App Platform spec file (.do/app.yaml) or a repo directory containing one"`
-	Runtime     string  `json:"runtime,omitempty" jsonschema:"target runtime, to tailor the gotchas: compose (default), coolify, dokploy, kamal or dokku"`
-	EnvFile     string  `json:"env_file,omitempty" jsonschema:"path to a .env file with secret values; only its keys are read, to report which secrets are missing"`
-	Repo        string  `json:"repo,omitempty" jsonschema:"path to a local checkout of the app's code, for code-level gotcha checks"`
-	Detail      bool    `json:"detail,omitempty" jsonschema:"include handled/info gotchas and full component data in the summary"`
-	CurrentCost float64 `json:"current_cost,omitempty" jsonschema:"what the app costs per month on its PaaS today, in USD (from your bill); otherwise estimated from the PaaS's prices when it publishes them"`
+	Source      string   `json:"source" cli:"arg" jsonschema:"the app to read: an App Platform spec file (.do/app.yaml) or a repo directory containing one"`
+	Runtime     string   `json:"runtime,omitempty" jsonschema:"target runtime, to tailor the gotchas: compose (default), coolify, dokploy, kamal or dokku"`
+	EnvFile     string   `json:"env_file,omitempty" jsonschema:"path to a .env file with secret values; only its keys are read, to report which secrets are missing"`
+	Repo        string   `json:"repo,omitempty" jsonschema:"path to a local checkout of the app's code, for code-level gotcha checks"`
+	Detail      bool     `json:"detail,omitempty" jsonschema:"include handled/info gotchas and full component data in the summary"`
+	CurrentCost float64  `json:"current_cost,omitempty" jsonschema:"what the app costs per month on its PaaS today, in USD (from your bill); otherwise estimated from the PaaS's prices when it publishes them"`
+	Keep        []string `json:"keep,omitempty" jsonschema:"a component to leave on the old platform, or a database to leave where it is, while the rest moves; repeat it for more (names as analyze shows them). File storage such as Spaces always stays"`
 }
 
 type targetFlags struct {
-	Runtime     string  `json:"runtime,omitempty" jsonschema:"what the app runs on afterwards: compose (default: plain Docker Compose + Caddy), coolify, dokploy, kamal or dokku; see paasout targets"`
-	Server      string  `json:"server,omitempty" jsonschema:"a server from your inventory (paasout servers list); with --new, the name for the new server; with --host, the name to save it under"`
-	Host        string  `json:"host,omitempty" jsonschema:"an existing server as user@address (ssh with your own keys)"`
-	New         bool    `json:"new,omitempty" jsonschema:"create a new server for the app (a DigitalOcean droplet; needs DIGITALOCEAN_TOKEN)"`
-	Provider    string  `json:"provider,omitempty" jsonschema:"provider for --new: digitalocean (default)"`
-	Region      string  `json:"region,omitempty" jsonschema:"region for --new, e.g. nyc1 (default: nearest to the app's current region)"`
-	Size        string  `json:"size,omitempty" jsonschema:"size slug for --new, e.g. s-2vcpu-4gb (default: smallest that fits)"`
-	SSHKey      string  `json:"ssh_key,omitempty" jsonschema:"public key for --new (default ~/.ssh/id_ed25519.pub)"`
-	VPC         string  `json:"vpc,omitempty" jsonschema:"for --new: the provider's VPC/private network id to join (default: the app's own VPC, when the spec has one)"`
-	Name        string  `json:"name,omitempty" jsonschema:"the app's name on the server (default: its name on the platform)"`
-	EnvFile     string  `json:"env_file,omitempty" jsonschema:"path to a .env file with the secret values; values go only to the server and are never shown"`
-	Repo        string  `json:"repo,omitempty" jsonschema:"path to a local checkout of the app's code, for code-level gotcha checks"`
-	CurrentCost float64 `json:"current_cost,omitempty" jsonschema:"what the app costs per month on its PaaS today, in USD (from your bill), for the savings line; otherwise estimated when the PaaS publishes prices"`
-	Databases   string  `json:"databases,omitempty" jsonschema:"attach (default: managed databases stay where they are) or move (recreate Postgres/MySQL/Redis on the server and copy the data; the old connection comes from your env file)"`
-	DBEngine    string  `json:"db_engine,omitempty" jsonschema:"mysql or postgres, when PaaSOut can't tell which engine a DB_HOST-style database is"`
+	Runtime     string   `json:"runtime,omitempty" jsonschema:"what the app runs on afterwards: compose (default: plain Docker Compose + Caddy), coolify, dokploy, kamal or dokku; see paasout targets"`
+	Server      string   `json:"server,omitempty" jsonschema:"a server from your inventory (paasout servers list); with --new, the name for the new server; with --host, the name to save it under"`
+	Host        string   `json:"host,omitempty" jsonschema:"an existing server as user@address (ssh with your own keys)"`
+	New         bool     `json:"new,omitempty" jsonschema:"create a new server for the app (a DigitalOcean droplet; needs DIGITALOCEAN_TOKEN)"`
+	Provider    string   `json:"provider,omitempty" jsonschema:"provider for --new: digitalocean (default)"`
+	Region      string   `json:"region,omitempty" jsonschema:"region for --new, e.g. nyc1 (default: nearest to the app's current region)"`
+	Size        string   `json:"size,omitempty" jsonschema:"size slug for --new, e.g. s-2vcpu-4gb (default: smallest that fits)"`
+	SSHKey      string   `json:"ssh_key,omitempty" jsonschema:"public key for --new (default ~/.ssh/id_ed25519.pub)"`
+	VPC         string   `json:"vpc,omitempty" jsonschema:"for --new: the provider's VPC/private network id to join (default: the app's own VPC, when the spec has one)"`
+	Name        string   `json:"name,omitempty" jsonschema:"the app's name on the server (default: its name on the platform)"`
+	EnvFile     string   `json:"env_file,omitempty" jsonschema:"path to a .env file with the secret values; values go only to the server and are never shown"`
+	Repo        string   `json:"repo,omitempty" jsonschema:"path to a local checkout of the app's code, for code-level gotcha checks"`
+	CurrentCost float64  `json:"current_cost,omitempty" jsonschema:"what the app costs per month on its PaaS today, in USD (from your bill), for the savings line; otherwise estimated when the PaaS publishes prices"`
+	Databases   string   `json:"databases,omitempty" jsonschema:"attach (default: managed databases stay where they are) or move (recreate Postgres/MySQL/Redis on the server and copy the data; the old connection comes from your env file)"`
+	DBEngine    string   `json:"db_engine,omitempty" jsonschema:"mysql or postgres, when PaaSOut can't tell which engine a DB_HOST-style database is"`
+	Keep        []string `json:"keep,omitempty" jsonschema:"a component to leave on the old platform, or a database to leave where it is, while the rest moves; repeat it for more (names as analyze shows them). File storage such as Spaces always stays; a kept database stays attached even with --databases move"`
 }
 
 type planIn struct {
@@ -71,11 +73,12 @@ type cutoverIn struct {
 }
 
 type exportIn struct {
-	Source  string `json:"source" cli:"arg" jsonschema:"the app: an App Platform spec file or a repo directory containing .do/app.yaml"`
-	Runtime string `json:"runtime,omitempty" jsonschema:"runtime to generate files for: compose (default), coolify, dokploy, kamal or dokku"`
-	Out     string `json:"out,omitempty" jsonschema:"directory to write into (default ./paasout-<app>)"`
-	Name    string `json:"name,omitempty" jsonschema:"the app's name on the server"`
-	Force   bool   `json:"force,omitempty" jsonschema:"overwrite files in a non-empty directory"`
+	Source  string   `json:"source" cli:"arg" jsonschema:"the app: an App Platform spec file or a repo directory containing .do/app.yaml"`
+	Runtime string   `json:"runtime,omitempty" jsonschema:"runtime to generate files for: compose (default), coolify, dokploy, kamal or dokku"`
+	Out     string   `json:"out,omitempty" jsonschema:"directory to write into (default ./paasout-<app>)"`
+	Name    string   `json:"name,omitempty" jsonschema:"the app's name on the server"`
+	Force   bool     `json:"force,omitempty" jsonschema:"overwrite files in a non-empty directory"`
+	Keep    []string `json:"keep,omitempty" jsonschema:"a component to leave on the old platform, or a database to leave where it is, while the rest moves; repeat it for more (names as analyze shows them). File storage such as Spaces always stays; kept components get no files"`
 }
 
 func init() {
@@ -86,6 +89,7 @@ func init() {
 		Examples: []commands.Example{
 			{Description: "Analyze an App Platform spec", CLI: "paasout analyze .do/app.yaml"},
 			{Description: "Analyze a repo and check which secrets an env file is missing", CLI: "paasout analyze ~/code/shop --env-file shop.env"},
+			{Description: "See what moves if the docs site stays on the platform", CLI: "paasout analyze .do/app.yaml --keep docs"},
 		},
 		Input: &analyzeIn{},
 		Run: func(ctx context.Context, e *commands.Env, raw any) (*commands.Result, error) {
@@ -103,6 +107,10 @@ func init() {
 				values, _ = secrets.ReadEnvFile(in.EnvFile) // only to tell a database's engine apart
 			}
 			dbenv.Infer(app, values)
+			kept, err := migrate.Keep(app, in.Keep)
+			if err != nil {
+				return nil, err
+			}
 			runtime := in.Runtime
 			if runtime == "" {
 				runtime = "compose"
@@ -111,11 +119,12 @@ func init() {
 			if !ok {
 				return nil, commands.Errorf("UNKNOWN_RUNTIME", commands.ExitUsage, "see `paasout targets`", "runtime %q isn't available", runtime)
 			}
-			b, err := rt.Generate(app, runtimes.Options{})
+			b, err := rt.Generate(kept.App, runtimes.Options{})
 			if err != nil {
 				return nil, err
 			}
-			r := migrate.Analyze(app, runtime, in.Repo, keys, b.SecretKeys)
+			r := migrate.Analyze(kept.App, runtime, in.Repo, keys, b.SecretKeys)
+			r.Place(kept)
 			r.CurrentCost = pricing.Estimate(ctx, app, in.CurrentCost)
 			text := r.Text()
 			if in.Detail {
@@ -131,6 +140,13 @@ func init() {
 				next = append(next, commands.Next{Why: "Or move it to an existing server", CLI: "paasout plan " + src + " --host root@<server-ip>" + envFlag(in.EnvFile), Tool: "plan", Args: map[string]any{"source": in.Source, "host": "root@<server-ip>"}})
 			}
 			next = append(next, commands.Next{Why: "See the generated files without touching a server", CLI: "paasout export " + src, Tool: "export", Args: map[string]any{"source": in.Source}})
+			if names := migrate.KeepNames(in.Keep); len(names) > 0 {
+				// The same parts stay in the plan and the export.
+				for i := range next {
+					next[i].CLI += keepFlags(names)
+					next[i].Args["keep"] = names
+				}
+			}
 			return &commands.Result{OK: true, Summary: text, Data: r, Next: next}, nil
 		},
 	})
@@ -144,6 +160,7 @@ func init() {
 			{Description: "First app: create a new droplet for it", CLI: "paasout plan .do/app.yaml --new --server apps-1 --env-file shop.env"},
 			{Description: "Next apps: add them to the same droplet", CLI: "paasout plan ../blog/.do/app.yaml --server apps-1 --env-file blog.env"},
 			{Description: "An existing server you already run", CLI: "paasout plan .do/app.yaml --host root@203.0.113.10 --env-file shop.env"},
+			{Description: "Move every database except the cache, and leave the docs site on the platform", CLI: "paasout plan .do/app.yaml --new --databases move --keep cache --keep docs --env-file shop.env"},
 		},
 		Input: &planIn{},
 		Run: func(ctx context.Context, e *commands.Env, raw any) (*commands.Result, error) {
@@ -329,6 +346,13 @@ func init() {
 			if err != nil {
 				return nil, commands.Errorf("SOURCE_UNREADABLE", commands.ExitUsage, "see `paasout sources`", "%v", err)
 			}
+			if len(in.Keep) > 0 {
+				dbenv.Infer(app, nil) // so a database the app finds through its variables can be named
+			}
+			kept, err := migrate.Keep(app, in.Keep)
+			if err != nil {
+				return nil, err
+			}
 			runtime := in.Runtime
 			if runtime == "" {
 				runtime = "compose"
@@ -337,7 +361,7 @@ func init() {
 			if !ok {
 				return nil, commands.Errorf("UNKNOWN_RUNTIME", commands.ExitUsage, "see `paasout targets`", "runtime %q isn't available", runtime)
 			}
-			b, err := rt.Generate(app, runtimes.Options{AppName: in.Name})
+			b, err := rt.Generate(kept.App, runtimes.Options{AppName: in.Name})
 			if err != nil {
 				return nil, err
 			}
@@ -418,7 +442,7 @@ func approved(e *commands.Env, p *migrate.Plan, cliYes bool, planPath string) er
 func toInputs(source string, f targetFlags) migrate.Inputs {
 	return migrate.Inputs{Source: absRef(source), Runtime: f.Runtime, Name: f.Name, Server: f.Server, Host: f.Host, New: f.New,
 		Provider: f.Provider, Region: f.Region, Size: f.Size, SSHKey: absPath(f.SSHKey), VPC: f.VPC, EnvFile: absPath(f.EnvFile), Repo: absPath(f.Repo), CurrentCost: f.CurrentCost,
-		Databases: f.Databases, DBEngine: f.DBEngine}
+		Databases: f.Databases, DBEngine: f.DBEngine, Keep: migrate.KeepNames(f.Keep)}
 }
 
 func absPath(p string) string {
@@ -454,6 +478,14 @@ func fileNames(b *runtimes.Bundle) []string {
 	var out []string
 	for _, f := range b.Files {
 		out = append(out, f.Path)
+	}
+	return out
+}
+
+func keepFlags(names []string) string {
+	out := ""
+	for _, n := range names {
+		out += " --keep " + quote(n)
 	}
 	return out
 }

@@ -133,6 +133,19 @@ func TestEveryFlagTypeParses(t *testing.T) {
 	}
 }
 
+// A list flag repeats: --keep a --keep=b collects both.
+func TestRepeatedListFlag(t *testing.T) {
+	for _, name := range []string{"plan", "analyze", "export"} {
+		in, _, err := parseFlags(mustGet(t, name), []string{"x.yaml", "--keep", "docs", "--keep=cache"}, &Globals{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := reflect.ValueOf(in).Elem().FieldByName("Keep").Interface().([]string); !reflect.DeepEqual(got, []string{"docs", "cache"}) {
+			t.Errorf("%s --keep parsed as %v", name, got)
+		}
+	}
+}
+
 const leaked = "s3cr3t-db-password"
 
 type leakIn struct{}
