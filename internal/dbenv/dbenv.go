@@ -7,6 +7,7 @@ package dbenv
 import (
 	"fmt"
 	"net/url"
+	"slices"
 	"sort"
 	"strings"
 
@@ -222,8 +223,9 @@ func Copyable(e model.Engine) bool { return e == model.EnginePostgres || e == mo
 // PaaSOut can run becomes Moved and unmanaged, and variables that carried its old connection now
 // point at the new one (bindings), so runtimes fill them in. It returns notes for the plan.
 func Move(app *model.App) []string {
+	// Kept alongside keys the source recorded itself (variables it bound but can still read).
 	for _, e := range app.AllEnv() {
-		if e.FromSource {
+		if e.FromSource && !slices.Contains(app.SourceReadable, e.Key) {
 			app.SourceReadable = append(app.SourceReadable, e.Key)
 		}
 	}

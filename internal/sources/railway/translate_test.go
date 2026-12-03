@@ -3,6 +3,7 @@ package railway
 import (
 	"testing"
 
+	"github.com/hillelcoren/paasout/internal/dbenv"
 	"github.com/hillelcoren/paasout/internal/model"
 )
 
@@ -115,3 +116,20 @@ func TestBindKeepsLiteralCredentialsSecret(t *testing.T) {
 }
 
 // Variables bound to a database stay readable from Railway, so --databases move (which rewrites
+// them to the new database) still reads the old connection at apply.
+func TestDatabaseBindingsSourceReadable(t *testing.T) {
+	app := translate(imageService("Postgres", "postgres:16", nil), repoService("web", nil, map[string]string{
+		"DATABASE_URL": "${{Postgres.DATABASE_URL}}",
+		"RELEASE":      "${{RAILWAY_GIT_COMMIT_SHA}}",
+	}))
+	if len(app.SourceReadable) != 1 || app.SourceReadable[0] != "DATABASE_URL" {
+		t.Errorf("source readable: %v", app.SourceReadable)
+	}
+	dbenv.Move(app)
+	if e := envOf(app, "web")["DATABASE_URL"]; e.Value != "${postgres.DATABASE_URL}" || !app.Databases[0].Moved {
+		t.Errorf("moved: %+v %+v", e, app.Databases)
+	}
+	if len(app.SourceReadable) != 1 || app.SourceReadable[0] != "DATABASE_URL" {
+		t.Errorf("after move, the old DATABASE_URL must stay readable from Railway: %v", app.SourceReadable)
+	}
+}

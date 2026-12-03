@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"path"
 	"regexp"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -303,7 +304,13 @@ func (t *translator) env(s ServiceData) []model.EnvVar {
 			continue // Railway's own settings (RAILWAY_DOCKERFILE_PATH, ...), read above
 		}
 		if bound, ok := t.bind(s, v); ok {
-			out = append(out, model.EnvVar{Key: k, Value: bound, Bindings: bindingsIn(bound), Scope: model.ScopeBoth})
+			e := model.EnvVar{Key: k, Value: bound, Bindings: bindingsIn(bound), Scope: model.ScopeBoth}
+			out = append(out, e)
+			// Railway can still read the old value: --databases move rewrites a variable bound
+			// to a database, and the data copy then needs its old connection.
+			if t.bindsDatabase(e) && !slices.Contains(t.app.SourceReadable, k) {
+				t.app.SourceReadable = append(t.app.SourceReadable, k)
+			}
 			continue
 		}
 		if strings.Contains(v, ".railway.internal") {
@@ -368,6 +375,18 @@ func (t *translator) bind(s ServiceData, v string) (string, bool) {
 		return "", false
 	}
 	return out, true
+}
+
+func (t *translator) bindsDatabase(e model.EnvVar) bool {
+	for _, b := range e.Bindings {
+		obj, _, _ := strings.Cut(b, ".")
+		for _, d := range t.dbs {
+			if d.Name == obj {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 var (
