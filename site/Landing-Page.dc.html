@@ -276,9 +276,9 @@ a.wk-t:focus-visible{outline-offset:-3px}
           <span style="font-family:var(--mono);font-size:13.5px;color:var(--mut);padding-top:5px">02</span>
           <div><code style="font-family:var(--mono);font-weight:600;font-size:clamp(19px,2.2vw,24px)">paasout plan</code><p style="margin:6px 0 0;color:var(--mut)">Lists every action, the monthly cost before and after, whether it fits on the server, and the preview URL you'll get.</p></div>
         </li>
-        <li style="display:grid;grid-template-columns:36px 1fr;gap:4px 12px;padding:20px 16px;margin:0 -16px;background:var(--acc);color:var(--on-acc);border-radius:8px">
-          <span style="font-family:var(--mono);font-size:13.5px;padding-top:5px">03</span>
-          <div><code style="font-family:var(--mono);font-weight:600;font-size:clamp(19px,2.2vw,24px)">paasout approve</code><p style="margin:6px 0 0">You read the plan and sign off. Nothing has changed anywhere until you do, and if anything changes after, the plan is refused.</p></div>
+        <li style="display:grid;grid-template-columns:36px 1fr;gap:4px 12px;padding:20px 0;border-bottom:1px solid var(--line)">
+          <span style="font-family:var(--mono);font-size:13.5px;color:var(--mut);padding-top:5px">03</span>
+          <div><code style="font-family:var(--mono);font-weight:600;font-size:clamp(19px,2.2vw,24px)">paasout approve</code><p style="margin:6px 0 0;color:var(--mut)">You read the plan and sign off. Nothing has changed anywhere until you do, and if anything changes after, the plan is refused.</p></div>
         </li>
         <li style="display:grid;grid-template-columns:36px 1fr;gap:4px 12px;padding:20px 0;border-bottom:1px solid var(--line)">
           <span style="font-family:var(--mono);font-size:13.5px;color:var(--mut);padding-top:5px">04</span>
@@ -293,19 +293,11 @@ a.wk-t:focus-visible{outline-offset:-3px}
           <div><code style="font-family:var(--mono);font-weight:600;font-size:clamp(19px,2.2vw,24px)">paasout cutover</code><p style="margin:6px 0 0;color:var(--mut)">When the preview looks right, you approve the cutover. PaaSOut makes the final data copy, checks every table's row count, and lists the DNS records to change, plus what you're saving when it knows your bill. Then it steps away.</p></div>
         </li>
       </ol>
-      <!--email_off--><pre aria-label="Real output of paasout plan" style="margin:0;background:var(--band);color:var(--band-ink);border-radius:10px;padding:clamp(16px,2.5vw,26px);overflow-x:auto;font-family:var(--mono);font-size:13px;line-height:1.75"><span style="color:var(--band-mut)"># a real run: moving an App Platform app, database included, onto a server I already have</span>
-$ paasout plan .do/app.yaml --server apps-1 --databases move --env-file app.env
-Plan plan_3f9c2a71b04e8d15: move storefront to apps-1 (root@203.0.113.10) with compose.
-  1. [create] Set up the server's shared edge: Caddy on ports 80/443 with automatic HTTPS
-  2. [create] Upload 7 files to /opt/paasout/apps/storefront
-  3. [create] Build and start storefront
-  4. [create] Copy the data of db (mysql on db-mysql-nyc1-0001.example.com:25060/storefront) onto the server
-Capacity: 2560 MB for this app + ~1024 MB system, on 7837 MB: fits.
-Savings: $40.15/month now (your bill) → $0.00/month (your existing server apps-1, already paid for): about $482 a year.
-Preview URL after apply: https://storefront.203.0.113.10.sslip.io
-Gotchas: 0 blocker, 4 warning, 8 handled/info.
-
-Next: a person approves it, then <span style="color:var(--acc)">paasout apply</span></pre><!--/email_off-->
+      <figure class="ui-win" style="margin:0">
+        <div class="ui-bar" aria-hidden="true"><span class="ui-dots"><i></i><i></i><i></i></span><span class="ui-url">127.0.0.1:52144/approve</span></div>
+        <img class="ui-light" src="/brand/ui/approve-light.png" width="1440" height="900" loading="lazy" decoding="async" alt="The Approve step in paasout ui: the plan for acme-shop, every action and the monthly cost before and after, waiting for a person to approve it.">
+        <img class="ui-dark" src="/brand/ui/approve-dark.png" width="1440" height="900" loading="lazy" decoding="async" alt="The Approve step in paasout ui: the plan for acme-shop, every action and the monthly cost before and after, waiting for a person to approve it.">
+      </figure>
     </div>
   </div>
 </section>
