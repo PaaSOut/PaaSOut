@@ -50,6 +50,8 @@ type Inputs struct {
 	Databases string `json:"databases,omitempty"`
 	// DBEngine names the engine of a database PaaSOut can't identify (mysql, postgres).
 	DBEngine string `json:"db_engine,omitempty"`
+	// Keep names components and databases that stay where they are (--keep), sorted.
+	Keep []string `json:"keep,omitempty"`
 }
 
 // DataCopy is one database whose data apply copies onto the server.
@@ -116,6 +118,8 @@ type Plan struct {
 	PreviewURL     string            `json:"preview_url,omitempty"`
 	// DataCopies are the databases whose data apply copies onto the server (--databases move).
 	DataCopies []DataCopy `json:"data_copies,omitempty"`
+	// Placement says, for each component and database, whether it moves or stays (--keep).
+	Placement []Placement `json:"placement,omitempty"`
 	// Savings compares today's cost with the new one (estimate; not part of the plan id).
 	Savings     *pricing.Savings `json:"savings,omitempty"`
 	ServerFacts *runtimes.Facts  `json:"server_facts,omitempty"`
@@ -152,6 +156,7 @@ func buildPlan(ctx context.Context, in Inputs, progress func(string), forceNew b
 	if in.Runtime == "" {
 		in.Runtime = "compose"
 	}
+	in.Keep = KeepNames(in.Keep)
 	rt, ok := runtimes.Get(in.Runtime)
 	if !ok {
 		return nil, commands.Errorf("UNKNOWN_RUNTIME", commands.ExitUsage, "available: "+strings.Join(runtimes.Names(), ", ")+"; see `paasout targets`", "runtime %q isn't available", in.Runtime)
@@ -167,10 +172,14 @@ func buildPlan(ctx context.Context, in Inputs, progress func(string), forceNew b
 			return nil, commands.Errorf("ENV_FILE", commands.ExitUsage, "check the path and KEY=VALUE format", "cannot read the env file: %v", err)
 		}
 	}
-	copies, dbFindings, err := prepareDatabases(app, in, values)
+	copies, dbFindings, keep, err := prepareDatabases(app, in, values)
 	if err != nil {
 		return nil, err
 	}
+	// From here on the app is what moves: kept components are out of it for every runtime,
+	// for the server's size and for the savings.
+	kept := split(app, keep)
+	app = kept.App
 	bundle, err := rt.Generate(app, runtimes.Options{AppName: in.Name})
 	if err != nil {
 		return nil, err
@@ -180,12 +189,13 @@ func buildPlan(ctx context.Context, in Inputs, progress func(string), forceNew b
 		return nil, commands.Errorf("ENV_FILE", commands.ExitUsage, "check the path and KEY=VALUE format", "cannot read the env file: %v", err)
 	}
 	report := Analyze(app, in.Runtime, in.Repo, envKeys, bundle.SecretKeys)
+	report.Place(kept)
 
 	p := &Plan{
 		SchemaVersion: commands.SchemaVersion, CreatedAt: time.Now().UTC(), Inputs: in,
 		App: bundle.App, Source: app.Source, Runtime: in.Runtime,
 		SecretKeys: bundle.SecretKeys, FromSource: report.FromSource, MissingSecrets: report.MissingSecrets, Gotchas: append(dbFindings, report.Gotchas...),
-		DataCopies: copies,
+		DataCopies: copies, Placement: report.Placement,
 	}
 	missingDB, readableDB := sourceKeyStatus(app, copies, values)
 	p.MissingSecrets = append(p.MissingSecrets, missingDB...)
@@ -557,6 +567,12 @@ func (p *Plan) Text() string {
 		where += " (" + p.Target.Host + ")"
 	}
 	fmt.Fprintf(&b, "Plan %s: move %s to %s with %s.\n", p.PlanID, p.App, where, p.Runtime)
+	if len(p.Placement) > 0 {
+		b.WriteString("What moves and what stays:\n")
+		for _, pl := range p.Placement {
+			fmt.Fprintf(&b, "  - %s\n", pl.Line())
+		}
+	}
 	for i, a := range p.Actions {
 		fmt.Fprintf(&b, "  %d. [%s] %s\n", i+1, a.Effect, a.Title)
 	}

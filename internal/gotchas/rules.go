@@ -236,6 +236,12 @@ func checkManagedDB(in Input) []Finding {
 				Fix:    "The old database must accept connections from the server during the copy (add the server to its trusted sources)."})
 			continue
 		}
+		if d.Managed && d.Kept {
+			out = append(out, Finding{Severity: Warning,
+				Detail: fmt.Sprintf("Database %q (%s) stays where it is (--keep) and the new server connects to it.", d.Name, d.Engine),
+				Fix:    "Add the server to its trusted sources (or the same VPC) and put its connection values in --env-file."})
+			continue
+		}
 		if d.Managed {
 			what := fmt.Sprintf("Database %q (%s, cluster %q) is a managed cluster outside the app.", d.Name, d.Engine, d.ClusterName)
 			if d.Inferred {

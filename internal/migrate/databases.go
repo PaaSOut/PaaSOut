@@ -12,16 +12,17 @@ import (
 	"github.com/hillelcoren/paasout/internal/runtimes"
 )
 
-// prepareDatabases finds databases the app reaches through its own variables, and for
-// --databases move rewires the app to databases recreated on the server. It returns the copies
-// apply will make and findings for the plan.
-func prepareDatabases(app *model.App, in Inputs, values map[string]string) ([]DataCopy, []gotchas.Finding, error) {
+// prepareDatabases finds databases the app reaches through its own variables, checks --keep
+// (marking kept databases), and for --databases move rewires the app to databases recreated on
+// the server, except kept ones. It returns the copies apply will make, findings for the plan and
+// the kept names.
+func prepareDatabases(app *model.App, in Inputs, values map[string]string) ([]DataCopy, []gotchas.Finding, map[string]bool, error) {
 	mode := in.Databases
 	if mode == "" {
 		mode = "attach"
 	}
 	if mode != "attach" && mode != "move" {
-		return nil, nil, commands.Errorf("BAD_FLAG", commands.ExitUsage, "use --databases attach (keep them where they are) or move (copy them onto the server)", "--databases must be attach or move, not %q", mode)
+		return nil, nil, nil, commands.Errorf("BAD_FLAG", commands.ExitUsage, "use --databases attach (keep them where they are) or move (copy them onto the server)", "--databases must be attach or move, not %q", mode)
 	}
 	if d := dbenv.Infer(app, values); d != nil && d.Engine == model.EngineOther && in.DBEngine != "" {
 		d.Engine = model.Engine(strings.ToLower(in.DBEngine))
@@ -29,12 +30,16 @@ func prepareDatabases(app *model.App, in Inputs, values map[string]string) ([]Da
 			d.Engine = model.EnginePostgres
 		}
 	}
+	keep, err := markKept(app, in.Keep)
+	if err != nil {
+		return nil, nil, nil, err
+	}
 	if mode == "attach" {
-		return nil, nil, nil
+		return nil, nil, keep, nil
 	}
 	var findings []gotchas.Finding
 	for _, d := range app.Databases {
-		if d.Managed && d.Engine == model.EngineOther && d.Inferred {
+		if d.Managed && !d.Kept && d.Engine == model.EngineOther && d.Inferred {
 			findings = append(findings, gotchas.Finding{Rule: "db-engine-unknown", Severity: gotchas.Blocker, Title: "Can't tell which database engine the app uses",
 				Detail: "The app connects through " + strings.Join(keyList(d.EnvKeys), ", ") + ", but nothing says whether it's MySQL or Postgres.",
 				Fix:    "Pass --db-engine mysql or --db-engine postgres."})
@@ -59,7 +64,7 @@ func prepareDatabases(app *model.App, in Inputs, values map[string]string) ([]Da
 		}
 		copies = append(copies, DataCopy{Database: d.Name, Engine: d.Engine, From: from, EnvKeys: keyList(d.EnvKeys)})
 	}
-	return copies, findings, nil
+	return copies, findings, keep, nil
 }
 
 // sourceKeyStatus sorts the env keys a data copy needs into those nobody supplies (missing) and

@@ -35,6 +35,9 @@ type Report struct {
 	Unmapped          []string `json:"unmapped,omitempty"`
 	// CurrentCost is what the app costs on its PaaS today, when known.
 	CurrentCost *pricing.Current `json:"current_cost,omitempty"`
+	// Placement says, for each component and database, whether it moves or stays, and how to
+	// change that (--keep NAME, --databases move).
+	Placement []Placement `json:"placement"`
 }
 
 // ComponentSummary is one component in a report.
@@ -60,20 +63,10 @@ func Load(ctx context.Context, source string) (*model.App, error) {
 
 // Analyze builds a report. envKeys are the keys of a supplied env file (nil if none).
 func Analyze(app *model.App, runtime, repoDir string, envKeys []string, secretKeys []string) *Report {
-	r := &Report{App: app.Name, Source: app.Source, Region: app.Region, Databases: app.Databases, Unmapped: app.Unmapped}
+	r := &Report{App: app.Name, Source: app.Source, Region: app.Region, Databases: app.Databases, Unmapped: app.Unmapped,
+		Placement: placements(app, nil)}
 	for _, c := range app.Components {
-		cs := ComponentSummary{Name: c.Name, Kind: string(c.Kind), Build: buildDesc(c.Build), Command: c.Command,
-			Instances: c.Instances, MemoryMB: c.MemoryMB, HTTPPort: c.HTTPPort}
-		for _, rt := range c.Routes {
-			cs.Routes = append(cs.Routes, rt.Domain+rt.Path)
-		}
-		if c.Kind == model.KindJob {
-			cs.When = string(c.Trigger)
-			if c.Schedule != "" {
-				cs.When += " " + c.Schedule
-			}
-		}
-		r.Components = append(r.Components, cs)
+		r.Components = append(r.Components, summarize(c))
 	}
 	for _, d := range app.Domains {
 		r.Domains = append(r.Domains, d.Name)
@@ -108,6 +101,54 @@ func Analyze(app *model.App, runtime, repoDir string, envKeys []string, secretKe
 	return r
 }
 
+func summarize(c model.Component) ComponentSummary {
+	cs := ComponentSummary{Name: c.Name, Kind: string(c.Kind), Build: buildDesc(c.Build), Command: c.Command,
+		Instances: c.Instances, MemoryMB: c.MemoryMB, HTTPPort: c.HTTPPort}
+	for _, rt := range c.Routes {
+		cs.Routes = append(cs.Routes, rt.Domain+rt.Path)
+	}
+	if c.Kind == model.KindJob {
+		cs.When = string(c.Trigger)
+		if c.Schedule != "" {
+			cs.When += " " + c.Schedule
+		}
+	}
+	return cs
+}
+
+// Place adds what --keep decided to a report made from the app that moves: the kept components
+// (listed in the source's order, marked as staying), where everything goes, and the findings.
+// Memory and the suggested server size stay those of what moves.
+func (r *Report) Place(k *Kept) {
+	r.Placement = k.Placement
+	if len(k.Components) > 0 {
+		have := map[string]ComponentSummary{}
+		for _, c := range r.Components {
+			have[c.Name] = c
+		}
+		r.Components = nil
+		for _, c := range k.full.Components {
+			if s, ok := have[c.Name]; ok {
+				r.Components = append(r.Components, s)
+			} else {
+				r.Components = append(r.Components, summarize(c))
+			}
+		}
+	}
+	r.Gotchas = append(r.Gotchas, k.Findings...)
+	sortFindings(r.Gotchas)
+	r.Counts = gotchas.Count(r.Gotchas)
+}
+
+func (r *Report) placement(typ, name string) (Placement, bool) {
+	for _, p := range r.Placement {
+		if p.Type == typ && p.Name == name {
+			return p, true
+		}
+	}
+	return Placement{}, false
+}
+
 func buildDesc(b model.Build) string {
 	switch {
 	case b.Image != nil:
@@ -127,8 +168,19 @@ func buildDesc(b model.Build) string {
 // Text renders a report compactly for people and agents.
 func (r *Report) Text() string {
 	var b strings.Builder
-	fmt.Fprintf(&b, "%s (%s, %s): %d components, ~%d MB RAM; a server for it alone needs ~%d MB.\n",
-		r.App, r.Source.Kind, r.Source.Ref, len(r.Components), r.MemoryMB, r.SuggestedServerMB)
+	stay := 0
+	for _, p := range r.Placement {
+		if p.Type == "component" && !p.Moves {
+			stay++
+		}
+	}
+	if stay > 0 {
+		fmt.Fprintf(&b, "%s (%s, %s): %d components, %d staying on %s; what moves needs ~%d MB RAM, and a server for it alone ~%d MB.\n",
+			r.App, r.Source.Kind, r.Source.Ref, len(r.Components), stay, PlatformTitle(r.Source.Kind), r.MemoryMB, r.SuggestedServerMB)
+	} else {
+		fmt.Fprintf(&b, "%s (%s, %s): %d components, ~%d MB RAM; a server for it alone needs ~%d MB.\n",
+			r.App, r.Source.Kind, r.Source.Ref, len(r.Components), r.MemoryMB, r.SuggestedServerMB)
+	}
 	for _, c := range r.Components {
 		line := fmt.Sprintf("  - %s [%s] %s", c.Name, c.Kind, c.Build)
 		if c.When != "" {
@@ -137,6 +189,9 @@ func (r *Report) Text() string {
 		if c.Instances > 1 {
 			line += fmt.Sprintf(", %d instances", c.Instances)
 		}
+		if p, ok := r.placement("component", c.Name); ok {
+			line += ": " + p.Text()
+		}
 		b.WriteString(line + "\n")
 	}
 	for _, d := range r.Databases {
@@ -144,12 +199,22 @@ func (r *Report) Text() string {
 		if d.Managed {
 			kind = "managed cluster (stays attached)"
 		}
+		p, placed := r.placement("database", d.Name)
+		if placed {
+			kind = "dev database"
+			if d.Managed || d.Moved {
+				kind = "managed cluster"
+			}
+		}
 		engine := string(d.Engine)
 		if d.Engine == model.EngineOther {
 			engine = "engine unknown"
 		}
 		if d.Inferred {
 			kind += ", found through " + strings.Join(keyList(d.EnvKeys), ", ")
+		}
+		if placed {
+			kind += ": " + p.Text()
 		}
 		fmt.Fprintf(&b, "  - database %s [%s] %s\n", d.Name, engine, kind)
 	}

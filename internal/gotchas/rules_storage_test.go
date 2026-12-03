@@ -38,6 +38,22 @@ func TestObjectStorage(t *testing.T) {
 	}
 }
 
+// A database kept with --keep is still a managed one the server connects to, without the
+// suggestion to move it.
+func TestKeptManagedDatabase(t *testing.T) {
+	app := fixture(t, "acme-parts.yaml")
+	app.Databases[1].Kept = true
+	for _, f := range Check(Input{App: app, Runtime: "compose"}) {
+		if f.Rule != "managed-database" {
+			continue
+		}
+		kept := strings.Contains(f.Detail, `"reports"`)
+		if kept != strings.Contains(f.Detail, "(--keep)") || (kept && strings.Contains(f.Fix, "--databases move")) {
+			t.Errorf("%+v", f)
+		}
+	}
+}
+
 func TestObjectStorageVariants(t *testing.T) {
 	app := func(env ...model.EnvVar) *model.App {
 		return &model.App{Name: "acme", Source: model.Origin{Kind: "heroku"}, Env: env,
