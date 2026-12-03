@@ -10,6 +10,7 @@ import (
 
 	"github.com/hillelcoren/paasout/internal/model"
 	"github.com/hillelcoren/paasout/internal/sources"
+	"gopkg.in/yaml.v3"
 )
 
 func init() { sources.Register(specFile{}) }
@@ -39,12 +40,25 @@ func (specFile) Match(ref string) bool {
 		return false
 	}
 	// An App Platform spec has a top-level name plus one of the component lists.
+	found := false
 	for _, k := range []string{"services", "workers", "jobs", "static_sites"} {
 		if bytes.Contains(data, []byte(k+":")) || bytes.Contains(data, []byte(`"`+k+`"`)) {
-			return true
+			found = true
 		}
 	}
-	return false
+	if !found {
+		return false
+	}
+	// They're lists: a map of services is another format (a Docker Compose file).
+	var top map[string]any
+	if yaml.Unmarshal(data, &top) == nil {
+		for _, k := range []string{"services", "workers", "jobs", "static_sites"} {
+			if _, isMap := top[k].(map[string]any); isMap {
+				return false
+			}
+		}
+	}
+	return true
 }
 
 // renderTypeRe matches a Render Blueprint service type line, which App Platform specs never have.
