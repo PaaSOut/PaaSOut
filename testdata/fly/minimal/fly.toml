@@ -1,0 +1,12 @@
+# The smallest Fly app: a prebuilt image on one region, no processes, no volumes.
+app = "acme-hello"
+primary_region = "ams"
+
+[build]
+  image = "ghcr.io/acme/hello:2.1"
+
+[http_service]
+  internal_port = 8080
+  force_https = true
+  auto_stop_machines = "off"
+  min_machines_running = 1

@@ -1,0 +1,57 @@
+# A Rails-style API on Fly.io: web and worker process groups, a release command, a volume,
+# scale-to-zero and a health check.
+app = "acme-api"
+primary_region = "iad"
+kill_signal = "SIGTERM"
+console_command = "/rails/bin/rails console"
+
+[build]
+  dockerfile = "Dockerfile"
+  [build.args]
+    RUBY_VERSION = "3.3.5"
+
+[env]
+  RAILS_ENV = "production"
+  PORT = "3000"
+  CACHE_URL = "redis://acme-cache.internal:6379"
+
+[processes]
+  web = "bin/rails server -b 0.0.0.0"
+  worker = "bundle exec sidekiq"
+
+[http_service]
+  internal_port = 3000
+  force_https = true
+  auto_stop_machines = "stop"
+  auto_start_machines = true
+  min_machines_running = 2
+  processes = ["web"]
+
+  [[http_service.checks]]
+    grace_period = "10s"
+    interval = "30s"
+    method = "GET"
+    timeout = "5s"
+    path = "/up"
+
+[deploy]
+  release_command = "bin/rails db:prepare"
+
+[[mounts]]
+  source = "acme_storage"
+  destination = "/rails/storage"
+  processes = ["web"]
+
+[[vm]]
+  memory = "1gb"
+  cpu_kind = "shared"
+  cpus = 1
+  processes = ["web"]
+
+[[vm]]
+  size = "shared-cpu-2x"
+  processes = ["worker"]
+
+[[statics]]
+  guest_path = "/rails/public"
+  url_prefix = "/"

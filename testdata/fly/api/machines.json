@@ -1,0 +1,94 @@
+[
+  {
+    "id": "3d8d9e1c4a0e89",
+    "name": "acme-web-1",
+    "state": "started",
+    "region": "iad",
+    "instance_id": "01HABCDEF0000000000000000A",
+    "private_ip": "fdaa:0:18:a7b:196:e274:9ce1:2",
+    "created_at": "2026-10-31T02:30:10Z",
+    "updated_at": "2026-10-31T02:35:26Z",
+    "image_ref": {
+      "registry": "registry.fly.io",
+      "repository": "acme-web",
+      "tag": "deployment-01HZZZZZZZZZZZZZZZZZZZZZZZ",
+      "digest": "sha256:597c3e12f830132be2aa69b4c0deccb0657ea4253e6d59c6f38e41e9f69a0add"
+    },
+    "config": {
+      "image": "registry.fly.io/acme-web:deployment-01HZZZZZZZZZZZZZZZZZZZZZZZ",
+      "env": {"FLY_PROCESS_GROUP": "web", "PRIMARY_REGION": "iad", "NODE_ENV": "production", "QUEUE_HOST": "acme-queue.flycast"},
+      "init": {"cmd": ["node", "server.js"]},
+      "guest": {"cpu_kind": "shared", "cpus": 1, "memory_mb": 1024},
+      "metadata": {"fly_process_group": "web", "fly_platform_version": "v2", "fly_release_id": "abc", "fly_release_version": "12"},
+      "services": [
+        {
+          "protocol": "tcp",
+          "internal_port": 3000,
+          "autostop": true,
+          "autostart": true,
+          "min_machines_running": 0,
+          "ports": [
+            {"port": 80, "handlers": ["http"], "force_https": true},
+            {"port": 443, "handlers": ["tls", "http"]}
+          ]
+        }
+      ],
+      "checks": {"servicecheck-00-http-3000": {"type": "http", "port": 3000, "path": "/healthz", "interval": "15s", "timeout": "2s", "grace_period": "5s"}},
+      "mounts": [{"volume": "vol_acme1", "path": "/data", "name": "acme_data"}],
+      "restart": {"policy": "on-failure"}
+    },
+    "events": [{"type": "start", "status": "started", "source": "flyd", "timestamp": 1698719726615}]
+  },
+  {
+    "id": "3d8d9e1c4a0e90",
+    "name": "acme-web-2",
+    "state": "stopped",
+    "region": "lhr",
+    "image_ref": {"registry": "registry.fly.io", "repository": "acme-web", "tag": "deployment-01HZZZZZZZZZZZZZZZZZZZZZZZ"},
+    "config": {
+      "image": "registry.fly.io/acme-web:deployment-01HZZZZZZZZZZZZZZZZZZZZZZZ",
+      "env": {"FLY_PROCESS_GROUP": "web", "PRIMARY_REGION": "iad", "NODE_ENV": "production", "QUEUE_HOST": "acme-queue.flycast"},
+      "init": {"cmd": ["node", "server.js"]},
+      "guest": {"cpu_kind": "shared", "cpus": 1, "memory_mb": 1024},
+      "metadata": {"fly_process_group": "web"},
+      "services": [{"protocol": "tcp", "internal_port": 3000, "autostop": true, "ports": [{"port": 443, "handlers": ["tls", "http"]}]}]
+    }
+  },
+  {
+    "id": "5683d5b0f42118",
+    "name": "acme-worker-1",
+    "state": "started",
+    "region": "iad",
+    "image_ref": {"registry": "registry.fly.io", "repository": "acme-web", "tag": "deployment-01HZZZZZZZZZZZZZZZZZZZZZZZ"},
+    "config": {
+      "image": "registry.fly.io/acme-web:deployment-01HZZZZZZZZZZZZZZZZZZZZZZZ",
+      "env": {"FLY_PROCESS_GROUP": "worker", "PRIMARY_REGION": "iad", "NODE_ENV": "production", "QUEUE_HOST": "acme-queue.flycast"},
+      "init": {"cmd": ["node", "worker.js", "--queue", "default jobs"]},
+      "guest": {"cpu_kind": "performance", "cpus": 2, "memory_mb": 4096},
+      "metadata": {"fly_process_group": "worker"}
+    }
+  },
+  {
+    "id": "7811d5b0f42999",
+    "name": "acme-release",
+    "state": "stopped",
+    "region": "iad",
+    "config": {
+      "image": "registry.fly.io/acme-web:deployment-01HZZZZZZZZZZZZZZZZZZZZZZZ",
+      "init": {"cmd": ["npm", "run", "migrate"]},
+      "metadata": {"fly_process_group": "fly_app_release_command"}
+    }
+  },
+  {
+    "id": "9911d5b0f42000",
+    "name": "acme-nightly",
+    "state": "stopped",
+    "region": "iad",
+    "config": {
+      "image": "registry.fly.io/acme-web:deployment-01HZZZZZZZZZZZZZZZZZZZZZZZ",
+      "init": {"cmd": ["node", "nightly.js"]},
+      "schedule": "daily",
+      "metadata": {"fly_process_group": "nightly"}
+    }
+  }
+]

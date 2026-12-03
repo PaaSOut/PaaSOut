@@ -1,0 +1,7 @@
+{
+  "total_apps": 2,
+  "apps": [
+    {"id": "682kqp6pdno9d543", "name": "acme-web", "machine_count": 5, "volume_count": 1, "network": "default", "status": "deployed", "organization": {"name": "Acme", "slug": "acme"}},
+    {"id": "jlyv9r5d56v18xrg", "name": "acme-docs", "machine_count": 1, "volume_count": 0, "network": "default", "status": "suspended", "organization": {"name": "Acme", "slug": "acme"}}
+  ]
+}
