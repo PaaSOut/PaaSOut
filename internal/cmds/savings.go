@@ -45,6 +45,11 @@ func init() {
 			}
 			share := fmt.Sprintf("Moved %s %s with PaaSOut: %s → %s a month. https://PaaSOut.com",
 				p.App, from, pricing.USD(s.Current.MonthlyUSD), pricing.USD(s.NewMonthlyUSD))
+			if !p.Target.New && s.NewMonthlyUSD == 0 {
+				// The server was already running: the move adds nothing, but the app doesn't cost $0.
+				share = fmt.Sprintf("Moved %s %s onto a server I already run with PaaSOut, saving about %s a month. https://PaaSOut.com",
+					p.App, from, pricing.USD(s.MonthlyUSD))
+			}
 			return &commands.Result{OK: true, Summary: share, Data: map[string]any{"app": p.App, "share": share, "savings": s}}, nil
 		},
 	})

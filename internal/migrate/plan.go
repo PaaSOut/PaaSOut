@@ -276,7 +276,11 @@ func savings(ctx context.Context, app *model.App, p *Plan) *pricing.Savings {
 	if p.Capacity != nil && len(p.Capacity.OtherApps) > 0 {
 		basis += " and shared with " + strings.Join(p.Capacity.OtherApps, ", ")
 	}
-	return pricing.Compare(cur, 0, basis)
+	s := pricing.Compare(cur, 0, basis)
+	if s != nil {
+		s.ExistingServer = true
+	}
+	return s
 }
 
 // checkAppName refuses an app name on the server that model.ValidAppName doesn't take (runs of

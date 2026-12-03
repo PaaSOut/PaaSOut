@@ -33,6 +33,13 @@ func TestSavingsShareText(t *testing.T) {
 	if got := share(); strings.Contains(got, "$") || !strings.Contains(got, "--current-cost") {
 		t.Errorf("unknown cost: %q", got)
 	}
+	// Onto a server already running: nothing new to pay, but the old bill wasn't swapped for $0.
+	p.Target = migrate.Target{Server: "apps-1"}
+	p.Savings = pricing.Compare(&pricing.Current{MonthlyUSD: 40, Basis: "your bill"}, 0, "your existing server apps-1, already paid for")
+	if got := share(); got != "Moved acme-shop off App Platform onto a server I already run with PaaSOut, saving about $40 a month. https://PaaSOut.com" {
+		t.Errorf("existing server: %q", got)
+	}
+	p.Target = migrate.Target{Server: "apps-1", New: true}
 	p.Savings = pricing.Compare(&pricing.Current{MonthlyUSD: 20, Basis: "your bill"}, 24, "a new server")
 	if got := share(); strings.Contains(got, "$") || !strings.Contains(got, "doesn't lower") {
 		t.Errorf("no saving: %q", got)

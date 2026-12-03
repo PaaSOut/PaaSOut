@@ -77,6 +77,24 @@ func TestDatabasesOnTheServerCountInItsSize(t *testing.T) {
 	}
 }
 
+// Onto a server already running, the move adds no cost: the savings line (cutover's last line)
+// says so instead of claiming the app now costs $0.
+func TestSavingsOntoAnExistingServer(t *testing.T) {
+	_, facts := setup(t)
+	facts["root@203.0.113.5"] = readyFacts(8192)
+	if err := state.SaveServer(state.Server{Name: "apps-1", Host: "root@203.0.113.5", Provider: "ssh"}); err != nil {
+		t.Fatal(err)
+	}
+	b, err := BuildPlan(context.Background(), Inputs{Source: node, Server: "apps-1", CurrentCost: 40}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	line := b.Plan.Savings.Line(b.Plan.App)
+	if line == "" || strings.Contains(line, "$0") || !strings.Contains(line, "$40/mo") || !strings.Contains(line, "already") {
+		t.Errorf("savings line: %q", line)
+	}
+}
+
 // attachedDB is the name of the fixture's one database.
 func attachedDB(t *testing.T, source string) string {
 	t.Helper()

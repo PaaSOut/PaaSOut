@@ -60,6 +60,9 @@ type Savings struct {
 	NewBasis      string   `json:"new_basis"`
 	MonthlyUSD    float64  `json:"monthly_savings_usd"`
 	AnnualUSD     float64  `json:"annual_savings_usd"`
+	// ExistingServer: the app goes onto a server already paid for, so the move adds no cost
+	// (NewMonthlyUSD is 0, which isn't what the app costs from now on).
+	ExistingServer bool `json:"existing_server,omitempty"`
 }
 
 // Compare builds Savings; nil when the current cost is unknown.
@@ -95,6 +98,9 @@ func (s *Savings) Text() string {
 func (s *Savings) Line(app string) string {
 	if s == nil || s.Current == nil || s.MonthlyUSD <= 0 {
 		return ""
+	}
+	if s.ExistingServer {
+		return fmt.Sprintf("%s: about %s/mo saved ($%.0f/yr), onto a server already paid for", app, USD(s.MonthlyUSD), s.AnnualUSD)
 	}
 	return fmt.Sprintf("%s: %s → %s/mo, about $%.0f/yr saved (%.0f%%)", app, USD(s.Current.MonthlyUSD), USD(s.NewMonthlyUSD),
 		s.AnnualUSD, 100*s.MonthlyUSD/s.Current.MonthlyUSD)
