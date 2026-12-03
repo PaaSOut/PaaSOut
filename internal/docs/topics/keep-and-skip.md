@@ -22,7 +22,10 @@ A kept component:
 
 - stays on the old platform and keeps running (and billing) there;
 - gets no files from any runtime (`export` writes none for it) and isn't deployed;
-- isn't counted when the new server is sized, nor in the savings.
+- isn't counted when the new server is sized, nor in the savings PaaSOut estimates from the
+  platform's prices. `--current-cost` is your whole bill, kept parts included, and PaaSOut
+  doesn't know their share: the savings line then says what they still cost isn't taken off,
+  so the real saving is smaller by that.
 
 The plan warns about the links between what stays and what moves:
 

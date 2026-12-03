@@ -63,6 +63,30 @@ type Savings struct {
 	// ExistingServer: the app goes onto a server already paid for, so the move adds no cost
 	// (NewMonthlyUSD is 0, which isn't what the app costs from now on).
 	ExistingServer bool `json:"existing_server,omitempty"`
+	// KeptOnBill are the parts kept on the old platform (--keep) that the current cost includes
+	// (it's the person's whole bill, --current-cost): they go on billing there, so the real
+	// saving is smaller by their cost, which PaaSOut doesn't know.
+	KeptOnBill []string `json:"kept_on_bill,omitempty"`
+}
+
+// KeptCost says what the kept parts still cost, e.g. "docs still costs" or "docs and cache
+// still cost"; "" when the current cost doesn't include any.
+func (s *Savings) KeptCost() string {
+	if s == nil || len(s.KeptOnBill) == 0 {
+		return ""
+	}
+	if len(s.KeptOnBill) == 1 {
+		return s.KeptOnBill[0] + " still costs"
+	}
+	return strings.Join(s.KeptOnBill[:len(s.KeptOnBill)-1], ", ") + " and " + s.KeptOnBill[len(s.KeptOnBill)-1] + " still cost"
+}
+
+// keptNote is KeptCost as a clause for Text and Line.
+func (s *Savings) keptNote() string {
+	if s.KeptCost() == "" {
+		return ""
+	}
+	return "today's cost is your whole bill, and what " + s.KeptCost() + " on the old platform isn't taken off it, so the real saving is smaller by that"
 }
 
 // Compare builds Savings; nil when the current cost is unknown.
@@ -84,13 +108,17 @@ func (s *Savings) Text() string {
 	if s.Current.Partial {
 		partial = ", not counting managed databases or bandwidth"
 	}
+	kept := ""
+	if n := s.keptNote(); n != "" {
+		kept = " Note: " + n + "."
+	}
 	if s.MonthlyUSD <= 0 {
-		return fmt.Sprintf("Cost: $%.2f/month now (%s%s) vs $%.2f/month after (%s): no savings at this size.",
-			s.Current.MonthlyUSD, s.Current.Basis, partial, s.NewMonthlyUSD, s.NewBasis)
+		return fmt.Sprintf("Cost: $%.2f/month now (%s%s) vs $%.2f/month after (%s): no savings at this size.%s",
+			s.Current.MonthlyUSD, s.Current.Basis, partial, s.NewMonthlyUSD, s.NewBasis, kept)
 	}
 	pct := 100 * s.MonthlyUSD / s.Current.MonthlyUSD
-	return fmt.Sprintf("Savings: $%.2f/month now (%s%s) → $%.2f/month (%s): about $%.0f a year (%.0f%% less).",
-		s.Current.MonthlyUSD, s.Current.Basis, partial, s.NewMonthlyUSD, s.NewBasis, s.AnnualUSD, pct)
+	return fmt.Sprintf("Savings: $%.2f/month now (%s%s) → $%.2f/month (%s): about $%.0f a year (%.0f%% less).%s",
+		s.Current.MonthlyUSD, s.Current.Basis, partial, s.NewMonthlyUSD, s.NewBasis, s.AnnualUSD, pct, kept)
 }
 
 // Line is the saving in a few words, e.g. "acme-shop: $40 → $25/mo, about $180/yr saved (38%)";
@@ -99,11 +127,15 @@ func (s *Savings) Line(app string) string {
 	if s == nil || s.Current == nil || s.MonthlyUSD <= 0 {
 		return ""
 	}
-	if s.ExistingServer {
-		return fmt.Sprintf("%s: about %s/mo saved ($%.0f/yr), onto a server already paid for", app, USD(s.MonthlyUSD), s.AnnualUSD)
-	}
-	return fmt.Sprintf("%s: %s → %s/mo, about $%.0f/yr saved (%.0f%%)", app, USD(s.Current.MonthlyUSD), USD(s.NewMonthlyUSD),
+	line := fmt.Sprintf("%s: %s → %s/mo, about $%.0f/yr saved (%.0f%%)", app, USD(s.Current.MonthlyUSD), USD(s.NewMonthlyUSD),
 		s.AnnualUSD, 100*s.MonthlyUSD/s.Current.MonthlyUSD)
+	if s.ExistingServer {
+		line = fmt.Sprintf("%s: about %s/mo saved ($%.0f/yr), onto a server already paid for", app, USD(s.MonthlyUSD), s.AnnualUSD)
+	}
+	if n := s.keptNote(); n != "" {
+		line += "; " + n
+	}
+	return line
 }
 
 // USD shows a dollar amount, whole dollars without cents.

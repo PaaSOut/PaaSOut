@@ -95,6 +95,31 @@ func TestSavingsOntoAnExistingServer(t *testing.T) {
 	}
 }
 
+// --current-cost is the whole bill, kept parts included, and they go on billing on the old
+// platform: the savings must say the real saving is smaller, not count them as saved.
+func TestSavingsWithKeptPartsOnTheBill(t *testing.T) {
+	_, facts := setup(t)
+	facts["root@203.0.113.5"] = readyFacts(8192)
+	if err := state.SaveServer(state.Server{Name: "apps-1", Host: "root@203.0.113.5", Provider: "ssh"}); err != nil {
+		t.Fatal(err)
+	}
+	b, err := BuildPlan(context.Background(), Inputs{Source: laravel, Server: "apps-1", CurrentCost: 120, Keep: []string{"queue"}}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := b.Plan.Savings
+	for what, text := range map[string]string{"plan": s.Text(), "line": s.Line(b.Plan.App)} {
+		if !strings.Contains(text, "queue") || !strings.Contains(text, "still") {
+			t.Errorf("%s does not say the bill includes queue, which still bills: %q", what, text)
+		}
+	}
+	// Without --keep, or with the source's own estimate of what moves, there's nothing to say.
+	b, _ = BuildPlan(context.Background(), Inputs{Source: laravel, Server: "apps-1", CurrentCost: 120}, nil)
+	if text := b.Plan.Savings.Text() + b.Plan.Savings.Line(b.Plan.App); strings.Contains(text, "still") {
+		t.Errorf("nothing kept: %q", text)
+	}
+}
+
 // attachedDB is the name of the fixture's one database.
 func attachedDB(t *testing.T, source string) string {
 	t.Helper()

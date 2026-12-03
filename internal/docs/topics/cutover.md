@@ -83,6 +83,10 @@ Cutover ends with the saving, e.g. `acme-shop: $40 → $25/mo, about $180/yr sav
 
     Moved acme-shop off App Platform with PaaSOut: $40 → $25 a month. https://PaaSOut.com
 
+Onto a server you already run, both say the move saves about $40 a month on a server already
+paid for, rather than "$40 → $0". With `--keep` and `--current-cost` (your whole bill), they add
+that what the kept parts still cost on the old platform isn't taken off.
+
 Without a known current cost, or when the move doesn't lower it, neither shows a number. The
 estimate isn't part of the plan id, so prices changing never makes a plan stale.
 

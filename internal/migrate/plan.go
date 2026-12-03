@@ -270,15 +270,25 @@ func savings(ctx context.Context, app *model.App, p *Plan) *pricing.Savings {
 		if prov, ok := getProvider(p.Target.Provider); ok {
 			name = prov.Info().Title
 		}
-		return pricing.Compare(cur, p.Target.MonthlyUSD, pricing.NewServerBasis(name, p.Target.Size))
+		return keptOnBill(pricing.Compare(cur, p.Target.MonthlyUSD, pricing.NewServerBasis(name, p.Target.Size)), p.Inputs)
 	}
 	basis := "your existing server " + p.Target.Server + ", already paid for"
 	if p.Capacity != nil && len(p.Capacity.OtherApps) > 0 {
 		basis += " and shared with " + strings.Join(p.Capacity.OtherApps, ", ")
 	}
-	s := pricing.Compare(cur, 0, basis)
+	s := keptOnBill(pricing.Compare(cur, 0, basis), p.Inputs)
 	if s != nil {
 		s.ExistingServer = true
+	}
+	return s
+}
+
+// keptOnBill notes the kept parts (--keep) that today's cost includes: --current-cost is the
+// whole bill, and they go on billing on the old platform. A source's own estimate prices only
+// what moves, so it has none.
+func keptOnBill(s *pricing.Savings, in Inputs) *pricing.Savings {
+	if s != nil && in.CurrentCost > 0 {
+		s.KeptOnBill = in.Keep
 	}
 	return s
 }
