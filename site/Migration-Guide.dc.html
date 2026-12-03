@@ -80,7 +80,7 @@ $ paasout analyze &lt;source&gt;</pre>
       <pre style="margin:0;background:var(--term);color:var(--term-ink);border-radius:10px;padding:14px 16px;overflow-x:auto;font-family:var(--mono);font-size:13.5px;line-height:1.7"><span style="color:var(--term-mut)"># a new server, with the database moved onto it (paasout targets lists providers)</span>
 $ paasout plan &lt;source&gt; --new --provider &lt;provider&gt; --server apps-1 --databases move --env-file app.env
 <span style="color:var(--term-mut)"># or a server you already have</span>
-$ paasout plan &lt;source&gt; --host root@&lt;address&gt; --server apps-1 --databases move --env-file app.env</pre>
+$ paasout plan &lt;source&gt; --host root@&lt;server-ip&gt; --server apps-1 --databases move --env-file app.env</pre>
     </li>
     <li>
       <h3 style="font-size:18px;margin:0 0 6px">4. Approve it</h3>

@@ -90,9 +90,26 @@ def links(text):
     return text
 
 
+PLAN_NEW = ('<span style="color:var(--term-mut)"># a new server, with the database moved onto it (paasout targets lists providers)</span>\n'
+            '$ paasout plan &lt;source&gt; --new --provider &lt;provider&gt; ')
+PLAN_HOST = re.compile(r'(<pre[^>]*>)' + re.escape(PLAN_NEW) + r'.*?\n<span[^>]*># or a server you already have</span>\n(\$ paasout plan [^\n]*?)</pre>', re.S)
+
+
+def plan_commands(out, tgt):
+    """The plan step's commands for the guide's target: --new --provider <id> for a provider, only
+    --host for your own server."""
+    if PLAN_NEW not in out or not PLAN_HOST.search(out):
+        raise SystemExit("Migration-Guide.dc.html: the plan step's commands changed; update plan_commands in build.py")
+    if tgt["id"] == "own":
+        return PLAN_HOST.sub(lambda m: m.group(1) + '<span style="color:var(--term-mut)"># your server, with the database moved onto it</span>\n' + m.group(2) + "</pre>", out, count=1)
+    return out.replace(PLAN_NEW, '<span style="color:var(--term-mut)"># a new %s server, with the database moved onto it</span>\n'
+                       '$ paasout plan &lt;source&gt; --new --provider %s ' % (html.escape(tgt["name"]), tgt["id"]), 1)
+
+
 def guide(template, src, tgt):
     # Bake the pair into the visible text and the component's defaults.
-    out = template.replace("{{ from }}", html.escape(src["name"])).replace("{{ to }}", html.escape(tgt["name"]))
+    out = plan_commands(template, tgt)
+    out = out.replace("{{ from }}", html.escape(src["name"])).replace("{{ to }}", html.escape(tgt["name"]))
     out = out.replace("&quot;default&quot;:&quot;DigitalOcean App Platform&quot;", "&quot;default&quot;:&quot;%s&quot;" % html.escape(src["name"]))
     out = out.replace("&quot;default&quot;:&quot;Hetzner&quot;", "&quot;default&quot;:&quot;%s&quot;" % html.escape(tgt["name"]))
     out = out.replace("&quot;default&quot;:&quot;app-platform&quot;", "&quot;default&quot;:&quot;%s&quot;" % src["id"])
