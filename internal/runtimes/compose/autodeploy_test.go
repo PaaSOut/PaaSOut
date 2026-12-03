@@ -120,7 +120,7 @@ func TestAutodeployFiles(t *testing.T) {
 	for _, want := range []string{
 		`"$(git -C src/web rev-parse HEAD)" 'https://github.com/acme/shop.git' 'main'`,
 		"} > release/commits",
-		"$SUDO install -m 644 autodeploy.cron /etc/cron.d/paasout-$APP-autodeploy",
+		"$SUDO install -m 644 autodeploy.cron /etc/cron.d/paasout-$APP--autodeploy",
 		`exec flock deploy.lock "$PWD/deploy.sh"`,
 	} {
 		if !strings.Contains(d, want) {
@@ -130,7 +130,7 @@ func TestAutodeployFiles(t *testing.T) {
 	if c := file(t, b, "autodeploy.cron"); !strings.Contains(c, "* * * * * root /opt/paasout/apps/"+b.App+"/autodeploy.sh") {
 		t.Errorf("cron:\n%s", c)
 	}
-	if AutodeployCronFile("acme") != "/etc/cron.d/paasout-acme-autodeploy" || b.AutoDeploy != "Redeploy on push to main, checked every minute" {
+	if AutodeployCronFile("acme") != "/etc/cron.d/paasout-acme--autodeploy" || b.AutoDeploy != "Redeploy on push to main, checked every minute" {
 		t.Errorf("%q", b.AutoDeploy)
 	}
 
@@ -149,7 +149,7 @@ func TestAutodeployFiles(t *testing.T) {
 			t.Errorf("--skip deploy-on-push still writes %s", f.Path)
 		}
 	}
-	if skipped.AutoDeploy != "" || !strings.Contains(file(t, skipped, "deploy.sh"), "$SUDO rm -f /etc/cron.d/paasout-$APP-autodeploy") {
+	if skipped.AutoDeploy != "" || !strings.Contains(file(t, skipped, "deploy.sh"), "$SUDO rm -f /etc/cron.d/paasout-$APP--autodeploy") {
 		t.Error("--skip deploy-on-push must remove the cron file")
 	}
 }

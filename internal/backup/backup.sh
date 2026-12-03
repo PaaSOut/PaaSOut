@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # PaaSOut: back up this app's databases (see `paasout docs backups`). Runs nightly from
-# /etc/cron.d/paasout-backup-<app>; `paasout backup <app> --server <name>` runs it now.
+# /etc/cron.d/paasout-<app>--backup; `paasout backup <app> --server <name>` runs it now.
 # Written by PaaSOut: the next apply replaces it.
 #
 # Each database's connection is in db/<name>.env (mode 0600). The client container gets it with

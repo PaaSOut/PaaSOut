@@ -13,8 +13,9 @@ import (
 // asks the git host for the branch's head every minute (git ls-remote: no webhook, no open
 // port, no new key) and runs deploy.sh when it moved.
 
-// AutodeployCronFile is the cron file that runs an app's deploy-on-push check.
-func AutodeployCronFile(app string) string { return "/etc/cron.d/paasout-" + app + "-autodeploy" }
+// AutodeployCronFile is the cron file that runs an app's deploy-on-push check. App names never
+// contain "--", so it is never another app's file (scheduled jobs are /etc/cron.d/paasout-<app>).
+func AutodeployCronFile(app string) string { return "/etc/cron.d/paasout-" + app + "--autodeploy" }
 
 type pushSource struct{ URL, Branch string }
 

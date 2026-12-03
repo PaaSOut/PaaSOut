@@ -16,8 +16,8 @@ server. Nothing changes on the old platform.
 - What the runtime set up for it: its Compose project, Coolify or Dokploy applications (with their
   scheduled tasks), its Dokku app, or its Kamal app.
 - Its cron jobs: scheduled jobs (`/etc/cron.d/paasout-<app>`), deploy on push
-  (`/etc/cron.d/paasout-<app>-autodeploy`) and the nightly backup
-  (`/etc/cron.d/paasout-backup-<app>`, with its job and credentials).
+  (`/etc/cron.d/paasout-<app>--autodeploy`) and the nightly backup
+  (`/etc/cron.d/paasout-<app>--backup`, with its job and credentials).
 - Its directory, `/opt/paasout/apps/<app>`.
 - Its entry in your inventory.
 

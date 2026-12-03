@@ -264,11 +264,11 @@ func TestInstallRemoveListSecrets(t *testing.T) {
 	}
 	// Stale settings (a removed database or bucket) go first; the cron file comes last.
 	if len(srv.scripts) != 1 || !strings.Contains(srv.scripts[0], "rm -rf /opt/paasout/backups/acme-shop/db /opt/paasout/backups/acme-shop/s3.env") ||
-		srv.uploads[len(srv.uploads)-1] != "/etc/cron.d/paasout-backup-acme-shop" {
+		srv.uploads[len(srv.uploads)-1] != "/etc/cron.d/paasout-acme-shop--backup" {
 		t.Errorf("%v %v", srv.scripts, srv.uploads)
 	}
 	srv = &fakeServer{}
-	if err := Remove(ctx, srv, "acme-shop"); err != nil || !strings.Contains(srv.scripts[0], "/etc/cron.d/paasout-backup-acme-shop") || strings.Contains(srv.scripts[0], "dumps") {
+	if err := Remove(ctx, srv, "acme-shop"); err != nil || !strings.Contains(srv.scripts[0], "/etc/cron.d/paasout-acme-shop--backup") || strings.Contains(srv.scripts[0], "dumps") {
 		t.Errorf("remove: %v %v", err, srv.scripts)
 	}
 	srv = &fakeServer{say: "db/db-20261203-031700.sql.gz\t2048\t1796267820\ndb/db-20261202-031700.sql.gz\t1024\t1796181420\nnoise\n"}

@@ -11,7 +11,7 @@ gets the same job, reaching each database the way a data copy does.
 
 ## What apply installs
 
-    /etc/cron.d/paasout-backup-<app>       once a night, between 03:00 and 03:59 server time
+    /etc/cron.d/paasout-<app>--backup      once a night, between 03:00 and 03:59 server time
     /opt/paasout/backups/<app>/
       backup.sh                            the job (rewritten by every apply)
       db/<db>.env                          each database's connection (0600)

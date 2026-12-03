@@ -107,7 +107,7 @@ func TestApplyInstallsBackups(t *testing.T) {
 	f := servers["root@203.0.113.5"]
 	dir := "/opt/paasout/backups/notes"
 	if f.files[dir+"/backup.sh"] == "" || !strings.Contains(f.files[dir+"/db/db.env"], "DB_ENGINE=postgres\n") ||
-		!strings.Contains(f.files[dir+"/s3.env"], "AWS_SECRET_ACCESS_KEY=acme-s3-secret-key\n") || f.files["/etc/cron.d/paasout-backup-notes"] == "" {
+		!strings.Contains(f.files[dir+"/s3.env"], "AWS_SECRET_ACCESS_KEY=acme-s3-secret-key\n") || f.files["/etc/cron.d/paasout-notes--backup"] == "" {
 		t.Errorf("backup files: %v", keysOf(f.files))
 	}
 	for _, ev := range *evs {
@@ -124,7 +124,7 @@ func TestApplyInstallsBackups(t *testing.T) {
 	if _, err := Apply(context.Background(), e, b); err != nil {
 		t.Fatal(err)
 	}
-	if last := f.scripts[len(f.scripts)-1]; !strings.Contains(last, "rm -rf /etc/cron.d/paasout-backup-notes") || strings.Contains(last, "dumps") {
+	if last := f.scripts[len(f.scripts)-1]; !strings.Contains(last, "rm -rf /etc/cron.d/paasout-notes--backup") || strings.Contains(last, "dumps") {
 		t.Errorf("last script %q", last)
 	}
 }
@@ -185,7 +185,7 @@ func TestApplyRemovesBackupsNoLongerPlanned(t *testing.T) {
 		t.Fatal(err)
 	}
 	f := servers["root@203.0.113.5"]
-	if f.files["/etc/cron.d/paasout-backup-notes"] == "" {
+	if f.files["/etc/cron.d/paasout-notes--backup"] == "" {
 		t.Fatal("no backup installed")
 	}
 	spec, _ := os.ReadFile(node)
@@ -202,7 +202,7 @@ func TestApplyRemovesBackupsNoLongerPlanned(t *testing.T) {
 	if _, err := Apply(context.Background(), e, b); err != nil {
 		t.Fatal(err)
 	}
-	if last := f.scripts[len(f.scripts)-1]; !strings.Contains(last, "rm -rf /etc/cron.d/paasout-backup-notes") || strings.Contains(last, "dumps") {
+	if last := f.scripts[len(f.scripts)-1]; !strings.Contains(last, "rm -rf /etc/cron.d/paasout-notes--backup") || strings.Contains(last, "dumps") {
 		t.Errorf("the stale nightly backup stays; last script %q", last)
 	}
 }

@@ -178,7 +178,7 @@ $P apply "$WORK/push-plan.json" --yes --events > "$WORK/push.ndjson" 2>&1 || { t
 pushweb() { S 'docker exec paasout-edge-caddy-1 wget -qO- http://e2e-push--e2e-push:8080/'"$1"; }
 pushweb "" | grep -q "hello from paasout" || fail "the render app isn't serving"
 S 'cd /opt/paasout/apps/e2e-push && docker compose exec -T e2e-push sh -c "echo kept > /www/uploads/f.txt"' || fail "can't write to the volume"
-CRON=/etc/cron.d/paasout-e2e-push-autodeploy
+CRON=/etc/cron.d/paasout-e2e-push--autodeploy
 S "test -f $CRON" || fail "no deploy-on-push cron file"
 POLL=$(S "grep -m1 '^\\* ' $CRON | cut -d' ' -f7-") # the schedule line, without its schedule and user
 [ -n "$POLL" ] || fail "no schedule line in the deploy-on-push cron file"

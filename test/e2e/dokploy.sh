@@ -140,7 +140,7 @@ cat "$WORK/backup.out"
 dump=$(S 'ls -t /opt/paasout/backups/e2e-dok/dumps/*/*.sql.gz 2>/dev/null | head -1')
 [ -n "$dump" ] || fail "no dump on the server"
 S "gunzip -t $dump" || fail "the dump isn't a valid gzip"
-S 'ls /etc/cron.d/' | grep -qx paasout-backup-e2e-dok || fail "no nightly backup cron"
+S 'ls /etc/cron.d/' | grep -qx paasout-e2e-dok--backup || fail "no nightly backup cron"
 
 step "a Render app with a disk: the volume survives a redeploy"
 mkdir -p "$WORK/e2e-vol" # the app is named after the blueprint's directory

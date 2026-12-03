@@ -212,7 +212,7 @@ if [ "$RUNTIME" = compose ]; then
   $P backup shop --server e2e > "$WORK/backup.out" 2>&1 || { cat "$WORK/backup.out"; fail "backup"; }
   cat "$WORK/backup.out"
   grep -q "pg-old-pass-123" "$WORK/backup.out" && fail "a password leaked into the backup output"
-  S 'ls /etc/cron.d/ | grep -qx paasout-backup-shop' || fail "no nightly backup cron"
+  S 'ls /etc/cron.d/ | grep -qx paasout-shop--backup' || fail "no nightly backup cron"
   dump=$(S 'ls -t /opt/paasout/backups/shop/dumps/*/*.sql.gz 2>/dev/null | head -1')
   [ -n "$dump" ] || fail "no dump on the server"
   S "gunzip -t $dump" || fail "the dump isn't a valid gzip"

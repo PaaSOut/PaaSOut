@@ -28,7 +28,7 @@ nothing to watch.
 
 ## Compose: the branch check
 
-`/etc/cron.d/paasout-<app>-autodeploy` runs `/opt/paasout/apps/<app>/autodeploy.sh` every
+`/etc/cron.d/paasout-<app>--autodeploy` runs `/opt/paasout/apps/<app>/autodeploy.sh` every
 minute, as root. The script:
 
 1. asks the git host for the head of each branch the app deployed from (`git ls-remote`);
@@ -113,5 +113,5 @@ GitHub.
 ## Turn it off
 
 `--skip deploy-on-push` on `plan` leaves the compose branch check out, and applying removes it
-from an app that had it. Or delete `/etc/cron.d/paasout-<app>-autodeploy` on the server. On
+from an app that had it. Or delete `/etc/cron.d/paasout-<app>--autodeploy` on the server. On
 Coolify and Dokploy, turn auto-deploy off in their dashboard: `--skip` doesn't change it there.

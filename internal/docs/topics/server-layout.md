@@ -23,8 +23,8 @@ you can read and change. Here is every one of them.
 
     /opt/paasout/backups/<app>/        nightly database dumps (paasout docs backups)
     /etc/cron.d/paasout-<app>          scheduled jobs
-    /etc/cron.d/paasout-<app>-autodeploy   deploy on push
-    /etc/cron.d/paasout-backup-<app>   the nightly backup
+    /etc/cron.d/paasout-<app>--autodeploy   deploy on push
+    /etc/cron.d/paasout-<app>--backup  the nightly backup
 
 The app's Compose project is `paasout-<app>`; its database volumes are `paasout-<app>_<db>_data`.
 The shared Docker network is `paasout`.

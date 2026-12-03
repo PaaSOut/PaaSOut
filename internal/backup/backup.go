@@ -47,8 +47,9 @@ var script string
 // Dir is where an app's backup script, settings and dumps live on the server.
 func Dir(app string) string { return runtimes.Root + "/backups/" + app }
 
-// CronPath is the app's backup cron file.
-func CronPath(app string) string { return "/etc/cron.d/paasout-backup-" + app }
+// CronPath is the app's backup cron file. App names never contain "--", so it is never another
+// app's file.
+func CronPath(app string) string { return "/etc/cron.d/paasout-" + app + "--backup" }
 
 // Backed reports whether PaaSOut backs up a database of this engine. Redis and Valkey hold
 // caches and queues: they get none.

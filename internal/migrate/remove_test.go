@@ -12,8 +12,10 @@ import (
 	"testing"
 	"time"
 
+	"github.com/hillelcoren/paasout/internal/backup"
 	"github.com/hillelcoren/paasout/internal/commands"
 	"github.com/hillelcoren/paasout/internal/runtimes"
+	"github.com/hillelcoren/paasout/internal/runtimes/compose"
 	"github.com/hillelcoren/paasout/internal/state"
 )
 
@@ -115,8 +117,8 @@ func TestRemove(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, want := range []string{"docker compose -p 'paasout-shop' down --remove-orphans\n", "rm -f /etc/cron.d/paasout-shop /etc/cron.d/paasout-shop-autodeploy\n",
-		"/etc/cron.d/paasout-backup-shop", "cd /opt/paasout/apps/shop && find . -mindepth 1 -maxdepth 1 ! -name generated.env -exec rm -rf {} +"} {
+	for _, want := range []string{"docker compose -p 'paasout-shop' down --remove-orphans\n", "rm -f /etc/cron.d/paasout-shop /etc/cron.d/paasout-shop--autodeploy\n",
+		"/etc/cron.d/paasout-shop--backup", "cd /opt/paasout/apps/shop && find . -mindepth 1 -maxdepth 1 ! -name generated.env -exec rm -rf {} +"} {
 		if !f.ran(want) {
 			t.Errorf("didn't run %q", want)
 		}
@@ -192,6 +194,24 @@ func TestRemoveKeepsOnlyAGeneratedEnvWithValues(t *testing.T) {
 		}
 		if len(left) != 1 || left[0].Name() != "generated.env" || !strings.Contains(string(out), "PAASOUT_KEPT_ENV=1") {
 			t.Errorf("left %v, output %q", left, out)
+		}
+	}
+}
+
+// PaaSOut's cron files for one app never share a path with another app's: an app named
+// backup-shop or shop-autodeploy must not own shop's backup or deploy-on-push file, or deploying
+// or removing one deletes the other's.
+func TestCronFilesNeverCollide(t *testing.T) {
+	files := func(app string) []string {
+		return []string{"/etc/cron.d/paasout-" + app, compose.AutodeployCronFile(app), backup.CronPath(app)}
+	}
+	owner := map[string]string{}
+	for _, app := range []string{"shop", "backup-shop", "shop-backup", "shop-autodeploy", "autodeploy-shop", "backup", "autodeploy"} {
+		for _, f := range files(app) {
+			if other, ok := owner[f]; ok {
+				t.Errorf("%s is a cron file of both %s and %s", f, other, app)
+			}
+			owner[f] = app
 		}
 	}
 }

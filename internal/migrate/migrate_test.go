@@ -297,7 +297,7 @@ func TestApplyExisting(t *testing.T) {
 	}
 	// deploy.sh runs; after it, only the removal of a nightly backup an earlier apply installed
 	// (the app runs no database on the server).
-	if n := len(f.scripts); n < 2 || !strings.Contains(f.scripts[n-2], "/opt/paasout/apps/acme-shop/deploy.sh") || !strings.HasPrefix(f.scripts[n-1], "rm -rf /etc/cron.d/paasout-backup-acme-shop ") {
+	if n := len(f.scripts); n < 2 || !strings.Contains(f.scripts[n-2], "/opt/paasout/apps/acme-shop/deploy.sh") || !strings.HasPrefix(f.scripts[n-1], "rm -rf /etc/cron.d/paasout-acme-shop--backup ") {
 		t.Errorf("scripts %q", f.scripts)
 	}
 	for _, e := range *evs {
