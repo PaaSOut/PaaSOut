@@ -6,3 +6,4 @@ paasout-*/
 !testdata/**/*.env
 .DS_Store
 .claude/
+/launch/
