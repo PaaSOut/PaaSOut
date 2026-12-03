@@ -1,0 +1,16 @@
+# A single free web service with a persistent disk, built from the Blueprint's own repo.
+services:
+  - type: web
+    name: blog
+    runtime: node
+    plan: free
+    buildCommand: npm ci
+    startCommand: node server.js
+    autoDeployTrigger: "off"
+    disk:
+      name: uploads
+      mountPath: /var/data
+      sizeGB: 5
+    envVars:
+      - key: UPLOAD_DIR
+        value: /var/data/uploads

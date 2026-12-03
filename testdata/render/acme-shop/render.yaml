@@ -1,0 +1,131 @@
+# A Render Blueprint: a Docker web app, a private API, a worker, a cron job, a static site,
+# Render Postgres, Key Value and an environment group.
+previews:
+  generation: manual
+
+envVarGroups:
+  - name: shared
+    envVars:
+      - key: LOG_LEVEL
+        value: info
+      - key: SENTRY_DSN
+        sync: false
+
+services:
+  - type: web
+    name: shop
+    runtime: docker
+    repo: https://github.com/acme/shop
+    branch: production
+    rootDir: app
+    dockerfilePath: ./docker/Dockerfile
+    dockerContext: .
+    region: frankfurt
+    plan: standard
+    numInstances: 2
+    healthCheckPath: /healthz
+    preDeployCommand: bin/rails db:migrate
+    domains:
+      - shop.example.com
+    envVars:
+      - key: DATABASE_URL
+        fromDatabase:
+          name: shop-db
+          property: connectionString
+      - key: REDIS_URL
+        fromService:
+          type: keyvalue
+          name: cache
+          property: connectionString
+      - key: API_HOSTPORT
+        fromService:
+          type: pserv
+          name: api
+          property: hostport
+      - key: API_HOST
+        fromService:
+          type: pserv
+          name: api
+          property: host
+      - key: SHARED_TOKEN
+        fromService:
+          type: pserv
+          name: api
+          envVarKey: INTERNAL_TOKEN
+      - key: SECRET_KEY_BASE
+        generateValue: true
+      - key: STRIPE_KEY
+        sync: false
+      - key: RAILS_ENV
+        value: production
+      - fromGroup: shared
+
+  - type: pserv
+    name: api
+    runtime: node
+    repo: https://github.com/acme/shop
+    branch: production
+    rootDir: api
+    buildCommand: npm ci && npm run build
+    startCommand: node dist/server.js
+    plan: 1c-2g
+    envVars:
+      - key: PORT
+        value: "4000"
+      - key: INTERNAL_TOKEN
+        generateValue: true
+
+  - type: worker
+    name: jobs
+    runtime: python
+    repo: https://github.com/acme/shop
+    branch: production
+    rootDir: jobs
+    buildCommand: pip install -r requirements.txt
+    startCommand: celery -A tasks worker
+    plan: starter
+    scaling:
+      minInstances: 1
+      maxInstances: 3
+      targetCPUPercent: 60
+    envVars:
+      - fromGroup: shared
+
+  - type: cron
+    name: nightly-report
+    runtime: python
+    repo: https://github.com/acme/shop
+    branch: production
+    rootDir: jobs
+    schedule: "0 3 * * *"
+    buildCommand: pip install -r requirements.txt
+    startCommand: python report.py
+
+  - type: web
+    name: docs
+    runtime: static
+    repo: https://github.com/acme/shop
+    branch: production
+    rootDir: docs
+    buildCommand: npm ci && npm run build
+    staticPublishPath: ./dist
+    domains:
+      - docs.example.com
+    headers:
+      - path: /*
+        name: X-Frame-Options
+        value: DENY
+
+  - type: keyvalue
+    name: cache
+    plan: starter
+    ipAllowList: []
+    maxmemoryPolicy: allkeys-lru
+
+databases:
+  - name: shop-db
+    databaseName: shop
+    user: shop
+    plan: basic-1gb
+    postgresMajorVersion: "16"
+    ipAllowList: []

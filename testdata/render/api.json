@@ -1,0 +1,63 @@
+{
+  "_comment": "Render API responses (https://api-docs.render.com/reference), keyed by request path, for a fake server.",
+  "/services": [
+    {"cursor": "c1", "service": {
+      "id": "srv-d0acmeweb001", "name": "acme-web", "ownerId": "tea-d0acme000001", "type": "web_service",
+      "createdAt": "2025-01-01T12:00:00Z", "updatedAt": "2025-06-01T12:00:00Z", "dashboardUrl": "https://dashboard.render.com/web/srv-d0acmeweb001",
+      "suspended": "not_suspended", "suspenders": [], "autoDeploy": "yes", "autoDeployTrigger": "commit", "notifyOnFail": "default",
+      "slug": "acme-web", "rootDir": "", "repo": "https://github.com/acme/web", "branch": "main",
+      "serviceDetails": {
+        "env": "docker", "runtime": "docker", "plan": "standard", "region": "oregon", "numInstances": 2,
+        "buildPlan": "starter", "healthCheckPath": "/healthz", "url": "https://acme-web.onrender.com",
+        "openPorts": [{"port": 8080, "protocol": "TCP"}],
+        "disk": {"id": "dsk-d0acme000001", "name": "uploads", "sizeGB": 10, "mountPath": "/var/data"},
+        "autoscaling": {"enabled": true, "min": 2, "max": 4, "criteria": {"cpu": {"enabled": true, "percentage": 70}, "memory": {"enabled": false, "percentage": 0}}},
+        "envSpecificDetails": {"dockerCommand": "", "dockerContext": ".", "dockerfilePath": "./Dockerfile", "preDeployCommand": "./bin/migrate"},
+        "previews": {"generation": "automatic"}
+      }
+    }},
+    {"cursor": "c2", "service": {
+      "id": "crn-d0acmecron01", "name": "acme-cleanup", "ownerId": "tea-d0acme000001", "type": "cron_job",
+      "createdAt": "2025-01-01T12:00:00Z", "updatedAt": "2025-06-01T12:00:00Z", "dashboardUrl": "https://dashboard.render.com/cron/crn-d0acmecron01",
+      "suspended": "not_suspended", "suspenders": [], "autoDeploy": "no", "autoDeployTrigger": "off", "notifyOnFail": "default",
+      "slug": "acme-cleanup", "rootDir": "tasks", "repo": "https://github.com/acme/web", "branch": "main",
+      "serviceDetails": {
+        "env": "node", "runtime": "node", "plan": "starter", "region": "oregon", "schedule": "*/15 * * * *", "buildPlan": "starter",
+        "envSpecificDetails": {"buildCommand": "npm ci", "startCommand": "node cleanup.js"}
+      }
+    }},
+    {"cursor": "c3", "service": {
+      "id": "srv-d0acmewww002", "name": "acme-www", "ownerId": "tea-d0acme000001", "type": "static_site",
+      "createdAt": "2025-01-01T12:00:00Z", "updatedAt": "2025-06-01T12:00:00Z", "dashboardUrl": "https://dashboard.render.com/static/srv-d0acmewww002",
+      "suspended": "suspended", "suspenders": ["user"], "autoDeploy": "yes", "notifyOnFail": "default",
+      "slug": "acme-www", "rootDir": "site", "repo": "https://github.com/acme/www", "branch": "main",
+      "serviceDetails": {"buildCommand": "npm run build", "publishPath": "public", "url": "https://acme-www.onrender.com", "buildPlan": "starter"}
+    }}
+  ],
+  "/services/srv-d0acmeweb001/env-vars": [
+    {"cursor": "e1", "envVar": {"key": "DATABASE_URL", "value": "postgresql://acme:render-acme-fixture-pw@dpg-d0acme000001-a.oregon-postgres.render.com/acme"}},
+    {"cursor": "e2", "envVar": {"key": "SECRET_KEY", "value": "render-acme-fixture-secret"}},
+    {"cursor": "e3", "envVar": {"key": "LOG_LEVEL", "value": "debug"}}
+  ],
+  "/services/crn-d0acmecron01/env-vars": [
+    {"cursor": "e1", "envVar": {"key": "DATABASE_URL", "value": "postgresql://acme:render-acme-fixture-pw@dpg-d0acme000001-a.oregon-postgres.render.com/acme"}}
+  ],
+  "/services/srv-d0acmewww002/env-vars": [],
+  "/services/srv-d0acmeweb001/custom-domains": [
+    {"cursor": "d1", "customDomain": {"id": "cdm-d0acme000001", "name": "acme.example.com", "domainType": "apex", "publicSuffix": "com", "redirectForName": "", "verificationStatus": "verified", "createdAt": "2025-01-01T12:00:00Z", "server": {"id": "srv-d0acmeweb001", "name": "acme-web"}}},
+    {"cursor": "d2", "customDomain": {"id": "cdm-d0acme000002", "name": "www.acme.example.com", "domainType": "subdomain", "publicSuffix": "com", "redirectForName": "acme.example.com", "verificationStatus": "verified", "createdAt": "2025-01-01T12:00:00Z", "server": {"id": "srv-d0acmeweb001", "name": "acme-web"}}}
+  ],
+  "/services/srv-d0acmewww002/custom-domains": [],
+  "/env-groups": [
+    {"id": "evg-d0acme000001", "name": "acme-shared", "ownerId": "tea-d0acme000001", "createdAt": "2025-01-01T12:00:00Z", "updatedAt": "2025-01-01T12:00:00Z",
+     "serviceLinks": [{"id": "srv-d0acmeweb001", "name": "acme-web", "type": "web"}]},
+    {"id": "evg-d0acme000002", "name": "other", "ownerId": "tea-d0acme000001", "createdAt": "2025-01-01T12:00:00Z", "updatedAt": "2025-01-01T12:00:00Z",
+     "serviceLinks": []}
+  ],
+  "/env-groups/evg-d0acme000001": {
+    "id": "evg-d0acme000001", "name": "acme-shared", "ownerId": "tea-d0acme000001", "createdAt": "2025-01-01T12:00:00Z", "updatedAt": "2025-01-01T12:00:00Z",
+    "serviceLinks": [{"id": "srv-d0acmeweb001", "name": "acme-web", "type": "web"}],
+    "envVars": [{"key": "LOG_LEVEL", "value": "info"}, {"key": "MAILER_KEY", "value": "render-acme-fixture-mailer"}],
+    "secretFiles": []
+  }
+}
