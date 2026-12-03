@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"sort"
 	"strings"
 
@@ -243,6 +244,10 @@ func checkManagedDB(in Input) []Finding {
 			out = append(out, Finding{Severity: Warning,
 				Detail: what + " By default it stays where it is and the new server connects to it.",
 				Fix:    "Either keep it: add the server to its trusted sources (or the same VPC) and put its connection values in --env-file; or plan with --databases move to recreate it on the server and copy the data."})
+		} else if slices.Contains(extraList(in.App, "databases_with_data"), d.Name) {
+			out = append(out, Finding{Severity: Warning,
+				Detail: fmt.Sprintf("Database %q (%s) is recreated on the server, with its data on a Docker volume, and ${%s.*} is wired to it. Its data is NOT copied: it starts empty, and the old one may hold real data.", d.Name, d.Engine, d.Name),
+				Fix:    "If it holds data you need, dump and restore it before cutover (pg_dump | psql, mysqldump | mysql, or redis-cli --rdb), with writes stopped on the old one. A cache needs nothing."})
 		} else {
 			out = append(out, Finding{Severity: Info, Handled: true,
 				Detail: fmt.Sprintf("Database %q (%s) was a dev database. PaaSOut runs %s on the server, with its data on a Docker volume, and wires ${%s.*} to it. It starts empty: dev databases hold no data worth moving.", d.Name, d.Engine, d.Engine, d.Name)})

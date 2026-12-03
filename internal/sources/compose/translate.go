@@ -132,6 +132,7 @@ func (t *translator) run() error {
 			continue
 		}
 		d := &model.Database{Name: name, Engine: engine}
+		t.addExtra("databases_with_data", name) // not a PaaS dev database: it may hold real data
 		if engine != model.EngineMySQL || base == "mysql" {
 			d.Version = majorTag(img.Tag)
 		}

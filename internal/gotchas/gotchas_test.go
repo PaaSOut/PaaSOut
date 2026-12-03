@@ -3,6 +3,7 @@ package gotchas
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/hillelcoren/paasout/internal/model"
@@ -110,5 +111,36 @@ func TestCatalogDocumented(t *testing.T) {
 			t.Errorf("bad rule %+v", r)
 		}
 		seen[r.ID] = true
+	}
+}
+
+// managed-database says a recreated database starts empty, and only calls that harmless for a
+// PaaS dev database: a Render Key Value or a compose-file database may hold real data, which
+// is not copied (a Warning, not a handled Info).
+func TestUnmanagedDatabaseData(t *testing.T) {
+	dbFinding := func(app *model.App, name string) Finding {
+		for _, f := range Check(Input{App: app, Runtime: "compose"}) {
+			if f.Rule == "managed-database" && strings.Contains(f.Detail, `"`+name+`"`) {
+				return f
+			}
+		}
+		t.Fatalf("no managed-database finding for %s", name)
+		return Finding{}
+	}
+	for _, c := range []struct {
+		app  *model.App
+		name string
+	}{
+		{renderFixture(t, "acme-shop"), "cache"},
+		{composeFixture(t, "acme-shop/compose.yaml"), "db"},
+	} {
+		f := dbFinding(c.app, c.name)
+		if f.Severity != Warning || f.Handled || !strings.Contains(f.Detail, "NOT copied") || strings.Contains(f.Detail, "no data worth moving") {
+			t.Errorf("%s/%s: %+v", c.app.Source.Kind, c.name, f)
+		}
+	}
+	// An App Platform dev database is still a handled Info.
+	if f := dbFinding(fixture(t, "node-buildpack.yaml"), "db"); f.Severity != Info || !f.Handled {
+		t.Errorf("dev database: %+v", f)
 	}
 }

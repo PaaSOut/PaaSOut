@@ -346,6 +346,8 @@ func ParseBlueprint(data []byte, ref string) (*model.App, error) {
 	app.Databases = append(app.Databases, keyvalue...)
 	for _, kv := range keyvalue {
 		app.Extra["keyvalue"] = appendList(app.Extra["keyvalue"], kv.Name)
+		// A Key Value instance persists (paid plans) and may hold real data, which isn't copied.
+		app.Extra["databases_with_data"] = appendList(app.Extra["databases_with_data"], kv.Name)
 	}
 	if f.PreviewsEnabled || (f.Previews != nil && f.Previews.Generation != "" && f.Previews.Generation != "off") {
 		app.Extra["previews"] = "1"
