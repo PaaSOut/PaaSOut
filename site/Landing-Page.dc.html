@@ -118,6 +118,9 @@ a.wk-t:focus-visible{outline-offset:-3px}
 /* Phones: the dots get their own row so every target is 44px; Previous and Next split the row below. */
 @media (max-width:520px){.term-body{height:380px;padding:14px 14px 18px;font-size:12px}.term-bar{padding-left:12px}.term-title{font-size:12px}.term-nav{flex-wrap:wrap;gap:0;padding:2px 4px 4px}.term-dotnav{order:-1;width:100%;justify-content:center}.term-dot{width:44px}.term-step{flex:1 1 0;min-height:48px}.term-step:first-of-type{justify-content:flex-start}.term-step:last-of-type{justify-content:flex-end}}
 @media (prefers-reduced-motion:reduce){.term-body .caret{animation:none}.how-step,.how-step::before,.term-btn,.term-dot i{transition:none}}
+/* "What you get at the end": real screenshots of Coolify after a move (site/brand/coolify), framed like the paasout ui ones; the window sits left on wide screens. */
+@media (min-width:901px){.ui-rev{grid-template-columns:minmax(0,1.85fr) minmax(0,1fr)}.ui-rev>figure{order:-1}}
+.ui-cap{margin:12px 0 0;font-size:14.5px;color:var(--mut);text-align:center}
 </style>
 </helmet>
 
@@ -388,6 +391,31 @@ a.wk-t:focus-visible{outline-offset:-3px}
       <li><figure class="ui-thumb"><img class="ui-light" src="/brand/ui/analyze-thumb-light.png" width="800" height="500" loading="lazy" decoding="async" alt="The Analyze step: acme-shop's components, its secrets and today's cost"><img class="ui-dark" src="/brand/ui/analyze-thumb-dark.png" width="800" height="500" loading="lazy" decoding="async" alt="The Analyze step: acme-shop's components, its secrets and today's cost"></figure><p style="margin:0;font-size:15.5px;color:var(--mut)"><span style="font-family:var(--mono);font-size:13px;color:var(--acc-ink)">02</span> <strong style="color:var(--ink)">Analyze.</strong> What moves, what needs you, and what it costs today.</p></li>
       <li><figure class="ui-thumb"><img class="ui-light" src="/brand/ui/deploy-thumb-light.png" width="800" height="500" loading="lazy" decoding="async" alt="The Deploy step: every action done, acme-shop running on apps-1"><img class="ui-dark" src="/brand/ui/deploy-thumb-dark.png" width="800" height="500" loading="lazy" decoding="async" alt="The Deploy step: every action done, acme-shop running on apps-1"></figure><p style="margin:0;font-size:15.5px;color:var(--mut)"><span style="font-family:var(--mono);font-size:13px;color:var(--acc-ink)">07</span> <strong style="color:var(--ink)">Deploy.</strong> The live log from your server, and the fix if a step fails.</p></li>
       <li><figure class="ui-thumb"><img class="ui-light" src="/brand/ui/cutover-thumb-light.png" width="800" height="500" loading="lazy" decoding="async" alt="The Cutover step: the money saved and the DNS record to change"><img class="ui-dark" src="/brand/ui/cutover-thumb-dark.png" width="800" height="500" loading="lazy" decoding="async" alt="The Cutover step: the money saved and the DNS record to change"></figure><p style="margin:0;font-size:15.5px;color:var(--mut)"><span style="font-family:var(--mono);font-size:13px;color:var(--acc-ink)">09</span> <strong style="color:var(--ink)">Cutover.</strong> The final copy, checked table by table, then the DNS records to change.</p></li>
+    </ul>
+  </div>
+</section>
+
+<section id="result" aria-labelledby="result-h" style="padding:0 clamp(20px,5vw,48px) clamp(56px,9vw,120px)">
+  <div style="max-width:1200px;margin:0 auto;border-top:1px solid var(--line);padding-top:clamp(44px,6.5vw,80px)">
+    <div class="ui-grid ui-rev">
+      <div>
+        <p style="font-family:var(--mono);font-size:12.5px;text-transform:uppercase;letter-spacing:.14em;color:var(--mut);margin:0 0 14px">What you get at the end</p>
+        <h2 id="result-h" style="font-family:var(--disp);font-size:clamp(30px,4vw,48px);line-height:1;letter-spacing:-0.03em;margin:0 0 14px;text-wrap:balance">Your app, on tools you trust.</h2>
+        <p style="color:var(--mut);margin:0 0 16px;max-width:30em;text-wrap:pretty">This is acme-shop after the move: one project in Coolify, with the web service, the worker, Postgres and Redis running, and a preview address to try before you change DNS. PaaSOut set it up and stepped away. From here on it's Coolify's dashboard, not ours.</p>
+        <p style="color:var(--mut);margin:0 0 16px;max-width:30em;text-wrap:pretty">It can equally be Dokploy, Kamal, Dokku or plain Docker Compose. <a href="/docs/runtimes/">Compare the runtimes</a>.</p>
+        <p style="margin:0;font-size:13.5px;color:var(--mut);max-width:30em">Coolify is a separate open-source project; PaaSOut isn't affiliated with it.</p>
+      </div>
+      <figure style="margin:0">
+        <div class="ui-win">
+          <div class="ui-bar" aria-hidden="true"><span class="ui-dots"><i></i><i></i><i></i></span><span class="ui-url">203.0.113.24:8000</span></div>
+          <img class="ui-light" src="/brand/coolify/project-light.png" width="1440" height="660" loading="lazy" decoding="async" alt="acme-shop in Coolify after the move: the production environment of the acme-shop project with four resources, the Redis cache, the Postgres database, the web application on acme-shop.203.0.113.24.sslip.io and the worker, all running"><img class="ui-dark" src="/brand/coolify/project-dark.png" width="1440" height="660" loading="lazy" decoding="async" alt="acme-shop in Coolify after the move: the production environment of the acme-shop project with four resources, the Redis cache, the Postgres database, the web application on acme-shop.203.0.113.24.sslip.io and the worker, all running">
+        </div>
+        <figcaption class="ui-cap">acme-shop after the move, running in Coolify, as you would see it on a $20 Hetzner server.</figcaption>
+      </figure>
+    </div>
+    <ul class="ui-strip">
+      <li><figure class="ui-thumb"><img class="ui-light" src="/brand/coolify/app-thumb-light.png" width="1216" height="760" loading="lazy" decoding="async" alt="Coolify's page for acme-shop-web: running, with its preview address https://acme-shop.203.0.113.24.sslip.io and its network alias"><img class="ui-dark" src="/brand/coolify/app-thumb-dark.png" width="1216" height="760" loading="lazy" decoding="async" alt="Coolify's page for acme-shop-web: running, with its preview address https://acme-shop.203.0.113.24.sslip.io and its network alias"></figure><p style="margin:0;font-size:15.5px;color:var(--mut)"><strong style="color:var(--ink)">The web service.</strong> Running, with its preview address and the same name inside the network.</p></li>
+      <li><figure class="ui-thumb"><img class="ui-light" src="/brand/coolify/deploy-thumb-light.png" width="1216" height="760" loading="lazy" decoding="async" alt="Coolify's deployment log for acme-shop-web: healthy on the second check, rolling update completed"><img class="ui-dark" src="/brand/coolify/deploy-thumb-dark.png" width="1216" height="760" loading="lazy" decoding="async" alt="Coolify's deployment log for acme-shop-web: healthy on the second check, rolling update completed"></figure><p style="margin:0;font-size:15.5px;color:var(--mut)"><strong style="color:var(--ink)">Its deployment log.</strong> Health checked, then swapped in with a rolling update.</p></li>
     </ul>
   </div>
 </section>

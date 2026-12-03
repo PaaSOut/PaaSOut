@@ -14,7 +14,9 @@ escaped text.
 Images: a topic points at the repo's screenshots with a path relative to the .md file
 (../../../docs/screenshots/05-plan.png), so it shows on GitHub and reads as text offline. On the
 site, docs/screenshots/NN-<step>.png becomes the light and dark pair site/brand/ui/<step>-light.png
-and -dark.png, and docs.css shows the one that matches the page's theme.
+and -dark.png, and docs.css shows the one that matches the page's theme. A runtime's own dashboard
+works the same way: docs/screenshots/coolify-<page>.png becomes site/brand/coolify/<page>-light.png
+and -dark.png.
 """
 import hashlib, html, json, os, re
 
@@ -114,6 +116,16 @@ HEAD_RE = re.compile(r"^ {0,3}(#{1,6})\s+(.*?)\s*#*\s*$")
 IMAGE_RE = re.compile(r"!\[([^\]]*)\]\(([^)\s]+)\)")
 IMAGE_LINE = re.compile(r"^ {0,3}!\[([^\]]*)\]\(([^)\s]+)\)\s*$")
 SCREENSHOT = re.compile(r"^(?:\.\./)*docs/screenshots/(?:\d+-)?([a-z0-9-]+)\.png$")
+RUNTIME_SHOT = re.compile(r"^(coolify)-([a-z0-9-]+)$")  # a runtime's dashboard: /brand/<runtime>/<page>
+
+
+def shot_size(path):
+    """A 2x screenshot's size in CSS pixels, from its PNG header (site/<path>)."""
+    with open(os.path.join(SITE, path.lstrip("/")), "rb") as f:
+        head = f.read(24)
+    if head[:8] != b"\x89PNG\r\n\x1a\n":
+        raise ValueError("%s isn't a PNG" % path)
+    return int.from_bytes(head[16:20], "big") // 2, int.from_bytes(head[20:24], "big") // 2
 
 
 def image(alt, src):
@@ -121,8 +133,10 @@ def image(alt, src):
     and dark pair; docs.css shows the one that matches the theme (and the Light/Dark button)."""
     m = SCREENSHOT.match(src)
     if m:
-        base = "/brand/ui/%s" % m.group(1)
-        img = '<img class="shot-%s" src="%s-%s.png" alt="%s" width="1440" height="900" loading="lazy" decoding="async">'
+        r = RUNTIME_SHOT.match(m.group(1))
+        base = "/brand/%s/%s" % r.groups() if r else "/brand/ui/%s" % m.group(1)
+        w, h = shot_size(base + "-light.png")
+        img = '<img class="shot-%%s" src="%%s-%%s.png" alt="%%s" width="%d" height="%d" loading="lazy" decoding="async">' % (w, h)
         return '<figure class="shot">%s%s</figure>' % (img % ("light", base, "light", esc(alt)), img % ("dark", base, "dark", esc(alt)))
     if not re.match(r"^(https://|/)", src):
         raise ValueError("image %s: use a docs/screenshots path, a /site path or an https URL" % src)

@@ -103,6 +103,16 @@ paasout savings paasout-plan-acme-shop.json  # a short text to share what you sa
 The next app can go onto the same server: `paasout plan do:acme-blog --server apps-1 --env-file blog.env`.
 The whole walkthrough is in `paasout docs getting-started`.
 
+## What you get at the end
+
+Your app, on a tool you trust. Here is acme-shop after a move with `--runtime coolify`: one
+project in Coolify's own dashboard, with the web service, the worker, Postgres and Redis running
+and the preview address ready. It can equally be Dokploy, Kamal, Dokku or plain Docker Compose
+(`paasout docs runtimes`). Coolify is a separate open-source project; PaaSOut isn't affiliated
+with it.
+
+![acme-shop in Coolify after the move: the production environment of the acme-shop project with four resources, the Redis cache, the Postgres database, the web application on acme-shop.203.0.113.24.sslip.io and the worker, all running](docs/screenshots/coolify-project.png)
+
 ## Install
 
 ```sh

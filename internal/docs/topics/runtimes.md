@@ -50,6 +50,10 @@ Hands the app to [Coolify v4](https://coolify.io) through its
 server itself (`curl` over ssh to `http://127.0.0.1:8000/api/v1`), so port 8000 never has to be
 open; the token and request bodies travel inside the ssh session, never on a command line.
 
+After the move, the app is one project in Coolify's dashboard, and you carry on there:
+
+![acme-shop in Coolify after the move: the production environment of the acme-shop project with four resources, the Redis cache, the Postgres database, the web application on acme-shop.203.0.113.24.sslip.io and the worker, all running](../../../docs/screenshots/coolify-project.png)
+
 What the plan does:
 
 - **No Coolify yet**: installs it with the official script
