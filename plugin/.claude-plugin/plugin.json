@@ -1,0 +1,13 @@
+{
+  "name": "paasout",
+  "displayName": "PaaSOut",
+  "description": "Move an app off its PaaS onto a server you control: the PaaSOut MCP server, and a skill that walks the move from analyze to cutover",
+  "author": {
+    "name": "PaaSOut",
+    "url": "https://PaaSOut.com"
+  },
+  "homepage": "https://paasout.com/docs",
+  "repository": "https://github.com/hillelcoren/paasout",
+  "license": "Apache-2.0",
+  "keywords": ["paas", "migration", "heroku", "app-platform", "render", "railway", "fly", "vercel", "coolify", "dokploy", "kamal", "dokku", "vps"]
+}

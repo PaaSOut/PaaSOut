@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "paasout": {
+      "command": "paasout",
+      "args": ["mcp"]
+    }
+  }
+}

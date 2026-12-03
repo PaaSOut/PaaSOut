@@ -1,0 +1,15 @@
+{
+  "name": "paasout",
+  "description": "PaaSOut: move an app off its PaaS onto a server you control",
+  "owner": {
+    "name": "PaaSOut",
+    "url": "https://PaaSOut.com"
+  },
+  "plugins": [
+    {
+      "name": "paasout",
+      "source": "./plugin",
+      "description": "Move an app off App Platform, Heroku, Render, Railway, Fly or Vercel onto your own server (Compose, Coolify, Dokploy, Kamal or Dokku), with a person approving every change"
+    }
+  ]
+}
