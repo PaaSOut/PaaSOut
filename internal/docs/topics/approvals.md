@@ -1,6 +1,9 @@
 # Approvals and plans
 
-Every command has an effect: read, plan, local, create, costs-money, destructive. Anything that
+Nothing that changes a server runs until a person approves it. This page explains what a plan
+is, the ways to approve one, and what an approval covers.
+
+Every command has an effect: read, plan, local, create, costs-money or destructive. Anything that
 creates, costs money or destroys runs only with a person's approval. `paasout commands` shows
 each command's effect.
 
@@ -13,13 +16,13 @@ each command's effect.
 | `cutover` | destructive | yes, its own (`--cutover`) |
 | `remove` | destructive | yes, its own (`--remove`) |
 
-## Plans
+## Plans and how to approve them
 
-`paasout plan ... -o plan.json` writes the plan: actions, cost of anything new, capacity,
-gotchas, and its `plan_id` (default file name `paasout-plan-<app>.json`). Read it; nothing has
-changed anywhere yet.
+`paasout plan ... --out plan.json` writes the plan file: the actions, the cost of anything new,
+the capacity check, the gotchas, and its `plan_id` (a hash of everything the plan depends on).
+Without `--out` the file is `paasout-plan-<app>.json`. Read it: nothing has changed anywhere yet.
 
-Approve it by one of:
+Approve it in one of these ways:
 
 - `paasout approve plan.json` (a person, in a terminal; shows the plan, asks, and records the
   approval in `~/.paasout/approvals`),
@@ -67,14 +70,8 @@ approves with `paasout approve`. `approve` is never offered over MCP: approving 
 person keeps. Off a terminal, `approve` refuses (NEEDS_TERMINAL) unless you pass `--yes` as the
 person approving.
 
-## Exit codes
+## When a command refuses
 
-| Code | Meaning |
-|---|---|
-| 0 | done |
-| 1 | error |
-| 2 | usage: a flag or input is wrong (the message names it) |
-| 3 | needs a person's approval (NEEDS_APPROVAL), or approval declined |
-| 4 | the plan is stale (PLAN_STALE): plan again |
-| 5 | blocked: blockers, missing secrets, or data that doesn't match |
-| 6 | the server or provider failed: read the log tail; retrying is safe |
+`apply`, `cutover` and `remove` refuse with an error code and exit code when an approval is
+missing (NEEDS_APPROVAL, exit 3), the plan changed (PLAN_STALE, exit 4) or the plan is blocked
+(BLOCKED or MISSING_SECRETS, exit 5). Every code and its fix: `paasout docs troubleshooting`.

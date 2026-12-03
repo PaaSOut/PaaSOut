@@ -14,7 +14,7 @@ import (
 var wantTopics = []string{
 	"agents", "approvals", "backups", "cutover", "databases", "deploy-on-push", "getting-started",
 	"gotchas", "install", "keep-and-skip", "remove", "runtimes", "secrets", "server-layout",
-	"servers", "sources", "volumes", "writing-an-adapter",
+	"servers", "sources", "troubleshooting", "volumes", "writing-an-adapter",
 }
 
 func TestTopics(t *testing.T) {
@@ -40,7 +40,7 @@ var docsRef = regexp.MustCompile("`paasout docs ([a-z-]+)`")
 func TestTopicFormat(t *testing.T) {
 	for _, topic := range Topics() {
 		s, _ := Get(topic)
-		if strings.Contains(s, "—") {
+		if strings.Contains(s, "\u2014") {
 			t.Errorf("%s: no em dashes", topic)
 		}
 		if strings.Contains(s, "```") {
