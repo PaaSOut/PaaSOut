@@ -127,13 +127,18 @@ func Cutover(ctx context.Context, e *commands.Env, p *Plan, repeat bool) (*Cutov
 					"after the final copy, %s still differs: %s", c.Database, strings.Join(res.Differences, ", "))
 			}
 		}
-		if err := start(); err != nil {
+		// Every table matches: the server's database is the live one from now on, whether or not
+		// the restart below works, so no later apply may copy over it.
+		if err := state.Mark(CutoverKey(srvState.Name, built.Plan.App)); err != nil {
+			_ = start()
 			return nil, err
+		}
+		if err := start(); err != nil {
+			return nil, commands.Errorf("RESTART_FAILED", commands.ExitRemote,
+				"the final copy is done and every table matched, so the server's database is the live one now; start the app again with `paasout apply` on the plan (it won't copy data over it), then change DNS",
+				"starting %s after the final copy failed: %v", out.App, err)
 		}
 		out.Restarted = true
-		if err := state.Mark(CutoverKey(srvState.Name, built.Plan.App)); err != nil {
-			return nil, err
-		}
 	}
 	for _, d := range built.Bundle.Manifest.Domains {
 		r := DNSRecord{Domain: d, Type: "A", Value: srvState.Address}
