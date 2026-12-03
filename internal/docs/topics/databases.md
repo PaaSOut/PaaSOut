@@ -2,28 +2,41 @@
 
 PaaSOut finds an app's databases whether the platform declared them (App Platform `databases:`,
 Render databases, Heroku add-ons) or the app reaches them through its own variables
-(`DATABASE_URL`, or Laravel-style `DB_HOST`, `DB_DATABASE`, `DB_USERNAME`, `DB_PASSWORD`, ...).
+(`DATABASE_URL`, `POSTGRES_URL`, `MYSQL_URL`, `DB_URL`, ..., or Laravel-style `DB_HOST`,
+`DB_PORT`, `DB_DATABASE`, `DB_USERNAME`, `DB_PASSWORD`). `analyze` lists each one with its
+engine, whether it's a managed database or a dev database, and whether it moves.
+
+- A **managed** database runs outside the app (a managed cluster, a Render Postgres, a Heroku
+  Postgres add-on). By default it stays where it is.
+- A **dev** database lives inside the app on the platform. PaaSOut recreates it on the server,
+  empty, whatever you choose.
 
 ## --databases attach (default)
 
 A managed database stays where it is; the new server connects to it. Put its connection values in
 your env file and add the server to the database's trusted sources (or put the server in the same
-VPC). Nothing is copied. Dev databases (no data worth keeping) are recreated empty on the server.
+VPC: an App Platform app moving to a new DigitalOcean droplet joins the app's VPC by default,
+`paasout docs servers`). Nothing is copied.
 
 ## --databases move
 
-PaaSOut recreates Postgres, MySQL and Redis on the server, points the app at them, and copies the
-data of Postgres and MySQL (Redis starts empty: it usually holds cache or queue entries).
+PaaSOut recreates Postgres, MySQL, Redis and Valkey on the server, points the app at them, and
+copies the data of Postgres and MySQL (Redis and Valkey start empty: they usually hold cache or
+queue entries, so let queued jobs drain on the old platform before cutover). Other engines (a
+managed MongoDB, say) stay attached. Every runtime can do it.
 
 To move some and keep others, add `--keep NAME` for each database that stays:
 `--databases move --keep cache` moves every database except `cache`, which stays attached (its
 connection values come from your env file). A component you keep on the old platform that uses a
 database you move would write to the old one after cutover: the plan warns, so keep both or
-neither. A dev database can't be kept: it lives inside the app on the platform.
+neither. A dev database can't be kept: it lives inside the app on the platform. See
+`paasout docs keep-and-skip`.
 
 1. `paasout plan ... --databases move --env-file app.env`: the env file holds the OLD database's
    connection (the app's own `DATABASE_URL` or `DB_*` values); the plan shows `copy-data` actions.
-   Pass `--db-engine mysql|postgres` if PaaSOut can't tell the engine.
+   Pass `--db-engine mysql|postgres` if PaaSOut can't tell the engine (it's a blocker until
+   you do). With an API source that returns variable values (Heroku, Render, Railway, Vercel),
+   the old connection can come from the source at apply instead.
 2. `paasout apply`: deploys, then makes a **test copy** and counts every table on both sides.
    The old app keeps running and writing; small differences are expected here.
 3. Check the app on its preview URL, with real data.
@@ -32,6 +45,13 @@ neither. A dev database can't be kept: it lives inside the app on the platform.
    the test copy; cutover refuses to finish unless every table's row count matches exactly; the
    app restarts on the copied data. The result lists the DNS records to change.
 6. Change DNS. `paasout verify <app> --server <name>` tells you when it points at the server.
+
+Example:
+
+    paasout plan do:acme-shop --new --server apps-1 --databases move --env-file shop.env
+    paasout apply paasout-plan-acme-shop.json
+    paasout approve paasout-plan-acme-shop.json --cutover
+    paasout cutover paasout-plan-acme-shop.json
 
 **How the copy runs:** on the server, in the engine's official client image (`pg_dump | psql`,
 `mysqldump | mysql`), so data never passes through your machine. Credentials travel in a 0600 file
@@ -42,18 +62,40 @@ server after cutover exists only there: copy it back first if it matters (`paaso
 shows the reverse copy).
 
 **Not copied:** users and grants (the new database has its own), MySQL DEFINER clauses (stripped),
-Redis data, files on a platform's disks or volumes. File storage such as Spaces, S3 or R2 isn't a
-database and isn't moved: it stays where it is, CDN included, and the app keeps its credentials.
+Redis and Valkey data, files on a platform's disks or volumes. File storage such as Spaces, S3 or
+R2 isn't a database and isn't moved: it stays where it is, CDN included, and the app keeps its
+credentials.
+
+**TLS settings:** variables that pointed at the managed database's CA certificate or TLS mode
+(`DB_CA_CERT`, `MYSQL_ATTR_SSL_CA`, `DB_SSLMODE`, `PGSSLMODE`, `DATABASE_CA_CERT`, `DB_SSL_CA`)
+are cleared: the database on the server is reached on a private Docker network.
 
 **Backups:** databases PaaSOut runs on the server (moved or dev Postgres and MySQL) get a nightly
 backup, optionally copied to a bucket: see `paasout docs backups` (restore steps included).
 
+## Where the database is, per runtime
+
+The copy (and the nightly backup) runs on the server in the engine's client image, joined to the
+network where the new database is, as a user that can restore a full dump:
+
+- **compose**: the app's Compose network, the service name; the Postgres superuser, MySQL root.
+  Restart: `docker compose restart` of the app's services.
+- **coolify**: the database's destination network (`coolify` on the localhost server), its
+  container (the database's uuid, as in its internal URL); the Postgres user (the image's
+  superuser), MySQL root (`mysql_root_password`, so the token needs `root` or `read:sensitive`).
+  Restart: `POST /applications/<uuid>/restart`, waited on.
+- **dokploy**: `dokploy-network`, the database's service name; the Postgres user, MySQL root
+  (`databaseRootPassword`). Restart: `application.reload`.
+- **dokku**: the plugin service's own container (`--network container:<id>`, `127.0.0.1`),
+  whatever networks the plugin links apps over; Postgres as the DSN's `postgres` superuser,
+  MySQL as root (`ROOTPASSWORD` in the service's directory). Restart: `dokku ps:restart <app>`.
+- **kamal**: the `kamal` network, the accessory `<app>-<db>`; Postgres as the accessory's user
+  (its superuser), MySQL as root (a generated root password in `generated.env`). Restart:
+  `bin/kamal app boot`.
+
 ## Files on disks and volumes
 
 A platform's persistent disk or volume (Render disks, Fly and Railway volumes, Compose volumes)
-is mounted on the server at the same path, so uploads and SQLite files survive redeploys (see
-`paasout docs runtimes`). Its files are NOT copied: the volume starts empty. The plan's gotchas
-give the two commands for each one, to run with the old app's writes stopped, just before DNS
-changes: one archives the volume on the old platform (`fly ssh console ... tar`, `railway ssh`,
-`ssh` to the Render service, `docker run -v ... tar` on the old host), the other restores it on
-the server. If a disk was sized larger than the server's free disk, the plan says so.
+is mounted on the server at the same path, so uploads and SQLite files survive redeploys. Its
+files are NOT copied: the volume starts empty. The plan's gotchas give the commands that copy
+each one across. See `paasout docs volumes`.

@@ -121,7 +121,7 @@ func init() {
 
 	commands.Register(&commands.Command{
 		Name: "docs", Effect: commands.EffectRead,
-		Summary: "Read PaaSOut's built-in docs (offline): getting started, agents, approvals, cutover and rollback, secrets, server layout",
+		Summary: "Read PaaSOut's built-in docs (offline): install, getting started, sources, servers, runtimes, databases, cutover, approvals, agents and more; with no topic, lists them",
 		Input:   &docsIn{},
 		Run: func(ctx context.Context, e *commands.Env, raw any) (*commands.Result, error) {
 			in := raw.(*docsIn)

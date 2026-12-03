@@ -19,29 +19,49 @@ gets the same job, reaching each database the way a data copy does.
       dumps/<db>/<db>-<UTC time>.sql.gz    gzipped dumps
       backup.log                           one line per database per run
 
+Each app gets its own minute in that hour, so apps sharing a server don't all dump at once. New
+servers run on UTC.
+
 Each dump runs in the engine's official client image (`pg_dump`, `mysqldump`) on the database's
 Docker network. Credentials reach the container through `--env-file`, never a command line. After
-a good dump, that database's dumps older than 7 days are deleted; a failed dump deletes nothing.
+a good dump, that database's dumps older than 7 days are deleted; a failed dump deletes nothing,
+is logged, and the job exits with an error. Two runs never overlap.
 
-`paasout backup <app> --server <name>` runs the job now (before a risky change, say) and lists
-the dumps on the server with their sizes and dates.
+Postgres dumps are plain SQL made with `--no-owner --no-privileges --clean --if-exists`; MySQL
+dumps with `--single-transaction --routines --triggers --events`.
+
+## Back up now
+
+    paasout backup acme-shop --server apps-1
+
+runs the job now (before a risky change, say) and lists the dumps on the server with their dates
+and sizes. It adds one more dump and changes nothing the app uses, so it needs no approval. It
+works only where apply installed the job: for an app without Postgres or MySQL on the server, or
+planned with `--skip backups`, it says there are no backups. If a dump fails, the error shows the
+end of the log (the same lines are in `backup.log`) and older dumps are kept.
 
 ## A copy off the server
 
 A backup on the same server is lost with the server. Add these to the env file and plan again,
 and each dump is also uploaded to an S3-compatible bucket (DigitalOcean Spaces, AWS S3,
-Cloudflare R2), with `amazon/aws-cli` (a pinned version):
+Cloudflare R2), with the `amazon/aws-cli` image (a pinned version):
 
     PAASOUT_BACKUP_S3_BUCKET=acme-backups
-    PAASOUT_BACKUP_S3_ENDPOINT=https://nyc3.digitaloceanspaces.com   (leave out for AWS S3)
+    PAASOUT_BACKUP_S3_ENDPOINT=https://nyc3.digitaloceanspaces.com
     PAASOUT_BACKUP_S3_ACCESS_KEY=...
     PAASOUT_BACKUP_S3_SECRET_KEY=...
-    PAASOUT_BACKUP_S3_PREFIX=backups/                                 (optional)
+    PAASOUT_BACKUP_S3_PREFIX=backups/
+
+- `PAASOUT_BACKUP_S3_ENDPOINT`: leave it out for AWS S3. Without a scheme, `https://` is added.
+- `PAASOUT_BACKUP_S3_PREFIX`: optional.
+- The access key must be able to write to the bucket. A bucket without both keys is a blocker
+  in the plan.
 
 Dumps land at `<prefix><app>/<db>/<file>`. PaaSOut never deletes anything in the bucket: set a
 lifecycle rule there to expire old dumps. Without a bucket the plan warns that backups stay on
 the same server. If the app already keeps files in a bucket, a prefix in it (or a bucket next to
-it) is the simplest choice. Values stay out of plans and output; only the keys are shown.
+it) is the simplest choice. A failed upload is logged; the dump stays on the server. Values stay
+out of plans and output; only the keys are shown.
 
 ## Restore
 
@@ -77,3 +97,6 @@ databases up. Applying such a plan removes a nightly job an earlier apply instal
 credentials; the dumps already made stay.
 
 A changed database password (or a recreated database) is picked up by the next apply.
+
+`paasout remove` deletes the job and keeps the dumps; `--delete-data` deletes them too
+(`paasout docs remove`).

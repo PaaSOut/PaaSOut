@@ -5,33 +5,33 @@ keeps the app's `paasout.json` in `/opt/paasout/apps/<app>` so later plans see e
 server, whatever deployed it. One server runs one runtime that owns ports 80/443: a plan
 refuses to put Compose next to Coolify, Coolify next to Dokploy, and so on.
 
-| | compose | coolify | dokploy |
-|---|---|---|---|
-| Installs | nothing (Docker) | Coolify v4, if missing | Dokploy, if missing |
-| Proxy on 80/443 | Caddy | Traefik (Coolify's) | Traefik (Dokploy's) |
-| Builds | `docker build` / `pack` on the server | Coolify (Dockerfile, Nixpacks) | Dokploy (Dockerfile, Nixpacks) |
-| Dev databases | Compose services | Coolify databases | Dokploy databases |
-| Cron jobs | `/etc/cron.d` | Coolify scheduled tasks | Dokploy schedules |
-| Pre-deploy jobs | before the new containers start | Coolify post-deployment command | `docker exec` after the deploy PaaSOut starts |
-| Deploy on push | the server checks the branch every minute | Coolify, once GitHub has its webhook | Dokploy, once GitHub has its webhook |
-| Dashboard | none | port 8000 | port 3000 |
+| | compose | coolify | dokploy | dokku | kamal |
+|---|---|---|---|---|---|
+| Installs | nothing (Docker) | Coolify v4, if missing | Dokploy, if missing | Dokku, if missing | nothing on your machine; Kamal runs from its image on the server |
+| Proxy on 80/443 | Caddy | Traefik (Coolify's) | Traefik (Dokploy's) | nginx (Dokku's) | kamal-proxy |
+| Builds | `docker build` / `pack` on the server | Coolify (Dockerfile, Nixpacks) | Dokploy (Dockerfile, Nixpacks) | Dokku (Dockerfile, herokuish) | Kamal (Dockerfile, `pack`) |
+| Dev databases | Compose services | Coolify databases | Dokploy databases | Dokku plugins | Kamal accessories |
+| Cron jobs | `/etc/cron.d` | Coolify scheduled tasks | Dokploy schedules | app.json `cron` | `/etc/cron.d` |
+| Pre-deploy jobs | before the new containers start | Coolify post-deployment command | `docker exec` after the deploy PaaSOut starts | `scripts.dokku.predeploy` | `.kamal/hooks/pre-deploy` |
+| Deploy on push | the server checks the branch every minute | Coolify, once GitHub has its webhook | Dokploy, once GitHub has its webhook | none (GitHub Action) | none (GitHub Action) |
+| Dashboard | none | port 8000 | port 3000 | none (`dokku` CLI) | none (`kamal` CLI) |
+
+Every runtime can move databases (`paasout docs databases`), mount persistent volumes
+(`paasout docs volumes`), back up databases (`paasout docs backups`) and remove an app
+(`paasout docs remove`).
 
 ## compose (default)
 
 Plain files, nothing to log in to: one Compose project per app and one shared Caddy with
-automatic HTTPS. Redeploy with `/opt/paasout/apps/<app>/deploy.sh`. See `paasout docs
-server-layout`.
+automatic HTTPS. Redeploy with `/opt/paasout/apps/<app>/deploy.sh`. See
+`paasout docs server-layout`.
 
-Deploy on push: when the platform deployed on every push to the branch (App Platform
-`deploy_on_push`, Render auto-deploy, Railway, Vercel), `/etc/cron.d/paasout-<app>-autodeploy`
-runs the app's `autodeploy.sh` every minute. It asks the git host for the branch's head
-(`git ls-remote`, with `PAASOUT_GIT_TOKEN` for a private GitHub repo) and runs deploy.sh when it
-differs from the deployed commit. Nothing listens on the server and no new key is needed. One
-deploy runs at a time (deploy.sh holds `deploy.lock`; a check during a deploy waits for the next
-minute), and a commit whose deploy failed isn't retried until the next push. The log is
-`autodeploy.log` in the app's directory, cut back when it passes 1 MB. Heroku's API and
-railway.json don't say whether pushes deployed, so for those it stays off (analyze says so).
-`--skip deploy-on-push` on `plan` leaves it out, and removes it from an app that had it.
+Deploy on push: when the platform deployed on every push to the branch, a cron job on the server
+checks the branch every minute and runs deploy.sh when it moves. See
+`paasout docs deploy-on-push`.
+
+A new release that crash-loops or doesn't answer HTTP is replaced by the previous one
+automatically.
 
 ## coolify
 
@@ -147,7 +147,7 @@ Heroku-style PaaS. Afterwards it's an ordinary Dokku app: `dokku ps:report <app>
   puts app.json and the Procfile in `.paasout/` of the commit it deploys and points Dokku at them
   (`app-json:set appjson-path`, `ps:set procfile-path`), so files in your repo are untouched.
 - **Code**: deploy.sh fetches the branch on the server (a private repo's `PAASOUT_GIT_TOKEN`
-  travels as an HTTP header in git's environment, never in argv or on disk), commits the
+  travels as an HTTP header in git's environment, never in argv or git config), commits the
   `.paasout/` files on top, and runs `dokku git:sync --build <app> <that checkout> paasout-deploy`.
   Dokku keeps the running containers when the build, predeploy task or health check fails.
 - **Env**: plain values with `config:set --no-restart`. Secret values never go on a command
@@ -188,8 +188,9 @@ from a laptop or CI later.
 - **Registry**: Kamal pushes images to a registry and pulls them on each host. Its built-in local
   registry (`server: localhost:5555`) forwards a port from the deploying machine to each host,
   which can't bind when both are the same machine, so PaaSOut runs `registry:3` on the server
-  (container `paasout-registry`, bound to 127.0.0.1:5555) and sets `registry: server:
-  127.0.0.1:5555`. Builds use `builder: driver: docker` so the daemon pushes. No Docker Hub.
+  (container `paasout-registry`, bound to 127.0.0.1:5555) and sets
+  `registry: server: 127.0.0.1:5555`. Builds use `builder: driver: docker` so the daemon
+  pushes. No Docker Hub.
 - **deploy.yml**: one role per long-running component (`cmd` = its run command, memory limits as
   `options`); the main service is the primary role behind kamal-proxy (`proxy.hosts` = your
   domains and the sslip.io preview, `app_port`, `ssl: true`, the health check path, `/` if the
@@ -199,63 +200,35 @@ from a laptop or CI later.
 - **Secrets**: the bundle's `.kamal/secrets` names variables only (`KEY=$KEY`). On the server
   deploy.sh writes the real one (0600) from secrets.env, generated passwords and values built from
   them; it never leaves the server.
-- **Jobs**: pre-deploy jobs run in `.kamal/hooks/pre-deploy` with `kamal app exec --version
-  $KAMAL_VERSION` (a new container of the new version; a failure stops the deploy). On the first
-  deploy Kamal hasn't written the app's env file yet, so they run from the post-deploy hook that
-  once. Scheduled jobs: `/etc/cron.d/paasout-<app>` runs `bin/kamal app exec`.
+- **Jobs**: pre-deploy jobs run in `.kamal/hooks/pre-deploy` with
+  `kamal app exec --version $KAMAL_VERSION` (a new container of the new version; a failure
+  stops the deploy). On the first deploy Kamal hasn't written the app's env file yet, so they
+  run from the post-deploy hook that once. Scheduled jobs: `/etc/cron.d/paasout-<app>` runs `bin/kamal app exec`.
 - **Dev databases**: accessories (postgres/mysql/redis/valkey) with a data directory, booted once by
   `kamal setup`; passwords generated on the server and passed as aliased secrets.
 - **Not carried over** (`NOT-MIGRATED.md`, plan warning): static sites, components built from a
   different source, more than one instance per role, `${component.PRIVATE_URL}` bindings.
-- **Redeploy**: `ssh <server> /opt/paasout/apps/<app>/deploy.sh` (fetch, `kamal setup`), `kamal
-  deploy` from your checkout with the generated config, or the generated GitHub Action. Nothing
-  watches the repo. Rollback: `bin/kamal rollback <commit>`.
+- **Redeploy**: `ssh <server> /opt/paasout/apps/<app>/deploy.sh` (fetch, `kamal setup`),
+  `kamal deploy` from your checkout with the generated config, or the generated GitHub Action.
+  Nothing watches the repo. Rollback: `bin/kamal rollback <commit>`.
 
 ## Data moves (`--databases move`)
 
 Every runtime can recreate the app's Postgres or MySQL database on the server and copy its data
-in (a test copy at `apply`, the final one at `cutover`, then the app restarts). The copy runs on
-the server in the engine's client image, joined to the network where the new database is, as a
-user that can restore a full dump:
-
-- **compose**: the app's Compose network, the service name; the Postgres superuser, MySQL root.
-  Restart: `docker compose restart` of the app's services.
-- **coolify**: the database's destination network (`coolify` on the localhost server), its
-  container (the database's uuid, as in its internal URL); the Postgres user (the image's
-  superuser), MySQL root (`mysql_root_password`, so the token needs `root` or `read:sensitive`).
-  Restart: `POST /applications/<uuid>/restart`, waited on.
-- **dokploy**: `dokploy-network`, the database's service name; the Postgres user, MySQL root
-  (`databaseRootPassword`). Restart: `application.reload`.
-- **dokku**: the plugin service's own container (`--network container:<id>`, `127.0.0.1`),
-  whatever networks the plugin links apps over; Postgres as the DSN's `postgres` superuser,
-  MySQL as root (`ROOTPASSWORD` in the service's directory). Restart: `dokku ps:restart <app>`.
-- **kamal**: the `kamal` network, the accessory `<app>-<db>`; Postgres as the accessory's user
-  (its superuser), MySQL as root (a generated root password in `generated.env`). Restart:
-  `bin/kamal app boot`.
+in (a test copy at `apply`, the final one at `cutover`, then the app restarts). How each runtime
+is reached for the copy, and restarted after it, is in `paasout docs databases`.
 
 ## Persistent volumes
 
-A Render disk, Fly volume, Railway volume or Compose volume (or host directory the service
-writes to) becomes a volume on the server, mounted at the same path. Deploys and rollbacks keep
-it. Components that named the same volume share it; a volume is `<app>-<volume>`:
-
-- **compose**: a named Docker volume `<app>-<volume>` in the app's Compose project. Deploys never
-  remove it (only `docker compose down -v` would).
-- **coolify**: a persistent storage on each application (`POST /applications/<uuid>/storages`,
-  type `persistent`): the Docker volume `<app>-<volume>`. One that's already at the path is kept.
-- **dokploy**: a volume mount on each application (`mounts.create`, type `volume`): the Docker
-  volume `<app>-<volume>`. One that's already at the path is kept.
-- **kamal**: the host directory `/opt/paasout/volumes/<app>/<volume>`, as `--volume` in the
-  role's `options` (jobs run in the primary role, with its volumes). It's created by root: if
-  the app runs as another user, `chown` it once.
-- **dokku**: `storage:ensure-directory <app>-<volume>` (owned by Dokku's default user, 32767) and
-  `storage:mount` of `/var/lib/dokku/data/storage/<app>-<volume>`, which reaches every process.
-
-The volumes start empty: the data isn't copied. The plan's gotchas give, for each volume, the
-command that archives it on the old platform and the one that restores it on the server. With
-`--skip volumes` nothing is mounted (for files you moved to object storage).
+A Render disk, Fly volume, Railway volume or Compose volume becomes a volume on the server,
+mounted at the same path and kept across deploys: a Docker volume `<app>--<volume>` on compose,
+Coolify and Dokploy, `/opt/paasout/volumes/<app>/<volume>` on Kamal, and
+`/var/lib/dokku/data/storage/<app>--<volume>` on Dokku. The data isn't copied. See
+`paasout docs volumes`.
 
 ## Moving between runtimes
 
-A plan for an app already on the server with another runtime is blocked; deploy a copy with
-`--name`, check it, then remove the old one in its own tool. PaaSOut never deletes anything.
+A plan for an app already on the server with another runtime is blocked, and one server runs one
+runtime. To switch, plan the app onto another server with the new `--runtime`, check it on its
+preview URL, switch DNS, then take it off the old server with `paasout remove`
+(`paasout docs remove`).

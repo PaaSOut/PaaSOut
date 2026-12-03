@@ -259,7 +259,7 @@
   },
   {
     "name": "docs",
-    "summary": "Read PaaSOut's built-in docs (offline): getting started, agents, approvals, cutover and rollback, secrets, server layout",
+    "summary": "Read PaaSOut's built-in docs (offline): install, getting started, sources, servers, runtimes, databases, cutover, approvals, agents and more; with no topic, lists them",
     "effect": "read",
     "tool": "docs",
     "fields": [
