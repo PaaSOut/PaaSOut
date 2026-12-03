@@ -23,6 +23,18 @@ Two rules cover most failures:
 | 5 | Blocked: blockers, missing secrets, or data that doesn't match | Fix what the message lists |
 | 6 | The server or provider failed | Read the log tail, fix it, run the same command again |
 
+## Any command
+
+| Error | What it means | What to do |
+|---|---|---|
+| `BAD_FLAG` | A flag or its value is wrong: an unknown flag, `--databases` other than `attach` or `move`, a `--keep` name the app doesn't have, a `--skip` feature that doesn't exist, or `--approve` other than `terminal`, `plan-file` or `auto` | The message names the flag and the hint lists the values it takes. `paasout <command> --help` shows every flag |
+| `MISSING_INPUT` | `approve` got neither a plan file nor `--remove <app> --server <name>` | Pass one of them |
+| `BAD_INPUT` | Over MCP: the tool's arguments don't match its input schema | Call the `schema` tool with the command's name and fix the arguments |
+| `UNKNOWN_COMMAND` | `schema` doesn't know that command | `paasout commands` lists them |
+| `UNKNOWN_TOPIC` | `docs` doesn't know that topic | The hint lists every topic |
+| `REMOTE_ERROR` | An ssh connection, a cloud provider or a platform API failed, for example ssh refused the key or the provider's credentials aren't set | Follow the hint. For ssh, check that `ssh user@address true` works without a password |
+| `ERROR` | An error PaaSOut has no code for | Read the message. If it repeats, open an issue on GitHub with it |
+
 ## Reading the app (analyze, plan, export)
 
 | Error | What it means | What to do |
@@ -31,6 +43,9 @@ Two rules cover most failures:
 | `UNKNOWN_SOURCE` | `sources apps` doesn't know that source | Use a prefix from `paasout sources`: `do`, `heroku`, `render`, `railway`, `fly` or `vercel` |
 | `NOT_LISTABLE` | A file source has no account to list | Pass the spec file or the repo directory to `analyze` directly |
 | `ENV_FILE` | The env file can't be read | Check the path, and that every line is `KEY=VALUE` |
+| `SOURCE_ERROR` | `sources apps` couldn't list the account's apps: the platform's API refused or failed | Follow the hint, usually about the token: check it's exported and can read the account |
+| `UNKNOWN_RUNTIME` | `--runtime` names a runtime PaaSOut doesn't have | Use `compose`, `coolify`, `dokploy`, `kamal` or `dokku`. `paasout targets` lists them |
+| `DIR_NOT_EMPTY` | `export` would write into a directory that already has files | Choose another `--out`, or pass `--force` to overwrite |
 
 ## Planning
 
@@ -67,6 +82,12 @@ them, then plan again.
 | `SECRET_FORMAT` | A secret value contains a single quote, which `secrets.env` can't hold | Change the value, or set it on the server by hand |
 | `SERVER_MISMATCH` | The provider already has a PaaSOut server with that name, but another size or region | Choose another `--server` name and plan again, or delete that server at the provider. Nothing was created |
 | `REMOTE_FAILED` | A step failed on the server | The error ends with the last lines of its output. Fix the cause and run `paasout apply` again |
+| `DEPLOY_FAILED` | The deploy failed on the server: a build, a pre-deploy job or a health check | Read the log tail in the error, fix the cause, and run `paasout apply` again |
+| `COOLIFY` | A Coolify step failed: installing it, its API token, or a deployment | The message says which step, and the hint what to do, for example check `COOLIFY_API_TOKEN` in the env file. Then run `paasout apply` again |
+| `DOKPLOY` | A Dokploy step failed: installing it, its API key, or a deployment | The message says which step, and the hint what to do, for example set `DOKPLOY_API_KEY` in the env file. Then run `paasout apply` again |
+| `DATA_SOURCE` | The old database's connection values are missing or unusable, so the test copy can't start | Put the old database's connection values in the env file, then plan again |
+| `DATA_COPY_FAILED` | Copying the old database to the server failed | Check that the old database accepts connections from the server (trusted sources, firewall or VPC), then run `paasout apply` again. A Postgres copy is all or nothing. A MySQL copy that failed partway leaves the server's database partly replaced until the retry succeeds |
+| `DATA_TARGET` | The runtime didn't say where the new database is on the server | Run `paasout apply` again. If it repeats, open an issue on GitHub with the message |
 | `BACKUP_FAILED` | Installing the nightly backup failed | Run `paasout apply` again |
 | `PLAN_UNREADABLE`, `PLAN_INVALID` | The file isn't a PaaSOut plan | Make a fresh one with `paasout plan` |
 
@@ -75,6 +96,7 @@ them, then plan again.
 | Error | What it means | What to do |
 |---|---|---|
 | `NOT_APPLIED` | The plan hasn't been applied to its server yet | Run `paasout apply` on the plan first |
+| `DATA_RUNTIME` | The plan's runtime can't find the app's databases for the final copy | Every built-in runtime can. Plan again with the current PaaSOut, apply, then cut over |
 | `CUTOVER_CHANGED` | The env file or the plan changed since the cutover was approved | Plan again, and approve the cutover again |
 | `DATA_MISMATCH` | A table's row count differs after the final copy. The old app is probably still writing | Stop the old app's writes, then run `paasout cutover` again. DNS hasn't changed |
 | `RESTART_FAILED` | The copy matched, but the app didn't start. The server's database is now the live one | Run `paasout apply` on the plan to start the app. It won't copy data over it. Then change DNS |
@@ -82,12 +104,15 @@ them, then plan again.
 
 More on each: `paasout docs cutover`.
 
-## Backups and removing
+## Backups, servers and removing
 
 | Error | What it means | What to do |
 |---|---|---|
 | `NO_BACKUPS` | The app has no backup job on that server | Backups come with apply, for Postgres and MySQL the app runs on the server, unless the plan has `--skip backups` |
 | `APP_NOT_FOUND` | PaaSOut didn't deploy that app on that server | `paasout servers inspect <server>` lists the apps there |
+| `BAD_APP` | That isn't an app name: it's empty, or has a slash, a dot or a space | Pass the app's name as `paasout servers inspect <server>` lists it |
+| `CANT_REMOVE` | The app runs on a runtime this PaaSOut can't remove apps from | Update PaaSOut. Every built-in runtime supports `remove` |
+| `REMOVE_FAILED` | A removal step failed on the server | Fix the cause the message shows, then run `paasout remove` again. It's safe to repeat, and the approval holds until it succeeds |
 | `SERVER_EXISTS` | `servers add` with a name that points at another host | Choose another name, or pass `--replace` if the name really is that host now |
 
 ## Problems without an error code
