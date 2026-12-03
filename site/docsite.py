@@ -644,12 +644,12 @@ def gotcha_rules(rules, conv):
 # ---------- Docs home ----------
 
 def install_tabs():
-    tabs = [("curl", "Script", "curl -fsSL https://PaaSOut.com/install.sh | sh", "macOS and Linux"),
-            ("brew", "Homebrew", "brew install hillelcoren/tap/paasout", "macOS and Linux"),
-            ("go", "Go", "go install github.com/hillelcoren/paasout/cmd/paasout@latest", "Go 1.22 or later")]
-    radios = "".join('<input type="radio" name="inst" id="i-%s"%s>' % (k, " checked" if i == 0 else "") for i, (k, *_r) in enumerate(tabs))
-    labels = "".join('<label for="i-%s">%s</label>' % (k, esc(l)) for k, l, _c, _n in tabs)
-    panels = "".join('<div class="panel p-%s">%s</div>' % (k, terminal([c], "inst-" + k)) for k, _l, c, _n in tabs)
+    tabs = [("curl", "Script", "curl -fsSL https://PaaSOut.com/install.sh | sh"),
+            ("brew", "Homebrew", "brew install hillelcoren/tap/paasout"),
+            ("go", "Go", "go install github.com/hillelcoren/paasout/cmd/paasout@latest")]
+    radios = "".join('<input type="radio" name="inst" id="i-%s"%s>' % (k, " checked" if i == 0 else "") for i, (k, _l, _c) in enumerate(tabs))
+    labels = "".join('<label for="i-%s">%s</label>' % (k, esc(l)) for k, l, _c in tabs)
+    panels = "".join('<div class="panel p-%s">%s</div>' % (k, terminal([c], "inst-" + k)) for k, _l, c in tabs)
     bar = ('<div class="term-bar"><span class="dots" aria-hidden="true"><i></i><i></i><i></i></span>%s'
            '<button type="button" class="copy" data-copy-tab hidden>Copy</button></div>') % labels
     return ('<div class="tabs" role="group" aria-label="Install PaaSOut">%s%s%s<pre class="after"><code><span class="ln cm"># then check it, and take a read-only look at your app</span><span class="ln pr">paasout version</span><span class="ln pr">paasout analyze .do/app.yaml</span><span class="ln pr">paasout docs getting-started</span></code></pre></div>'
