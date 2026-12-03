@@ -489,13 +489,14 @@ Next: a person approves it, then <span style="color:var(--acc)">paasout apply</s
       <a href="Migration-Guide.dc.html">Railway to Vultr</a>
     </nav>
     <div style="display:grid;gap:8px;align-content:start">
-      <div style="font-weight:700">Partners</div>
+      <div style="font-weight:700">Server providers</div>
       <div style="display:flex;flex-wrap:wrap;gap:6px 14px">
-        <sc-for list="{{ partnerLinks }}" as="l" hint-placeholder-count="6"><a href="{{ l.url }}" rel="sponsored noopener">{{ l.name }}</a></sc-for>
+        <sc-for list="{{ providerLinks }}" as="l" hint-placeholder-count="6"><a href="{{ l.url }}" rel="sponsored nofollow noopener">{{ l.name }}</a></sc-for>
       </div>
       <p style="margin:0;font-size:13px;color:var(--mut)">Some provider links are affiliate links; they never change our recommendation.</p>
     </div>
   </div>
+  <p style="max-width:1200px;margin:clamp(28px,4vw,40px) auto 0;padding-top:18px;border-top:1px solid var(--line);font-size:13px;line-height:1.5;color:var(--mut);text-wrap:pretty">Product names and logos are trademarks of their owners. PaaSOut is an independent open-source project, not affiliated with or endorsed by them.</p>
 </footer>
 </x-dc>
 <script type="text/x-dc" data-dc-script>
@@ -615,7 +616,7 @@ class Component extends DCLogic {
         const c = this.calc(), used = s.web * s.webSize + s.workers * s.workerSize;
         this.setState({ mode: 'bill', bill: c.current > 0 ? String(Math.round(c.current)) : s.bill, ram: RAM.find(x => x >= used) || RAM[RAM.length - 1] });
       },
-      platforms: [], providerOptions: [], sizeOptions: [], partnerLinks: [], rows: [],
+      platforms: [], providerOptions: [], sizeOptions: [], providerLinks: [], rows: [],
       ramOptions: RAM.map(x => ({ value: x, label: gbl(x) })),
       heroLead: 'A typical small App\u00a0Platform app saves', heroCompare: '',
       bigText: '–', bigSub: 'Loading prices', scenarioText: '',
@@ -635,7 +636,7 @@ class Component extends DCLogic {
     return Object.assign(v, {
       platforms: p.platforms.map(x => { const a = x.id === c.plat.id; return { short: x.short, pressed: a, select: () => this.setState({ from: x.id }), bg: a ? 'var(--acc)' : 'transparent', fg: a ? 'var(--on-acc)' : 'var(--band-ink)', border: a ? 'var(--acc)' : 'var(--band-line)' }; }),
       providerOptions: p.providers.map(x => ({ id: x.id, name: x.name })),
-      partnerLinks: p.providers.filter(x => x.url).map(x => ({ name: x.name, url: x.url })),
+      providerLinks: p.providers.filter(x => x.url).map(x => ({ name: x.name, url: x.url })),
       sizeOptions: c.plat.sizes.map(x => ({ value: x.ram_mb, label: gbl(x.ram_mb) })),
       billOnly: c.billOnly, showModeToggle: !c.billOnly, isServices: svc, isBill: !svc,
       svcBg: svc ? on : 'transparent', svcFg: svc ? onFg : on, billBg: svc ? 'transparent' : on, billFg: svc ? on : onFg,
