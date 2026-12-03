@@ -11,6 +11,7 @@ import (
 	_ "github.com/hillelcoren/paasout/internal/providers/vultr"
 	_ "github.com/hillelcoren/paasout/internal/runtimes/compose"
 	_ "github.com/hillelcoren/paasout/internal/runtimes/coolify"
+	_ "github.com/hillelcoren/paasout/internal/runtimes/dokku"
 	_ "github.com/hillelcoren/paasout/internal/runtimes/dokploy"
 	_ "github.com/hillelcoren/paasout/internal/sources/compose"
 	_ "github.com/hillelcoren/paasout/internal/sources/digitalocean"
