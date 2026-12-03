@@ -296,7 +296,16 @@ func (g *gen) plan() error {
 	return nil
 }
 
-func (g *gen) note(format string, a ...any) { g.notes = append(g.notes, fmt.Sprintf(format, a...)) }
+// note records something that isn't carried over (once, however often it's found).
+func (g *gen) note(format string, a ...any) {
+	msg := fmt.Sprintf(format, a...)
+	for _, n := range g.notes {
+		if n == msg {
+			return
+		}
+	}
+	g.notes = append(g.notes, msg)
+}
 
 func sameSource(a, b model.Build) bool {
 	if a.Image != nil || b.Image != nil {
@@ -387,7 +396,7 @@ func (g *gen) envSources() []model.EnvVar {
 		for _, e := range c.Env {
 			if prev, ok := seen[e.Key]; ok {
 				if g.app.Component(prev) != nil && !sameEnv(g.app.Component(prev).Env, e) {
-					g.noteOnce("env:"+e.Key, "%s is set differently on %s and %s; a Dokku app has one environment, so %s's value is used.", e.Key, prev, c.Name, prev)
+					g.note("%s is set differently on %s and %s; a Dokku app has one environment, so %s's value is used.", e.Key, prev, c.Name, prev)
 				}
 				continue
 			}
@@ -410,17 +419,6 @@ func sameEnv(list []model.EnvVar, e model.EnvVar) bool {
 		}
 	}
 	return false
-}
-
-func (g *gen) noteOnce(key, format string, a ...any) {
-	msg := fmt.Sprintf(format, a...)
-	for _, n := range g.notes {
-		if n == msg {
-			return
-		}
-	}
-	_ = key
-	g.notes = append(g.notes, msg)
 }
 
 // deployed is the main component first, then the other components in the app.
