@@ -760,13 +760,22 @@ func (dp *deployer) deployAll(ctx context.Context) error {
 	}
 	sort.SliceStable(order, func(i, j int) bool { return hosts[order[i].Name] && !hosts[order[j].Name] })
 	for _, a := range order {
+		// The service's containers before the deploy: the hooks must run in a new one.
+		var before []string
+		if hosts[a.Name] {
+			out, err := selfhosted.Capture(ctx, dp.d.Server, "docker ps -aq --no-trunc --filter label=com.docker.swarm.service.name="+selfhosted.Shq(dp.apps[a.Name].AppName)+"\n")
+			if err != nil {
+				return fail("listing %s's containers: %v", a.Name, err)
+			}
+			before = strings.Fields(out)
+		}
 		if err := dp.deployOne(ctx, a); err != nil {
 			return err
 		}
 		for _, trig := range []model.JobTrigger{model.TriggerPreDeploy, model.TriggerPostDeploy} {
 			for _, h := range dp.spec.Hooks {
 				if h.RunsIn == a.Name && h.Trigger == trig {
-					if err := dp.hook(ctx, h); err != nil {
+					if err := dp.hook(ctx, h, before); err != nil {
 						return err
 					}
 				}
@@ -819,16 +828,25 @@ func (dp *deployer) deployOne(ctx context.Context, a *selfhosted.Application) er
 	return nil
 }
 
-// hook runs a deploy job inside the application's new container.
-func (dp *deployer) hook(ctx context.Context, h selfhosted.Hook) error {
+// hook runs a deploy job inside the application's new container. Dokploy reports a deploy done
+// once it has updated the Swarm service, before the rollout: until then the running container
+// is the old version's, so the job waits for one that wasn't there before the deploy.
+func (dp *deployer) hook(ctx context.Context, h selfhosted.Hook, before []string) error {
 	x := dp.apps[h.RunsIn]
 	dp.progress("deploy", "running %s job %s in %s", strings.ReplaceAll(string(h.Trigger), "_", "-"), h.Component, h.RunsIn)
 	script := fmt.Sprintf(`set -e
+old=%[3]s
 c=""
-for i in $(seq 1 30); do c=$(docker ps -q --filter label=com.docker.swarm.service.name=%[1]s | head -1); [ -n "$c" ] && break; sleep 2; done
-[ -n "$c" ] || { echo "no running container for %[1]s"; exit 1; }
+for i in $(seq 1 90); do
+  for x in $(docker ps -q --no-trunc --filter label=com.docker.swarm.service.name=%[1]s); do
+    case "$old" in *" $x "*) ;; *) c=$x; break;; esac
+  done
+  [ -n "$c" ] && break
+  sleep 2
+done
+[ -n "$c" ] || { echo "no container of %[1]s's new version is running"; exit 1; }
 docker exec "$c" sh -c %[2]s </dev/null
-`, selfhosted.Shq(x.AppName), selfhosted.Shq(h.Command))
+`, selfhosted.Shq(x.AppName), selfhosted.Shq(h.Command), selfhosted.Shq(" "+strings.Join(before, " ")+" "))
 	if err := dp.d.Server.Run(ctx, script, dp.out); err != nil {
 		return failHint("read the job's output above; the new version is running, so fix and apply again", "job %s failed in %s: %v", h.Component, h.RunsIn, err)
 	}
