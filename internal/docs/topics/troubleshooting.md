@@ -71,7 +71,7 @@ them, then plan again.
 | `NEEDS_TERMINAL` | `approve` ran where nobody can answer | Run it in a terminal, or pass `--yes` if you are the person approving |
 | `DECLINED` | You answered no | Nothing changed. Run the command again when you're ready |
 | `PORT_IN_USE` | `paasout ui --port N` couldn't listen on 127.0.0.1:N | Choose another `--port`, or leave it out for a random free one |
-| `DEMO_ONLY` | `paasout ui --demo` was asked to plan for an existing server, which the demo has none of | Choose "A new server" in the demo, or run `paasout ui` without `--demo` |
+| `DEMO_ONLY` | The demo (`paasout ui --demo`) plans only a new Hetzner or DigitalOcean server: it has no real server to inspect, and no other provider's prices | Choose "A new server" at Hetzner or DigitalOcean in the demo, or run `paasout ui` without `--demo` |
 
 ## Applying
 
