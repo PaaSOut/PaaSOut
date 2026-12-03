@@ -373,10 +373,41 @@ func (a *App) EffectiveEnv(c *Component) []EnvVar {
 	return out
 }
 
-// TotalMemoryMB sums memory over every long-running instance (services, workers, static
-// sites count 0 since a static file server is tiny).
-func (a *App) TotalMemoryMB() int {
+// DatabaseMemoryMB is the RAM PaaSOut allows for a database of this engine running on the
+// server, when sizing it (no runtime caps a database's memory: this is a typical small
+// working set, not a limit). Unknown engines get none.
+func DatabaseMemoryMB(e Engine) int {
+	switch e {
+	case EnginePostgres, EngineMongo:
+		return 512
+	case EngineMySQL:
+		return 768
+	case EngineRedis, EngineValkey:
+		return 128
+	}
+	return 0
+}
+
+// OnServer reports whether the database runs on the server after the move: moved there
+// (--databases move) or a dev database recreated there. Attached and kept ones stay put.
+func (d Database) OnServer() bool { return !d.Kept && (d.Moved || !d.Managed) }
+
+// DatabasesMemoryMB is the RAM allowed for the databases that run on the server.
+func (a *App) DatabasesMemoryMB() int {
 	total := 0
+	for _, d := range a.Databases {
+		if d.OnServer() {
+			total += DatabaseMemoryMB(d.Engine)
+		}
+	}
+	return total
+}
+
+// TotalMemoryMB sums memory over every long-running instance (services, workers, static
+// sites count 0 since a static file server is tiny), plus DatabasesMemoryMB for the databases
+// that run on the server.
+func (a *App) TotalMemoryMB() int {
+	total := a.DatabasesMemoryMB()
 	for _, c := range a.Components {
 		if c.Kind != KindService && c.Kind != KindWorker {
 			continue

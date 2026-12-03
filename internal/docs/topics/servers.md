@@ -77,7 +77,10 @@ need. `paasout targets` lists the providers. PaaSOut never prints credentials.
   2 GB (image builds want the headroom). A size not offered in the region is refused.
   `paasout targets sizes --provider hetzner --region fsn1 --memory-mb 3072` lists the sizes it
   chooses from, cheapest first, marking which fit and which it would pick (read-only; needs the
-  provider's token).
+  provider's token). The app's memory is its services and workers at their platform sizes,
+  plus an allowance for each database that runs on the server (moved with `--databases move`,
+  or a dev database recreated there): Postgres 512 MB, MySQL 768 MB, MongoDB 512 MB, Redis or
+  Valkey 128 MB. Attached and kept databases count nothing.
 - **SSH key**: your public key (`~/.ssh/id_ed25519.pub`, `id_ecdsa.pub` or `id_rsa.pub`, or
   `--ssh-key path.pub`) is added to your provider account unless it's there already.
 
@@ -165,8 +168,8 @@ Move the first app with `--new --server apps-1`, and the next ones with `--serve
 Every runtime keeps each app's `paasout.json` in `/opt/paasout/apps/<app>`, so each plan sees
 every app on the server, whatever deployed it, and checks:
 
-- **Capacity**: the memory this app reserves, plus what the other apps reserve, plus about 1 GB
-  for the system, against the server's RAM. The plan prints it
+- **Capacity**: the memory this app reserves (its databases on the server included, as above),
+  plus what the other apps reserve, plus about 1 GB for the system, against the server's RAM. The plan prints it
   (`Capacity: 1536 MB for this app + 1024 MB for acme-shop + ~1024 MB system, on 4096 MB: fits.`)
   and warns when it's tight. Containers are capped at their old platform sizes, so real use is
   often lower; watch `free -m`, or resize the server at your provider.

@@ -29,7 +29,11 @@ type Report struct {
 	MissingSecrets []string                 `json:"missing_secrets,omitempty"`
 	Gotchas        []gotchas.Finding        `json:"gotchas"`
 	Counts         map[gotchas.Severity]int `json:"counts"`
-	MemoryMB       int                      `json:"memory_mb"`
+	// MemoryMB is the RAM what moves needs: its services and workers, and DatabaseMB.
+	MemoryMB int `json:"memory_mb"`
+	// DatabaseMB is the part of MemoryMB allowed for databases that run on the server (moved,
+	// or dev databases recreated there).
+	DatabaseMB int `json:"database_memory_mb,omitempty"`
 	// SuggestedServerMB is RAM for a server running only this app (app + OS, Docker, Caddy, builds).
 	SuggestedServerMB int      `json:"suggested_server_memory_mb"`
 	Unmapped          []string `json:"unmapped,omitempty"`
@@ -98,7 +102,7 @@ func Analyze(app *model.App, name, runtime, repoDir string, envKeys, secretKeys,
 	}
 	r.Gotchas = gotchas.Check(gotchas.Input{App: app, Name: name, Runtime: runtime, RepoDir: repoDir, Skip: skip})
 	r.Counts = gotchas.Count(r.Gotchas)
-	r.MemoryMB = app.TotalMemoryMB()
+	r.MemoryMB, r.DatabaseMB = app.TotalMemoryMB(), app.DatabasesMemoryMB()
 	r.SuggestedServerMB = r.MemoryMB + ServerOverheadMB
 	return r
 }
@@ -176,12 +180,16 @@ func (r *Report) Text() string {
 			stay++
 		}
 	}
+	ram := fmt.Sprintf("~%d MB RAM", r.MemoryMB)
+	if r.DatabaseMB > 0 {
+		ram += fmt.Sprintf(" (%d MB of it for the databases on the server)", r.DatabaseMB)
+	}
 	if stay > 0 {
-		fmt.Fprintf(&b, "%s (%s, %s): %d components, %d staying on %s; what moves needs ~%d MB RAM, and a server for it alone ~%d MB.\n",
-			r.App, r.Source.Kind, r.Source.Ref, len(r.Components), stay, PlatformTitle(r.Source.Kind), r.MemoryMB, r.SuggestedServerMB)
+		fmt.Fprintf(&b, "%s (%s, %s): %d components, %d staying on %s; what moves needs %s, and a server for it alone ~%d MB.\n",
+			r.App, r.Source.Kind, r.Source.Ref, len(r.Components), stay, PlatformTitle(r.Source.Kind), ram, r.SuggestedServerMB)
 	} else {
-		fmt.Fprintf(&b, "%s (%s, %s): %d components, ~%d MB RAM; a server for it alone needs ~%d MB.\n",
-			r.App, r.Source.Kind, r.Source.Ref, len(r.Components), r.MemoryMB, r.SuggestedServerMB)
+		fmt.Fprintf(&b, "%s (%s, %s): %d components, %s; a server for it alone needs ~%d MB.\n",
+			r.App, r.Source.Kind, r.Source.Ref, len(r.Components), ram, r.SuggestedServerMB)
 	}
 	for _, c := range r.Components {
 		line := fmt.Sprintf("  - %s [%s] %s", c.Name, c.Kind, c.Build)

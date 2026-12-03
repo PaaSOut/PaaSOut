@@ -96,8 +96,10 @@ type Capacity struct {
 	OtherAppsMB int      `json:"other_apps_memory_mb"`
 	OtherApps   []string `json:"other_apps,omitempty"`
 	ThisAppMB   int      `json:"this_app_memory_mb"`
-	OverheadMB  int      `json:"overhead_mb"`
-	Fits        bool     `json:"fits"`
+	// DatabaseMB is the part of ThisAppMB allowed for the app's databases on the server.
+	DatabaseMB int  `json:"database_memory_mb,omitempty"`
+	OverheadMB int  `json:"overhead_mb"`
+	Fits       bool `json:"fits"`
 	// DiskFreeGB is the server's free disk (a new server's whole disk), when known.
 	DiskFreeGB int `json:"disk_free_gb,omitempty"`
 }
@@ -443,7 +445,7 @@ func planNewServer(ctx context.Context, p *Plan, app *model.App, r *Report, prog
 			Title:  fmt.Sprintf("Create %s server %s: %s in %s, %s", info.Title, name, size.Slug, region, price),
 			Detail: fmt.Sprintf("Ubuntu 24.04, %d MB RAM, %d vCPU, %d GB disk. First boot installs Docker, a firewall (ssh, 80, 443) and 2 GB swap%s. Reuses a PaaSOut server named %s if one exists.%s", size.MemoryMB, size.VCPUs, size.DiskGB, securityNote(in), name, vpcNote(vpc))},
 	)
-	p.Capacity = &Capacity{ServerMB: size.MemoryMB, ThisAppMB: app.TotalMemoryMB(), OverheadMB: ServerOverheadMB, DiskFreeGB: size.DiskGB}
+	p.Capacity = &Capacity{ServerMB: size.MemoryMB, ThisAppMB: app.TotalMemoryMB(), DatabaseMB: app.DatabasesMemoryMB(), OverheadMB: ServerOverheadMB, DiskFreeGB: size.DiskGB}
 	p.Capacity.Fits = p.Capacity.ThisAppMB+ServerOverheadMB <= size.MemoryMB
 	p.PreviewURL = "https://" + p.App + ".<new-server-ip>.sslip.io"
 	return nil
@@ -470,7 +472,7 @@ func planExistingServer(ctx context.Context, p *Plan, app *model.App, b *runtime
 		p.Actions = append(p.Actions, Action{ID: "install-tools", Effect: commands.EffectCreate, Title: "Install " + strings.Join(missing, ", ")})
 	}
 	// Other apps on the server: capacity and clashes, whatever runtime deployed them.
-	capa := &Capacity{ServerMB: facts.MemoryMB, ThisAppMB: app.TotalMemoryMB(), OverheadMB: ServerOverheadMB, DiskFreeGB: facts.DiskFreeGB}
+	capa := &Capacity{ServerMB: facts.MemoryMB, ThisAppMB: app.TotalMemoryMB(), DatabaseMB: app.DatabasesMemoryMB(), OverheadMB: ServerOverheadMB, DiskFreeGB: facts.DiskFreeGB}
 	mine := map[string]bool{}
 	for _, d := range b.Manifest.Domains {
 		mine[d] = true
@@ -502,7 +504,7 @@ func planExistingServer(ctx context.Context, p *Plan, app *model.App, b *runtime
 	p.Capacity = capa
 	if !capa.Fits && capa.ServerMB > 0 {
 		p.Gotchas = append(p.Gotchas, gotchas.Finding{Rule: "capacity", Severity: gotchas.Warning, Title: "The server may be too small",
-			Detail: fmt.Sprintf("Apps here reserve %d MB (%d for this one) plus ~%d MB for the system, on a %d MB server. Containers are capped at their old platform sizes, so real use is often lower.",
+			Detail: fmt.Sprintf("Apps here reserve %d MB (%d for this one, its databases on the server included) plus ~%d MB for the system, on a %d MB server. Containers are capped at their old platform sizes, so real use is often lower.",
 				capa.OtherAppsMB+capa.ThisAppMB, capa.ThisAppMB, capa.OverheadMB, capa.ServerMB),
 			Fix: "Watch `free -m` after deploy, or resize the server at your provider (then reboot)."})
 	}
@@ -632,7 +634,11 @@ func (p *Plan) Text() string {
 		if !c.Fits {
 			fit = "TIGHT"
 		}
-		fmt.Fprintf(&b, "Capacity: %d MB for this app%s + ~%d MB system, on %d MB: %s.\n", c.ThisAppMB, others, c.OverheadMB, c.ServerMB, fit)
+		this := fmt.Sprintf("%d MB for this app", c.ThisAppMB)
+		if c.DatabaseMB > 0 {
+			this += fmt.Sprintf(" (%d MB of it for its databases on the server)", c.DatabaseMB)
+		}
+		fmt.Fprintf(&b, "Capacity: %s%s + ~%d MB system, on %d MB: %s.\n", this, others, c.OverheadMB, c.ServerMB, fit)
 	}
 	if p.Target.MonthlyUSD > 0 {
 		fmt.Fprintf(&b, "New cost: $%.2f/month for the server.\n", p.Target.MonthlyUSD)
