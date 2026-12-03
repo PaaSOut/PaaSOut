@@ -81,6 +81,21 @@ func TestGitTokenStaysOutOfArgvAndOffOtherHosts(t *testing.T) {
 	}
 }
 
+// Finding: a static site's build used $GC (the commit) but GC was only set by image builds, so
+// an app whose only git build is a static site aborted under `set -u`.
+func TestStaticSiteBuildKnowsItsCommit(t *testing.T) {
+	app := &model.App{Name: "docs", Components: []model.Component{{Name: "site", Kind: model.KindStaticSite, Build: model.Build{
+		Git: &model.GitSource{URL: "https://github.com/acme/docs.git", Repo: "acme/docs", Branch: "main"}, Command: "npm run build"},
+		Env: []model.EnvVar{{Key: "RELEASE", Value: "${_self.COMMIT_HASH}", Scope: model.ScopeBuild}}}}}
+	d := file(t, genApp(t, app), "deploy.sh")
+	build := section(t, d, "fetch src/site-site", "docker run")
+	stub := `set -euo pipefail; COMMIT=""; fetch() { :; }; git() { echo 0123456789ab; }; docker() { printf 'ARGV %s\n' "$*"; echo "RELEASE=${RELEASE:-}"; }` + "\n"
+	out, err := runBash(t, stub+build)
+	if err != nil || !strings.Contains(out, "0123456789ab") {
+		t.Errorf("the site's build doesn't get its commit: %v\n%s\n--- script:\n%s", err, out, build)
+	}
+}
+
 type localServer struct{ path string }
 
 func (s localServer) Run(_ context.Context, script string, out io.Writer) error {

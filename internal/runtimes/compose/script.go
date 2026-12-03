@@ -221,6 +221,7 @@ func (g *gen) writeSiteBuild(w func(string, ...any), c *model.Component) {
 	src := path.Join(dir, c.Build.SourceDir)
 	w(`log "building static site %s"`, c.Name)
 	w("fetch %s %s %s", dir, shq(c.Build.Git.URL), shq(c.Build.Git.Branch))
+	w(`GC=$(git -C %s rev-parse --short=12 HEAD); [ -n "$COMMIT" ] || COMMIT=$GC`, dir)
 	if c.Build.Command != "" {
 		var envs []string
 		for _, e := range g.app.EffectiveEnv(c) {
