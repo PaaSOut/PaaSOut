@@ -21,6 +21,11 @@ server. Nothing changes on the old platform.
 - Its directory, `/opt/paasout/apps/<app>`.
 - Its entry in your inventory.
 
+The cron jobs go first, so no deploy on push starts while the app is being removed. A deploy
+already running (deploy on push, or `deploy.sh` run by hand) is waited for, up to 15 minutes,
+before the containers go. One that runs longer stops the removal (`DEPLOY_IN_PROGRESS`): let it
+finish, then run `remove` again.
+
 ## What stays, unless --delete-data
 
 - Its databases, still running where the runtime keeps them, with their data.

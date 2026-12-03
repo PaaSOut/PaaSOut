@@ -41,6 +41,9 @@ Nothing listens on the server, no port is opened, no webhook is set up and no ne
 
 - **One deploy at a time.** `deploy.sh` holds `deploy.lock`. A check that finds a deploy in
   progress (its own, or one you started by hand) waits for the next minute.
+- **Off means off.** Once it holds the lock, a check deploys only if its cron file is still
+  there: one already running when `paasout remove` or `--skip deploy-on-push` deleted it
+  deploys nothing.
 - **A failed commit isn't retried.** If the deploy of a commit fails, the check records it
   (`autodeploy.failed`) and doesn't try that commit again. The next push deploys. To retry the
   same commit, run `deploy.sh` yourself.

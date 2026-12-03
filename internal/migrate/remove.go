@@ -50,11 +50,12 @@ type RemoveOutcome struct {
 	DirKept bool `json:"dir_kept,omitempty"`
 }
 
-// Remove takes an app PaaSOut deployed off a server from the inventory: the runtime removes
-// its containers, routes and platform resources, then its cron files, backup job and directory
-// go and the inventory forgets it. Its data stays unless deleteData. approve is called once the
-// app is known to be there, before anything changes; an error stops it. settings are PaaSOut's
-// and the runtime's settings (COOLIFY_API_TOKEN, ...).
+// Remove takes an app PaaSOut deployed off a server from the inventory: its cron files go first
+// (scheduled jobs, deploy on push, the nightly backup job), and a deploy in progress is waited
+// for, so nothing brings the app back; then the runtime removes its containers, routes and
+// platform resources, its directory goes and the inventory forgets it. Its data stays unless
+// deleteData. approve is called once the app is known to be there, before anything changes; an
+// error stops it. settings are PaaSOut's and the runtime's settings (COOLIFY_API_TOKEN, ...).
 func Remove(ctx context.Context, e *commands.Env, server, app string, deleteData bool, settings map[string]string, approve func(Binding) error) (*RemoveOutcome, error) {
 	if app == "" || strings.ContainsAny(app, "/. ") {
 		return nil, commands.Errorf("BAD_APP", commands.ExitUsage, "", "%q isn't an app name", app)
@@ -97,6 +98,27 @@ func Remove(ctx context.Context, e *commands.Env, server, app string, deleteData
 	for _, v := range settings {
 		e.Redactor.Add(v)
 	}
+	// What PaaSOut itself set up beside the runtime that runs on its own: cron files (scheduled
+	// jobs, deploy on push, the nightly backup). Exact names only: never another app's. Then no
+	// new deploy starts (autodeploy.sh checks its cron file once it holds deploy.lock), and one in
+	// progress is waited for.
+	if err := backup.Remove(ctx, srv, app); err != nil {
+		return nil, err
+	}
+	dir := runtimes.AppDir(app)
+	if _, err := srv.Output(ctx, fmt.Sprintf("set -e\nrm -f /etc/cron.d/paasout-%s %s\n", app, compose.AutodeployCronFile(app))); err != nil {
+		return nil, commands.Errorf("REMOVE_FAILED", commands.ExitRemote, "run remove again (it's safe to repeat)", "removing %s's cron jobs on %s failed: %v", app, s.Name, err)
+	}
+	e.Progress("remove", "waiting for any deploy of %s in progress (up to %d minutes)", app, deployWait/60)
+	busy, err := srv.Output(ctx, waitForDeploy(dir))
+	if err != nil {
+		return nil, commands.Errorf("REMOVE_FAILED", commands.ExitRemote, "run remove again (it's safe to repeat)", "checking for a deploy of %s in progress on %s failed: %v", app, s.Name, err)
+	}
+	if strings.Contains(busy, "PAASOUT_DEPLOY_BUSY") {
+		return nil, commands.Errorf("DEPLOY_IN_PROGRESS", commands.ExitRemote,
+			fmt.Sprintf("let it finish (its log: %s/autodeploy.log, or the terminal running deploy.sh), then run remove again: the approval holds until it succeeds", dir),
+			"a deploy of %s on %s is still running after %d minutes, so its containers weren't removed; its cron jobs are already off, so no new deploy starts", app, s.Name, deployWait/60)
+	}
 	tail := &tailWriter{max: 30, emit: func(l string) { e.Output("remove", l) }}
 	dep := &runtimes.Deployment{Server: srv, Bundle: &runtimes.Bundle{Runtime: m.Runtime, App: app, Dir: runtimes.AppDir(app)},
 		Settings: settings, Address: s.Address, Output: tail, AddSecret: e.Redactor.Add,
@@ -110,13 +132,8 @@ func Remove(ctx context.Context, e *commands.Env, server, app string, deleteData
 	}
 	res := &RemoveOutcome{App: app, Server: s.Name, Runtime: m.Runtime, DataDeleted: deleteData, Kept: kept}
 
-	// What PaaSOut itself set up beside the runtime: cron files (scheduled jobs, deploy on push,
-	// the nightly backup) and the app's directory. Exact names only: never another app's.
-	if err := backup.Remove(ctx, srv, app); err != nil {
-		return nil, err
-	}
-	dir := runtimes.AppDir(app)
-	script := fmt.Sprintf("set -e\nrm -f /etc/cron.d/paasout-%s %s\n", app, compose.AutodeployCronFile(app))
+	// The app's directory.
+	script := "set -e\n"
 	if deleteData {
 		script += fmt.Sprintf("rm -rf %s %s\n", dir, backup.Dir(app))
 	} else {
@@ -169,6 +186,17 @@ func (o *RemoveOutcome) Text() string {
 		}
 	}
 	return b.String()
+}
+
+// deployWait is how long remove waits for a deploy in progress, in seconds (a var for tests).
+var deployWait = 15 * 60
+
+// waitForDeploy waits until no deploy of the app holds its deploy.lock (deploy.sh and deploy on
+// push take it), printing PAASOUT_DEPLOY_BUSY when one still does after deployWait. It polls
+// with flock -n, which util-linux and BusyBox flock both have.
+func waitForDeploy(dir string) string {
+	return fmt.Sprintf("cd %s 2>/dev/null || exit 0\ncommand -v flock >/dev/null 2>&1 || exit 0\nexec 9>>deploy.lock\nn=0\n", dir) +
+		fmt.Sprintf("until flock -n 9; do\n  [ \"$n\" -lt %d ] || { echo PAASOUT_DEPLOY_BUSY; exit 0; }\n  sleep 1; n=$((n + 1))\ndone\n", deployWait)
 }
 
 // keepGeneratedEnv empties an app's directory except generated.env, and removes the directory

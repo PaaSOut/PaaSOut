@@ -23,6 +23,7 @@ import (
 // volumes, its backup dumps, and whether generated.env stayed.
 type removeServer struct {
 	manifest string
+	busy     bool   // a deploy holds deploy.lock past remove's wait
 	fail     string // a Run whose script contains this fails
 	scripts  []string
 }
@@ -50,6 +51,8 @@ func (f *removeServer) Output(_ context.Context, script string) (string, error) 
 			return "PAASOUT_NO_APP\n", nil
 		}
 		return f.manifest, nil
+	case f.busy && strings.Contains(script, "deploy.lock"):
+		return "PAASOUT_DEPLOY_BUSY\n", nil
 	case strings.Contains(script, "generated.env"):
 		return "PAASOUT_KEPT_ENV=1\n", nil
 	}
@@ -213,5 +216,56 @@ func TestCronFilesNeverCollide(t *testing.T) {
 			}
 			owner[f] = app
 		}
+	}
+}
+
+// remove turns the app's cron jobs off before anything else, then waits for a deploy in progress
+// (deploy on push holds deploy.lock) before the runtime removes the containers, so a deploy can't
+// bring the app back. A deploy that outlasts the wait stops the removal, saying so.
+func TestRemoveStopsDeploysFirst(t *testing.T) {
+	setup(t)
+	f := &removeServer{manifest: `{"app":"shop","runtime":"compose"}`}
+	connect = func(string) interface {
+		runtimes.Server
+		Output(ctx context.Context, script string) (string, error)
+		WaitReachable(ctx context.Context, every time.Duration) error
+	} {
+		return f
+	}
+	_ = state.SaveServer(state.Server{Name: "apps-1", Host: "root@203.0.113.5", Address: "203.0.113.5", Provider: "ssh", Apps: []string{"shop"}})
+	e, _ := testEnv()
+	yes := func(Binding) error { return nil }
+	at := func(substr string) int {
+		for i, s := range f.scripts {
+			if strings.Contains(s, substr) {
+				return i
+			}
+		}
+		return -1
+	}
+	if _, err := Remove(context.Background(), e, "apps-1", "shop", false, nil, yes); err != nil {
+		t.Fatal(err)
+	}
+	cron, autodeploy, backups := at("rm -f /etc/cron.d/paasout-shop "), at(compose.AutodeployCronFile("shop")), at(backup.CronPath("shop"))
+	lock, down := at("deploy.lock"), at("docker compose -p")
+	if cron < 0 || autodeploy < 0 || backups < 0 || lock < 0 || down < 0 {
+		t.Fatalf("cron %d, autodeploy %d, backup %d, lock %d, down %d: %q", cron, autodeploy, backups, lock, down, f.scripts)
+	}
+	if cron > lock || autodeploy > lock || backups > lock || lock > down {
+		t.Errorf("want the cron files gone, then the deploy lock, then the containers: cron %d, autodeploy %d, backup %d, lock %d, down %d", cron, autodeploy, backups, lock, down)
+	}
+
+	f.busy, f.scripts = true, nil
+	_ = state.AddApp("apps-1", "shop")
+	_, err := Remove(context.Background(), e, "apps-1", "shop", false, nil, yes)
+	ce := commands.AsError(err)
+	if ce == nil || ce.Code != "DEPLOY_IN_PROGRESS" || !strings.Contains(ce.Message, "deploy") || !strings.Contains(ce.Hint, "remove again") {
+		t.Fatalf("a deploy outlasting the wait: %v", err)
+	}
+	if at("docker compose -p") >= 0 || at("find . -mindepth 1") >= 0 {
+		t.Errorf("removed the app while a deploy ran: %q", f.scripts)
+	}
+	if s, _ := state.FindServer("apps-1"); len(s.Apps) != 1 {
+		t.Errorf("inventory %v", s.Apps)
 	}
 }

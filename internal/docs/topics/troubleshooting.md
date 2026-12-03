@@ -115,6 +115,7 @@ More on each: `paasout docs cutover`.
 | `BAD_APP` | That isn't an app name: it's empty, has a slash, a dot or a space, or a run of hyphens. From `plan`: the app's name on its platform has a run of hyphens, which would share another app's volumes | Pass the app's name as `paasout servers inspect <server>` lists it; for `plan`, pick a name with `--name` (the hint suggests one) |
 | `CANT_REMOVE` | The app runs on a runtime this PaaSOut can't remove apps from | Update PaaSOut. Every built-in runtime supports `remove` |
 | `REMOVE_FAILED` | A removal step failed on the server | Fix the cause the message shows, then run `paasout remove` again. It's safe to repeat, and the approval holds until it succeeds |
+| `DEPLOY_IN_PROGRESS` | A deploy of the app (deploy on push, or `deploy.sh` run by hand) was still running after remove waited 15 minutes. Its cron jobs are already off; its containers weren't removed | Let the deploy finish (its log is `autodeploy.log` in the app's directory), then run `paasout remove` again. The approval holds until it succeeds |
 | `SERVER_EXISTS` | `servers add` with a name that points at another host | Choose another name, or pass `--replace` if the name really is that host now |
 
 ## Problems without an error code

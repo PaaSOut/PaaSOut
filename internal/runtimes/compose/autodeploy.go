@@ -103,6 +103,8 @@ func (g *gen) autodeployScript(srcs []pushSource) string {
 	w("# Held on fd 9 for the whole deploy (deploy.sh inherits it); works with util-linux and BusyBox flock.")
 	w("exec 9> deploy.lock")
 	w("flock -n 9 || exit 0")
+	w("# Turned off while this check ran (paasout remove, or --skip deploy-on-push): don't deploy.")
+	w("[ -f %s ] || exit 0", AutodeployCronFile(g.name))
 	w(`log "new commit:$MOVED; deploying"`)
 	w(`PAASOUT_DEPLOY_LOCKED=1 ./deploy.sh >> "$LOG" 2>&1`)
 	w("rc=$?")

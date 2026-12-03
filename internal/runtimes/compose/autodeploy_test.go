@@ -29,7 +29,10 @@ func TestAutodeployScript(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	write(filepath.Join(dir, "autodeploy.sh"), file(t, b, "autodeploy.sh"), 0o755)
+	// Its cron file, somewhere the test can delete it.
+	cronFile := filepath.Join(t.TempDir(), "paasout-cron")
+	write(cronFile, "* * * * * root autodeploy.sh\n", 0o644)
+	write(filepath.Join(dir, "autodeploy.sh"), strings.ReplaceAll(file(t, b, "autodeploy.sh"), AutodeployCronFile(b.App), cronFile), 0o755)
 	write(filepath.Join(dir, "paasout.env"), "PAASOUT_GIT_TOKEN=tok-123-secret\n", 0o600)
 	write(filepath.Join(dir, "release", "commits"), "aaaa https://github.com/acme/shop.git main\n", 0o644)
 	// deploy.sh records the commit it deployed, as the real one does, unless FAIL is set.
@@ -102,6 +105,16 @@ exec "$@"
 	}
 	if !strings.Contains(string(calls), "GIT_CONFIG_KEY_0="+runtimes.GitHubHeaderKey) || !strings.Contains(string(calls), "GIT_CONFIG_VALUE_0=Authorization: Basic "+b64) {
 		t.Errorf("the token must reach git through its environment, for github.com only:\n%s", calls)
+	}
+
+	// Once its cron file is gone (remove, or --skip deploy-on-push), a check already running
+	// doesn't deploy, even when a branch moved.
+	if err := os.Remove(cronFile); err != nil {
+		t.Fatal(err)
+	}
+	run("HEAD=eeee")
+	if deploys() != 3 {
+		t.Error("a check that outlived its cron file deployed")
 	}
 
 	// The log can't grow forever.
