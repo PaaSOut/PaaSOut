@@ -138,6 +138,10 @@ type Facts struct {
 	Markers  map[string]bool `json:"markers,omitempty"`
 	Apps     []Manifest      `json:"apps,omitempty"` // apps PaaSOut already deployed here
 	PublicIP string          `json:"public_ip,omitempty"`
+	// AutoSecurityUpdates is whether unattended-upgrades installs security updates; PasswordSSH
+	// is whether sshd accepts passwords. nil when the probe couldn't tell.
+	AutoSecurityUpdates *bool `json:"auto_security_updates,omitempty"`
+	PasswordSSH         *bool `json:"password_ssh,omitempty"`
 }
 
 // Has reports whether a marker was found.

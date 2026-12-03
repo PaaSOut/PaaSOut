@@ -221,13 +221,13 @@ func TestFindServer(t *testing.T) {
 func TestCreateAndWait(t *testing.T) {
 	f, c := testClient(t)
 	s, err := c.CreateServer(context.Background(), providers.CreateRequest{Name: "apps-3", Region: "fsn1", Size: "cx23", SSHKeyID: "222",
-		UserData: providers.CloudInit, VPC: "4711", Tags: []string{"paasout"}})
+		UserData: providers.CloudInit(true), VPC: "4711", Tags: []string{"paasout"}})
 	if err != nil || s.ID != "42" {
 		t.Fatalf("%+v %v", s, err)
 	}
 	b := f.created
 	labels, _ := b["labels"].(map[string]any)
-	if b["image"] != "ubuntu-24.04" || b["server_type"] != "cx23" || b["location"] != "fsn1" || b["user_data"] != providers.CloudInit ||
+	if b["image"] != "ubuntu-24.04" || b["server_type"] != "cx23" || b["location"] != "fsn1" || b["user_data"] != providers.CloudInit(true) ||
 		labels["paasout"] == nil || b["start_after_create"] != true {
 		t.Errorf("create body %v", b)
 	}

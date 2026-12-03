@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/hillelcoren/paasout/internal/commands"
+	"github.com/hillelcoren/paasout/internal/gotchas"
 	"github.com/hillelcoren/paasout/internal/providers/ssh"
 	"github.com/hillelcoren/paasout/internal/runtimes"
 	"github.com/hillelcoren/paasout/internal/runtimes/compose"
@@ -127,7 +128,7 @@ func init() {
 
 	commands.Register(&commands.Command{
 		Name: "servers inspect", Effect: commands.EffectRead,
-		Summary: "Inspect a server read-only: OS, RAM, disk, Docker, ports 80/443, and the apps PaaSOut deployed there",
+		Summary: "Inspect a server read-only: OS, RAM, disk, Docker, ports 80/443, security updates, password SSH, and the apps PaaSOut deployed there",
 		Input:   &serverNameIn{},
 		Run: func(ctx context.Context, e *commands.Env, raw any) (*commands.Result, error) {
 			in := raw.(*serverNameIn)
@@ -148,7 +149,14 @@ func init() {
 			sort.Strings(apps)
 			text := fmt.Sprintf("%s (%s): %s %s, %d MB RAM (%d available), %d GB disk free, Docker %s. Apps reserve %d MB: %s.",
 				s.Name, s.Host, facts.OS, facts.Arch, facts.MemoryMB, facts.MemoryFreeMB, facts.DiskFreeGB, orNone(nonEmpty(facts.Docker)), used, orNone(apps))
-			return &commands.Result{OK: true, Summary: text, Data: facts}, nil
+			findings := ssh.SecurityFindings(facts)
+			for _, f := range findings {
+				text += fmt.Sprintf("\n%s: %s. %s", f.Severity, f.Title, f.Fix)
+			}
+			return &commands.Result{OK: true, Summary: text, Data: struct {
+				*ssh.Facts
+				Findings []gotchas.Finding `json:"findings,omitempty"`
+			}{facts, findings}}, nil
 		},
 	})
 

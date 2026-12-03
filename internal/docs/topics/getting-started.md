@@ -43,6 +43,16 @@ Secret values are never in a spec: put them in an env file (KEY=VALUE lines) and
   The plan inspects it read-only first.
 - `--server NAME` alone targets a server already in your inventory (`paasout servers list`).
 
+A new server's first boot installs Docker, a firewall (ssh, 80 and 443 only) and 2 GB swap, and
+turns on two safety defaults: automatic security updates (unattended-upgrades; it never reboots
+on its own, so apps aren't restarted unexpectedly: reboot when convenient after kernel updates)
+and key-only SSH (no passwords; root keeps key login, and Lightsail's `ubuntu` user keeps its
+key). `--skip security-updates` on `plan` leaves both out.
+
+PaaSOut never changes these on a server it didn't create. `paasout servers inspect` and the plan
+for an existing server say whether security updates are automatic and whether SSH accepts
+passwords, with the commands to change each.
+
 ## Many apps on one server
 
 Move the first app with `--new --server apps-1`; move the next ones with `--server apps-1`.

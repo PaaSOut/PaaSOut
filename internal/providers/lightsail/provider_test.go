@@ -48,11 +48,12 @@ func TestSign(t *testing.T) {
 }
 
 func TestLaunchScript(t *testing.T) {
-	s, err := launchScript(providers.CloudInit, "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl")
+	s, err := launchScript(providers.CloudInit(true), "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl")
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, want := range []string{"#!/bin/bash\n", "apt-get -o DPkg::Lock::Timeout=300 update -y\n", "install -y git curl openssl ufw\n",
+	for _, want := range []string{"#!/bin/bash\n", "apt-get -o DPkg::Lock::Timeout=300 update -y\n", "install -y git curl openssl ufw unattended-upgrades\n",
+		`APT::Periodic::Unattended-Upgrade "1";\n`, "PermitRootLogin prohibit-password", "if sshd -t; then",
 		`sh -c 'curl -fsSL https://get.docker.com | sh'`, `sh -c 'ufw allow OpenSSH && ufw allow 80/tcp && ufw allow 443/tcp && ufw allow 443/udp && ufw --force enable'`,
 		`echo '\''/swapfile none swap sw 0 0'\'' >> /etc/fstab`, "docker network create paasout)'\n", "/home/ubuntu/.ssh/authorized_keys"} {
 		if !strings.Contains(s, want) {
@@ -313,7 +314,7 @@ func TestCreateAndWait(t *testing.T) {
 	f, c := testClient(t)
 	key, _ := c.EnsureSSHKey(context.Background(), "paasout-laptop", newRSA)
 	s, err := c.CreateServer(context.Background(), providers.CreateRequest{Name: "apps-3", Region: "eu-west-2a", Size: "medium_3_0",
-		SSHKeyID: key, UserData: providers.CloudInit, Tags: []string{"paasout"}})
+		SSHKeyID: key, UserData: providers.CloudInit(true), Tags: []string{"paasout"}})
 	if err != nil || s.ID != "eu-west-2/apps-3" {
 		t.Fatalf("%+v %v", s, err)
 	}
@@ -355,7 +356,7 @@ func TestCreateAndWait(t *testing.T) {
 	// An ed25519 key goes in through the launch script, with Lightsail's default key pair.
 	ed, _ := c.EnsureSSHKey(context.Background(), "paasout-laptop", edKey)
 	if _, err := c.CreateServer(context.Background(), providers.CreateRequest{Name: "apps-4", Region: "us-east-1", Size: "medium_3_0",
-		SSHKeyID: ed, UserData: providers.CloudInit}); err != nil {
+		SSHKeyID: ed, UserData: providers.CloudInit(true)}); err != nil {
 		t.Fatal(err)
 	}
 	b = f.ops("CreateInstances")[1].body

@@ -167,6 +167,24 @@ func TestFreshExistingServer(t *testing.T) {
 	if !hasRule(b2.Plan, "port-in-use") {
 		t.Error("a container on 443 must block the edge")
 	}
+	rules := func(p *Plan) string {
+		var out []string
+		for _, g := range p.Gotchas {
+			if g.Rule == "ssh-password-login" || g.Rule == "security-updates-off" {
+				out = append(out, g.Rule)
+			}
+		}
+		return strings.Join(out, ",")
+	}
+	if rules(b2.Plan) != "" {
+		t.Error("security findings when the probe couldn't tell")
+	}
+	no, yes := false, true
+	f.AutoSecurityUpdates, f.PasswordSSH = &no, &yes
+	b3, _ := BuildPlan(context.Background(), Inputs{Source: laravel, Host: "deploy@198.51.100.7"}, nil)
+	if rules(b3.Plan) != "ssh-password-login,security-updates-off" || b3.Plan.Blockers != b.Plan.Blockers {
+		t.Errorf("security findings: %+v", b3.Plan.Gotchas)
+	}
 	if b.Plan.Target.Server != "198.51.100.7" || !hasRule(b.Plan, "port-in-use") || len(b.Plan.MissingSecrets) != 4 {
 		t.Errorf("target %+v missing %v", b.Plan.Target, b.Plan.MissingSecrets)
 	}
@@ -413,6 +431,35 @@ func TestNewServerThenAddApp(t *testing.T) {
 	}
 }
 
+// A new server gets security updates and key-only SSH unless the plan skips them.
+func TestNewServerSecurityUpdates(t *testing.T) {
+	for _, skip := range []bool{false, true} {
+		t.Run(fmt.Sprint("skip=", skip), func(t *testing.T) {
+			setup(t)
+			do, api := fakeDOState(t)
+			in := Inputs{Source: laravel, New: true, Server: "apps-1", SSHKey: useFakeDO(t, api.URL), EnvFile: envFile(t, laravelEnv)}
+			if skip {
+				in.Skip = []string{SecurityUpdates}
+			}
+			b, err := BuildPlan(context.Background(), in, nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+			env, _ := testEnv()
+			if _, err := Apply(context.Background(), env, b); err != nil {
+				t.Fatal(err)
+			}
+			if strings.Contains(do.userData, "unattended-upgrades") == skip || strings.Contains(do.userData, "PasswordAuthentication no") == skip ||
+				!strings.Contains(do.userData, "get.docker.com") {
+				t.Errorf("cloud-init:\n%s", do.userData)
+			}
+			if strings.Contains(b.Plan.Actions[1].Detail, "key-only SSH") == skip {
+				t.Errorf("create-server detail: %s", b.Plan.Actions[1].Detail)
+			}
+		})
+	}
+}
+
 func useFakeDO(t *testing.T, url string) string {
 	t.Setenv("DIGITALOCEAN_TOKEN", "t")
 	getProvider = func(name string) (providers.Provider, bool) {
@@ -581,12 +628,13 @@ func TestPlanSizeNotInRegion(t *testing.T) {
 
 // doState is what the fake DigitalOcean API holds: the droplet once it's created.
 type doState struct {
-	mu      sync.Mutex
-	creates int
-	name    string
-	region  string // what the droplet reports (default: what was asked for)
-	size    string
-	memory  int
+	mu       sync.Mutex
+	creates  int
+	name     string
+	region   string // what the droplet reports (default: what was asked for)
+	size     string
+	memory   int
+	userData string
 }
 
 func (d *doState) droplet(status string) map[string]any {
@@ -636,7 +684,7 @@ func fakeDOState(t *testing.T) (*doState, *httptest.Server) {
 		}
 		d.mu.Lock()
 		d.creates++
-		d.name = req.Name
+		d.name, d.userData = req.Name, req.UserData
 		if d.region == "" {
 			d.region = req.Region
 		}

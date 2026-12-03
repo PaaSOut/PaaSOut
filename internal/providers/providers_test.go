@@ -34,3 +34,21 @@ func TestPickSize(t *testing.T) {
 		t.Errorf("picked %+v", s)
 	}
 }
+
+func TestCloudInitSecurity(t *testing.T) {
+	on, off := CloudInit(true), CloudInit(false)
+	for _, want := range []string{"packages: [git, curl, openssl, ufw, unattended-upgrades]", `APT::Periodic::Unattended-Upgrade \"1\"`,
+		`Unattended-Upgrade::Automatic-Reboot \"false\"`, "PasswordAuthentication no", "PermitRootLogin prohibit-password", "ufw --force enable"} {
+		if !strings.Contains(on, want) {
+			t.Errorf("cloud-init lacks %q", want)
+		}
+	}
+	for _, unwanted := range []string{"unattended-upgrades", "PasswordAuthentication", "sshd_config"} {
+		if strings.Contains(off, unwanted) {
+			t.Errorf("--skip security-updates still has %q", unwanted)
+		}
+	}
+	if !strings.Contains(off, "get.docker.com") || !strings.Contains(off, "ufw --force enable") {
+		t.Error("the rest of the setup must not depend on security-updates")
+	}
+}

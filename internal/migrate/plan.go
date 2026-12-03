@@ -410,7 +410,7 @@ func planNewServer(ctx context.Context, p *Plan, app *model.App, r *Report, prog
 		Action{ID: "ssh-key", Effect: commands.EffectCreate, Title: "Make sure your SSH key is on your " + info.Title + " account", Detail: keyPath + " (added only if it isn't there)"},
 		Action{ID: "create-server", Effect: commands.EffectCostsMoney,
 			Title:  fmt.Sprintf("Create %s server %s: %s in %s, %s", info.Title, name, size.Slug, region, price),
-			Detail: fmt.Sprintf("Ubuntu 24.04, %d MB RAM, %d vCPU, %d GB disk. First boot installs Docker, a firewall (ssh, 80, 443) and 2 GB swap. Reuses a PaaSOut server named %s if one exists.%s", size.MemoryMB, size.VCPUs, size.DiskGB, name, vpcNote(vpc))},
+			Detail: fmt.Sprintf("Ubuntu 24.04, %d MB RAM, %d vCPU, %d GB disk. First boot installs Docker, a firewall (ssh, 80, 443) and 2 GB swap%s. Reuses a PaaSOut server named %s if one exists.%s", size.MemoryMB, size.VCPUs, size.DiskGB, securityNote(in), name, vpcNote(vpc))},
 	)
 	p.Capacity = &Capacity{ServerMB: size.MemoryMB, ThisAppMB: app.TotalMemoryMB(), OverheadMB: ServerOverheadMB}
 	p.Capacity.Fits = p.Capacity.ThisAppMB+ServerOverheadMB <= size.MemoryMB
@@ -466,6 +466,7 @@ func planExistingServer(ctx context.Context, p *Plan, app *model.App, b *runtime
 			}
 		}
 	}
+	p.Gotchas = append(p.Gotchas, ssh.SecurityFindings(facts)...)
 	capa.Fits = capa.OtherAppsMB+capa.ThisAppMB+capa.OverheadMB <= capa.ServerMB
 	p.Capacity = capa
 	if !capa.Fits && capa.ServerMB > 0 {
@@ -491,6 +492,13 @@ func missingTools(f *runtimes.Facts) []string {
 }
 
 var uuidRe = regexp.MustCompile(`^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$`)
+
+func securityNote(in Inputs) string {
+	if in.Skipped(SecurityUpdates) {
+		return " (no automatic security updates or SSH hardening: --skip security-updates)"
+	}
+	return ", and turns on automatic security updates (no automatic reboots, so apps aren't restarted unexpectedly) and key-only SSH login"
+}
 
 func vpcNote(vpc string) string {
 	if vpc == "" {

@@ -320,6 +320,14 @@ func mergeServer(t Target) state.Server {
 	return s
 }
 
+// SecurityUpdates is the --skip name for automatic security updates and key-only SSH on a new
+// server (providers.CloudInit). Existing servers are only inspected for them, never changed.
+const SecurityUpdates = "security-updates"
+
+func init() {
+	Features[SecurityUpdates] = "automatic security updates and key-only SSH on servers PaaSOut creates"
+}
+
 func createServer(ctx context.Context, e *commands.Env, p *Plan) (host, addr string, err error) {
 	t := p.Target
 	prov, ok := getProvider(t.Provider)
@@ -354,7 +362,7 @@ func createServer(ctx context.Context, e *commands.Env, p *Plan) (host, addr str
 	} else {
 		e.Progress("create-server", "creating %s server %s (%s, %s)", info.Title, t.Server, t.Size, t.Region)
 		s, err = c.CreateServer(ctx, providers.CreateRequest{Name: t.Server, Region: t.Region, Size: t.Size,
-			SSHKeyID: keyID, UserData: providers.CloudInit, VPC: t.VPC, Tags: []string{"paasout"}})
+			SSHKeyID: keyID, UserData: providers.CloudInit(!p.Inputs.Skipped(SecurityUpdates)), VPC: t.VPC, Tags: []string{"paasout"}})
 		if err != nil {
 			return "", "", err
 		}

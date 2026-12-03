@@ -23,6 +23,9 @@ First public release.
   database where it is (even with `--databases move`); plans list what moves and what stays.
   File storage (Spaces, S3, R2) always stays, CDN included.
 - **Savings:** today's cost (App Platform prices or `--current-cost`) next to the new server's.
+- **Server security:** new servers get automatic security updates (no automatic reboots) and
+  key-only SSH (`--skip security-updates` leaves them out); existing servers are only inspected
+  for both, with the commands to fix them.
 - **Safety:** secrets never shown or logged; failed deploys roll back (compose); the old platform
   is never touched.
 - **Agents:** every command is an MCP tool (`paasout mcp`), with JSON results, next steps and

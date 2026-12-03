@@ -16,6 +16,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/hillelcoren/paasout/internal/gotchas"
 	"github.com/hillelcoren/paasout/internal/runtimes"
 )
 
@@ -156,6 +157,8 @@ p80=$(ss -ltnpH 'sport = :80' 2>/dev/null | sed -n 's/.*users:(("\([^"]*\)".*/\1
 p443=$(ss -ltnpH 'sport = :443' 2>/dev/null | sed -n 's/.*users:(("\([^"]*\)".*/\1/p' | head -1)
 echo "P80=$p80"; echo "P443=$p443"
 echo "IP=$(curl -fsS4 --max-time 5 https://ifconfig.me 2>/dev/null || hostname -I 2>/dev/null | awk '{print $1}')"
+if command -v apt-config >/dev/null; then u=0; dpkg-query -W -f='${Status}' unattended-upgrades 2>/dev/null | grep -q 'ok installed' && apt-config dump 2>/dev/null | grep -q '^APT::Periodic::Unattended-Upgrade "1"' && u=1; echo "AUTOUPDATES=$u"; fi
+echo "SSHPASSWORD=$($(command -v sshd || echo /usr/sbin/sshd) -T 2>/dev/null | awk '$1 == "passwordauthentication" {print $2}')"
 for f in /opt/paasout/apps/*/paasout.json; do [ -f "$f" ] && echo "MANIFEST=$(tr -d '\n' < "$f")"; done
 true
 `
@@ -206,6 +209,12 @@ func ParseProbe(out string) *Facts {
 			f.Port443 = v
 		case k == "IP":
 			f.PublicIP = v
+		case k == "AUTOUPDATES" && v != "":
+			on := v == "1"
+			f.AutoSecurityUpdates = &on
+		case k == "SSHPASSWORD" && (v == "yes" || v == "no"):
+			on := v == "yes"
+			f.PasswordSSH = &on
 		case k == "MANIFEST":
 			var m runtimes.Manifest
 			if json.Unmarshal([]byte(v), &m) == nil {
@@ -214,4 +223,27 @@ func ParseProbe(out string) *Facts {
 		}
 	}
 	return f
+}
+
+// SecurityFindings says whether an existing server installs security updates on its own and
+// whether its SSH accepts passwords, with the commands to fix each. PaaSOut never changes either
+// on a server it didn't create (it sets both up on the ones it creates).
+func SecurityFindings(f *Facts) []gotchas.Finding {
+	var out []gotchas.Finding
+	if f == nil {
+		return nil
+	}
+	if f.AutoSecurityUpdates != nil && !*f.AutoSecurityUpdates {
+		out = append(out, gotchas.Finding{Rule: "security-updates-off", Severity: gotchas.Info, Title: "The server doesn't install security updates on its own",
+			Detail: "unattended-upgrades isn't installed or isn't turned on. PaaSOut doesn't change it on a server it didn't create.",
+			Fix: `To turn it on (security updates only, no automatic reboots): sudo apt-get install -y unattended-upgrades && ` +
+				`printf 'APT::Periodic::Update-Package-Lists "1";\nAPT::Periodic::Unattended-Upgrade "1";\n' | sudo tee /etc/apt/apt.conf.d/20auto-upgrades`})
+	}
+	if f.PasswordSSH != nil && *f.PasswordSSH {
+		out = append(out, gotchas.Finding{Rule: "ssh-password-login", Severity: gotchas.Warning, Title: "SSH accepts password logins",
+			Detail: "Bots try passwords on every public server; key-only login stops that. PaaSOut doesn't change it on a server it didn't create.",
+			Fix: `First check you can log in with your key, then: printf 'PasswordAuthentication no\nKbdInteractiveAuthentication no\n' | sudo tee /etc/ssh/sshd_config.d/00-paasout.conf && ` +
+				`sudo sshd -t && (sudo systemctl reload ssh || sudo systemctl reload sshd)`})
+	}
+	return out
 }

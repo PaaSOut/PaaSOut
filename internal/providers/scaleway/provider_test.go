@@ -280,7 +280,7 @@ func TestFindServer(t *testing.T) {
 func TestCreateAndWait(t *testing.T) {
 	f, c := testClient(t)
 	s, err := c.CreateServer(context.Background(), providers.CreateRequest{Name: "apps-3", Region: "fr-par-1", Size: "DEV1-M", SSHKeyID: "key-2",
-		UserData: providers.CloudInit, VPC: "pn-0001", Tags: []string{"paasout"}})
+		UserData: providers.CloudInit(true), VPC: "pn-0001", Tags: []string{"paasout"}})
 	if err != nil || s.ID != "fr-par-1/"+serverID {
 		t.Fatalf("%+v %v", s, err)
 	}
@@ -293,7 +293,7 @@ func TestCreateAndWait(t *testing.T) {
 		root["volume_type"] != "sbs_volume" || root["size"] != float64(RootVolumeGB*gb) {
 		t.Errorf("create body %v", b)
 	}
-	if f.userData != providers.CloudInit || strings.Join(f.nics, ",") != "pn-0001" || strings.Join(f.actions, ",") != "poweron" {
+	if f.userData != providers.CloudInit(true) || strings.Join(f.nics, ",") != "pn-0001" || strings.Join(f.actions, ",") != "poweron" {
 		t.Errorf("user data %q, nics %v, actions %v", f.userData, f.nics, f.actions)
 	}
 	ready, err := c.WaitReady(context.Background(), s.ID)
@@ -308,7 +308,7 @@ func TestCreateAndWait(t *testing.T) {
 func TestHalfCreatedServer(t *testing.T) {
 	f, c := testClient(t)
 	f.failUserData = true
-	_, err := c.CreateServer(context.Background(), providers.CreateRequest{Name: "apps-3", Region: "fr-par-1", Size: "DEV1-M", SSHKeyID: "key-2", UserData: providers.CloudInit})
+	_, err := c.CreateServer(context.Background(), providers.CreateRequest{Name: "apps-3", Region: "fr-par-1", Size: "DEV1-M", SSHKeyID: "key-2", UserData: providers.CloudInit(true)})
 	if err == nil || len(f.deleted) != 1 || !strings.Contains(err.Error(), "deleted the Instance") {
 		t.Errorf("a failed setup must delete the Instance: %v, deleted %v", err, f.deleted)
 	}

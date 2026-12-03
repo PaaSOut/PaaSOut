@@ -175,7 +175,7 @@ func TestCreateAndWait(t *testing.T) {
 	f, c := testClient(t)
 	keyID, _ := c.EnsureSSHKey(context.Background(), "paasout-laptop", key)
 	s, err := c.CreateServer(context.Background(), providers.CreateRequest{Name: "apps-3", Region: "us-east", Size: "g6-standard-2",
-		SSHKeyID: keyID, UserData: providers.CloudInit, VPC: "123", Tags: []string{"paasout"}})
+		SSHKeyID: keyID, UserData: providers.CloudInit(true), VPC: "123", Tags: []string{"paasout"}})
 	if err != nil || s.ID != "42" {
 		t.Fatalf("%+v %v", s, err)
 	}
@@ -183,7 +183,7 @@ func TestCreateAndWait(t *testing.T) {
 	md, _ := b["metadata"].(map[string]any)
 	ud, _ := base64.StdEncoding.DecodeString(md["user_data"].(string))
 	if b["image"] != "linode/ubuntu24.04" || b["type"] != "g6-standard-2" || b["region"] != "us-east" || b["label"] != "apps-3" ||
-		string(ud) != providers.CloudInit || b["booted"] != true {
+		string(ud) != providers.CloudInit(true) || b["booted"] != true {
 		t.Errorf("create body %v", b)
 	}
 	if tags, _ := b["tags"].([]any); len(tags) != 1 || tags[0] != "paasout" {

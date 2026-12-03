@@ -185,15 +185,35 @@ func FindSize(sizes []Size, slug string) (Size, bool) {
 
 // CloudInit is every new server's first-boot setup: Docker, git/curl/openssl, a firewall that
 // lets in only ssh and web traffic, swap so builds don't run out of memory, and PaaSOut's
-// directories. The same on every provider (Ubuntu 24.04).
-const CloudInit = `#cloud-config
-package_update: true
-packages: [git, curl, openssl, ufw]
-runcmd:
-  - [sh, -c, "curl -fsSL https://get.docker.com | sh"]
+// directories. The same on every provider (Ubuntu 24.04). security adds automatic security
+// updates (unattended-upgrades, never rebooting on its own so apps aren't restarted
+// unexpectedly) and key-only SSH: the provider has already installed the key, root keeps key
+// login (prohibit-password), and a config sshd rejects is removed instead of applied.
+// Only package_update, a packages list and `[sh, -c, "..."]` runcmd items: Lightsail turns it
+// into a shell script (lightsail.launchScript).
+func CloudInit(security bool) string {
+	pkgs := "git, curl, openssl, ufw"
+	if security {
+		pkgs += ", unattended-upgrades"
+	}
+	s := "#cloud-config\npackage_update: true\npackages: [" + pkgs + "]\nruncmd:\n" + cloudInitRun
+	if security {
+		s += securityRun
+	}
+	return s
+}
+
+const cloudInitRun = `  - [sh, -c, "curl -fsSL https://get.docker.com | sh"]
   - [sh, -c, "ufw allow OpenSSH && ufw allow 80/tcp && ufw allow 443/tcp && ufw allow 443/udp && ufw --force enable"]
   - [sh, -c, "if [ ! -f /swapfile ]; then fallocate -l 2G /swapfile && chmod 600 /swapfile && mkswap /swapfile && swapon /swapfile && echo '/swapfile none swap sw 0 0' >> /etc/fstab; fi"]
   - [sh, -c, "mkdir -p /opt/paasout/apps && (docker network inspect paasout >/dev/null 2>&1 || docker network create paasout)"]
+`
+
+// securityRun turns on daily security updates without automatic reboots, and key-only SSH.
+// sshd keeps the first value it reads, so 00-paasout.conf wins over a provider's
+// 50-cloud-init.conf.
+const securityRun = `  - [sh, -c, "printf 'APT::Periodic::Update-Package-Lists \"1\";\\nAPT::Periodic::Unattended-Upgrade \"1\";\\n' > /etc/apt/apt.conf.d/20auto-upgrades && printf 'Unattended-Upgrade::Automatic-Reboot \"false\";\\n' > /etc/apt/apt.conf.d/52paasout-no-reboot && systemctl enable --now unattended-upgrades"]
+  - [sh, -c, "printf 'PasswordAuthentication no\\nKbdInteractiveAuthentication no\\nPermitRootLogin prohibit-password\\n' > /etc/ssh/sshd_config.d/00-paasout.conf && if sshd -t; then systemctl reload ssh || systemctl reload sshd || true; else rm -f /etc/ssh/sshd_config.d/00-paasout.conf; fi"]
 `
 
 // LocalPublicKey finds the user's public key (explicit path, or ~/.ssh/id_ed25519.pub,

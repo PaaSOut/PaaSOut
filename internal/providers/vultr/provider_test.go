@@ -199,13 +199,13 @@ func TestFindServer(t *testing.T) {
 func TestCreateAndWait(t *testing.T) {
 	f, c := testClient(t)
 	s, err := c.CreateServer(context.Background(), providers.CreateRequest{Name: "apps-3", Region: "ewr", Size: "vc2-2c-4gb",
-		SSHKeyID: "7a2b5c1e-0d1f-4a8b-9c3d-2e4f6a8b0c1d", UserData: providers.CloudInit, VPC: "vpc-0001", Tags: []string{"paasout"}})
+		SSHKeyID: "7a2b5c1e-0d1f-4a8b-9c3d-2e4f6a8b0c1d", UserData: providers.CloudInit(true), VPC: "vpc-0001", Tags: []string{"paasout"}})
 	if err != nil || s.ID != instanceID || s.PublicIP != "" {
 		t.Fatalf("%+v %v", s, err)
 	}
 	b := f.created
 	ud, _ := base64.StdEncoding.DecodeString(b["user_data"].(string))
-	if b["os_id"] != float64(2284) || b["plan"] != "vc2-2c-4gb" || b["region"] != "ewr" || b["label"] != "apps-3" || string(ud) != providers.CloudInit {
+	if b["os_id"] != float64(2284) || b["plan"] != "vc2-2c-4gb" || b["region"] != "ewr" || b["label"] != "apps-3" || string(ud) != providers.CloudInit(true) {
 		t.Errorf("create body %v", b)
 	}
 	if tags, _ := b["tags"].([]any); len(tags) != 1 || tags[0] != "paasout" {
