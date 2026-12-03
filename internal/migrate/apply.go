@@ -39,6 +39,13 @@ type Outcome struct {
 
 // Verify recomputes the plan from its inputs and checks it still matches.
 func Verify(ctx context.Context, p *Plan, progress func(string)) (*Built, error) {
+	if createdBy(p) {
+		// An earlier apply of this very plan created the server, then failed. Recompute the plan
+		// as the new-server plan it was (apply then reuses the server): it must still match.
+		if built, err := buildPlan(ctx, p.Inputs, progress, true); err == nil && built.Plan.PlanID == p.PlanID {
+			return built, nil
+		}
+	}
 	built, err := BuildPlan(ctx, p.Inputs, progress)
 	if err != nil {
 		return nil, err
@@ -49,6 +56,38 @@ func Verify(ctx context.Context, p *Plan, progress func(string)) (*Built, error)
 			"plan %s is out of date: it now computes as %s", p.PlanID, built.Plan.PlanID)
 	}
 	return built, nil
+}
+
+// createdBy reports whether the plan's new server is in the inventory because this plan's own
+// apply created it: same name, created by PaaSOut for this plan id, the provider, region and
+// size the plan asked for, and no app but this one on it.
+func createdBy(p *Plan) bool {
+	if !p.Target.New || !p.Inputs.New || p.PlanID == "" {
+		return false
+	}
+	s, err := state.FindServer(p.Target.Server)
+	if err != nil || s == nil || s.CreatedBy != "paasout" || s.PlanID != p.PlanID {
+		return false
+	}
+	if s.Provider != p.Target.Provider || !sameRegion(p.Target.Region, s.Region) || s.Size != p.Target.Size {
+		return false
+	}
+	for _, a := range s.Apps {
+		if a != p.App {
+			return false
+		}
+	}
+	return true
+}
+
+// sameRegion reports whether a provider's region for a server is the planned one: the same,
+// or an availability zone of it (Lightsail reports us-east-1a for us-east-1).
+func sameRegion(planned, actual string) bool {
+	if planned == actual {
+		return true
+	}
+	n := len(planned)
+	return n > 0 && len(actual) == n+1 && strings.HasPrefix(actual, planned) && actual[n] >= 'a' && actual[n] <= 'z'
 }
 
 // server hook (overridable in tests).
@@ -329,7 +368,7 @@ func createServer(ctx context.Context, e *commands.Env, p *Plan) (host, addr str
 	}
 	host = user + "@" + addr
 	if err := state.SaveServer(state.Server{Name: t.Server, Host: host, Address: addr, Provider: info.Name,
-		ID: s.ID, Region: t.Region, Size: t.Size, MemoryMB: t.MemoryMB, CreatedBy: "paasout"}); err != nil {
+		ID: s.ID, Region: t.Region, Size: t.Size, MemoryMB: t.MemoryMB, CreatedBy: "paasout", PlanID: p.PlanID}); err != nil {
 		return "", "", err
 	}
 	e.Progress("create-server", "server is up at %s; waiting for ssh and first-boot setup", addr)

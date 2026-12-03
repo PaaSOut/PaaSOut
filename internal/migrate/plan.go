@@ -140,6 +140,12 @@ var (
 // BuildPlan computes a plan. It only reads: the source, the env file's keys, the server
 // (read-only probe) or the provider's sizes.
 func BuildPlan(ctx context.Context, in Inputs, progress func(string)) (*Built, error) {
+	return buildPlan(ctx, in, progress, false)
+}
+
+// buildPlan is BuildPlan; forceNew plans --new as a new server even though PaaSOut's server of
+// that name is in the inventory (see Verify).
+func buildPlan(ctx context.Context, in Inputs, progress func(string), forceNew bool) (*Built, error) {
 	if progress == nil {
 		progress = func(string) {}
 	}
@@ -193,7 +199,7 @@ func BuildPlan(ctx context.Context, in Inputs, progress func(string)) (*Built, e
 		sum := sha256.Sum256(f.Content)
 		p.Files = append(p.Files, FileRef{Path: f.Path, SHA256: hex.EncodeToString(sum[:]), Bytes: len(f.Content)})
 	}
-	if err := resolveTarget(ctx, p, app, bundle, report, progress); err != nil {
+	if err := resolveTarget(ctx, p, app, bundle, report, progress, forceNew); err != nil {
 		return nil, err
 	}
 	settings := map[string]bool{}
@@ -250,7 +256,7 @@ func sortFindings(fs []gotchas.Finding) {
 	sort.SliceStable(fs, func(i, j int) bool { return rank[fs[i].Severity] < rank[fs[j].Severity] })
 }
 
-func resolveTarget(ctx context.Context, p *Plan, app *model.App, b *runtimes.Bundle, r *Report, progress func(string)) error {
+func resolveTarget(ctx context.Context, p *Plan, app *model.App, b *runtimes.Bundle, r *Report, progress func(string), forceNew bool) error {
 	in := p.Inputs
 	var existing *state.Server
 	var err error
@@ -262,6 +268,9 @@ func resolveTarget(ctx context.Context, p *Plan, app *model.App, b *runtimes.Bun
 		existing, _ = state.FindServerByHost(in.Host)
 	}
 	switch {
+	case in.New && existing != nil && existing.CreatedBy == "paasout" && forceNew:
+		// Verify, for the plan whose own apply created it: recompute the new-server plan.
+		return planNewServer(ctx, p, app, r, progress)
 	case in.New && existing != nil && existing.CreatedBy == "paasout":
 		// PaaSOut already created it (e.g. an earlier apply): plan it as the existing server it
 		// is, so every check (other apps, capacity, clashes) runs against what's really there.

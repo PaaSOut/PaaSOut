@@ -36,6 +36,7 @@ type Server struct {
 	Size      string    `json:"size,omitempty"`
 	MemoryMB  int       `json:"memory_mb,omitempty"`
 	CreatedBy string    `json:"created_by,omitempty"` // "paasout" when PaaSOut created it
+	PlanID    string    `json:"plan_id,omitempty"`    // the plan whose apply created it
 	Apps      []string  `json:"apps,omitempty"`
 	AddedAt   time.Time `json:"added_at"`
 }

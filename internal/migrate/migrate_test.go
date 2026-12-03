@@ -413,6 +413,107 @@ func TestNewServerThenAddApp(t *testing.T) {
 	}
 }
 
+func useFakeDO(t *testing.T, url string) string {
+	t.Setenv("DIGITALOCEAN_TOKEN", "t")
+	getProvider = func(name string) (providers.Provider, bool) {
+		if name == "digitalocean" {
+			return digitalocean.Provider{BaseURL: url}, true
+		}
+		return providers.Get(name)
+	}
+	t.Cleanup(func() { getProvider = providers.Get })
+	key := filepath.Join(t.TempDir(), "id.pub")
+	_ = os.WriteFile(key, []byte("ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl me@laptop\n"), 0o600)
+	return key
+}
+
+// The first apply of a --new plan creates the server, then fails (say, the build). Re-running
+// apply on the same approved plan must work, as its hints promise, and reuse that server.
+func TestRetryNewServerApplyAfterFailure(t *testing.T) {
+	servers, facts := setup(t)
+	do, api := fakeDOState(t)
+	key := useFakeDO(t, api.URL)
+	in := Inputs{Source: laravel, New: true, Server: "apps-1", SSHKey: key, EnvFile: envFile(t, laravelEnv)}
+	b, err := BuildPlan(context.Background(), in, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	p := b.Plan
+	other, err := BuildPlan(context.Background(), Inputs{Source: node, New: true, Server: "apps-1", Region: "nyc1", SSHKey: key}, nil)
+	if err != nil || !other.Plan.Target.New {
+		t.Fatal(err)
+	}
+	// The same app, server name and size, but another plan (no env file).
+	sibling, err := BuildPlan(context.Background(), Inputs{Source: laravel, New: true, Server: "apps-1", SSHKey: key}, nil)
+	if err != nil || sibling.Plan.PlanID == p.PlanID || sibling.Plan.Target.Size != p.Target.Size {
+		t.Fatal("want a sibling plan of the same size", err)
+	}
+	connect("root@192.0.2.10")
+	servers["root@192.0.2.10"].fail = "deploy.sh"
+	env, _ := testEnv()
+	if _, err := Apply(context.Background(), env, b); err == nil {
+		t.Fatal("the deploy was meant to fail")
+	}
+	facts["root@192.0.2.10"] = readyFacts(4096) // the server is up now, and reachable
+
+	again, err := Verify(context.Background(), p, nil)
+	if err != nil {
+		t.Fatalf("re-running apply on the approved plan: %v", err)
+	}
+	if again.Plan.PlanID != p.PlanID || !again.Plan.Target.New {
+		t.Fatalf("verified as %s (new=%v), want the approved %s", again.Plan.PlanID, again.Plan.Target.New, p.PlanID)
+	}
+	servers["root@192.0.2.10"].fail = ""
+	if _, err := Apply(context.Background(), env, again); err != nil {
+		t.Fatal(err)
+	}
+	do.mu.Lock()
+	creates := do.creates
+	do.mu.Unlock()
+	if creates != 1 {
+		t.Errorf("created %d servers, want 1 (the retry reuses it)", creates)
+	}
+
+	// Only the plan that created the server gets this: another app's --new plan for the same
+	// name, made before the server existed, doesn't verify as a new server.
+	if _, err := Verify(context.Background(), other.Plan, nil); err == nil || commands.AsError(err).Code != "PLAN_STALE" {
+		t.Errorf("a new-server plan that didn't create apps-1 verified: %v", err)
+	}
+	if _, err := Verify(context.Background(), sibling.Plan, nil); err == nil || commands.AsError(err).Code != "PLAN_STALE" {
+		t.Errorf("another plan for the same app and size verified as the server's creator: %v", err)
+	}
+	// Nor once another app has been put on it.
+	_ = state.AddApp("apps-1", "acme-blog")
+	if _, err := Verify(context.Background(), p, nil); err == nil || commands.AsError(err).Code != "PLAN_STALE" {
+		t.Errorf("verified as a new server although another app is on it now: %v", err)
+	}
+}
+
+// Nor if the server in the inventory isn't the size the plan created.
+func TestRetryNewServerRefusesAnotherServer(t *testing.T) {
+	servers, facts := setup(t)
+	_, api := fakeDOState(t)
+	key := useFakeDO(t, api.URL)
+	b, err := BuildPlan(context.Background(), Inputs{Source: laravel, New: true, Server: "apps-1", SSHKey: key, EnvFile: envFile(t, laravelEnv)}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	connect("root@192.0.2.10")
+	servers["root@192.0.2.10"].fail = "deploy.sh"
+	env, _ := testEnv()
+	_, _ = Apply(context.Background(), env, b)
+	facts["root@192.0.2.10"] = readyFacts(4096)
+	s, _ := state.FindServer("apps-1")
+	if s == nil {
+		t.Fatal("the server wasn't saved")
+	}
+	s.Size = "s-4vcpu-8gb"
+	_ = state.SaveServer(*s)
+	if _, err := Verify(context.Background(), b.Plan, nil); err == nil || commands.AsError(err).Code != "PLAN_STALE" {
+		t.Errorf("verified against a server of another size: %v", err)
+	}
+}
+
 // A --size the provider doesn't offer in the plan's region must fail planning, not apply.
 func TestPlanSizeNotInRegion(t *testing.T) {
 	setup(t)
@@ -439,8 +540,36 @@ func TestPlanSizeNotInRegion(t *testing.T) {
 	}
 }
 
+// doState is what the fake DigitalOcean API holds: the droplet once it's created.
+type doState struct {
+	mu      sync.Mutex
+	creates int
+	name    string
+	region  string // what the droplet reports (default: what was asked for)
+	size    string
+	memory  int
+}
+
+func (d *doState) droplet(status string) map[string]any {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	return map[string]any{"id": 42, "name": d.name, "status": status, "region": map[string]any{"slug": d.region}, "size_slug": d.size, "memory": d.memory,
+		"networks": map[string]any{"v4": []map[string]string{{"ip_address": "10.0.0.2", "type": "private"}, {"ip_address": "192.0.2.10", "type": "public"}}}}
+}
+
+func (d *doState) created() bool {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	return d.creates > 0
+}
+
 func fakeDO(t *testing.T) *httptest.Server {
-	created := false
+	_, s := fakeDOState(t)
+	return s
+}
+
+func fakeDOState(t *testing.T) (*doState, *httptest.Server) {
+	d := &doState{}
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /v2/sizes", func(w http.ResponseWriter, r *http.Request) {
 		json.NewEncoder(w).Encode(map[string]any{"sizes": []map[string]any{
@@ -454,7 +583,11 @@ func fakeDO(t *testing.T) *httptest.Server {
 		json.NewEncoder(w).Encode(map[string]any{"ssh_key": map[string]any{"id": 7}})
 	})
 	mux.HandleFunc("GET /v2/droplets", func(w http.ResponseWriter, r *http.Request) {
-		json.NewEncoder(w).Encode(map[string]any{"droplets": []any{}})
+		list := []any{}
+		if d.created() {
+			list = append(list, d.droplet("active"))
+		}
+		json.NewEncoder(w).Encode(map[string]any{"droplets": list})
 	})
 	mux.HandleFunc("POST /v2/droplets", func(w http.ResponseWriter, r *http.Request) {
 		var req digitalocean.CreateRequest
@@ -462,20 +595,31 @@ func fakeDO(t *testing.T) *httptest.Server {
 		if req.Size != "s-2vcpu-4gb" || req.SSHKeys[0] != 7 || !strings.Contains(req.UserData, "get.docker.com") || req.Tags[0] != "paasout" {
 			t.Errorf("create request %+v", req)
 		}
-		created = true
-		json.NewEncoder(w).Encode(map[string]any{"droplet": map[string]any{"id": 42, "name": req.Name, "status": "new"}})
+		d.mu.Lock()
+		d.creates++
+		d.name = req.Name
+		if d.region == "" {
+			d.region = req.Region
+		}
+		if d.size == "" {
+			d.size = req.Size
+		}
+		if d.memory == 0 {
+			d.memory = 4096
+		}
+		d.mu.Unlock()
+		json.NewEncoder(w).Encode(map[string]any{"droplet": d.droplet("new")})
 	})
 	mux.HandleFunc("GET /v2/droplets/42", func(w http.ResponseWriter, r *http.Request) {
-		if !created {
+		if !d.created() {
 			w.WriteHeader(404)
 			return
 		}
-		json.NewEncoder(w).Encode(map[string]any{"droplet": map[string]any{"id": 42, "status": "active",
-			"networks": map[string]any{"v4": []map[string]string{{"ip_address": "10.0.0.2", "type": "private"}, {"ip_address": "192.0.2.10", "type": "public"}}}}})
+		json.NewEncoder(w).Encode(map[string]any{"droplet": d.droplet("active")})
 	})
 	s := httptest.NewServer(mux)
 	t.Cleanup(s.Close)
-	return s
+	return d, s
 }
 
 func actionIDs(p *Plan) string {
