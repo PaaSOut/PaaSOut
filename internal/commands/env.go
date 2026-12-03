@@ -14,6 +14,10 @@ type Interface string
 const (
 	ViaCLI Interface = "cli"
 	ViaMCP Interface = "mcp"
+	// ViaUI is `paasout ui`, the local browser UI of a person at their own machine. As over
+	// MCP, --yes is ignored there: the person approves with the UI's approve step, which records
+	// the same approval `paasout approve` does.
+	ViaUI Interface = "ui"
 )
 
 // ApproveMode says how create/costs-money/destructive steps are approved.

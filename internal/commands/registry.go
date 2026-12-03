@@ -217,7 +217,7 @@ func (c *Command) Validate(in any, via Interface) error {
 		}
 		if v.FieldByIndex(f.Index).IsZero() {
 			name := "--" + f.Flag
-			if via == ViaMCP {
+			if via == ViaMCP || via == ViaUI {
 				name = f.Name
 			} else if f.Positional {
 				name = "<" + f.Name + ">"
