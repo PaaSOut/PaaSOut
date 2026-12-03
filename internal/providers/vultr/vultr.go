@@ -4,10 +4,11 @@
 // Plain REST, no SDK needed.
 //
 // API docs followed (Vultr API v2):
-//   - https://www.vultr.com/api/ (reference: Bearer auth, cursor pagination with per_page and
-//     meta.links.next, /v2/plans, /v2/os, /v2/ssh-keys, /v2/instances)
-//   - https://github.com/vultr/govultr (Vultr's official Go client, used to confirm field
-//     names: plan.go, os.go, ssh_key.go, instance.go, listOptions.go, meta.go)
+//   - https://www.vultr.com/api/ (the reference: Bearer auth, cursor pagination with per_page
+//     and meta.links.next, /v2/plans, /v2/os, /v2/ssh-keys, /v2/instances). It refuses
+//     automated fetches, so field names were confirmed from the source of Vultr's official Go
+//     client, https://github.com/vultr/govultr: plan.go, os.go, ssh_key.go, instance.go,
+//     listOptions.go, meta.go.
 package vultr
 
 import (
