@@ -33,3 +33,4 @@ First public release.
   is never touched.
 - **Agents:** every command is an MCP tool (`paasout mcp`), with JSON results, next steps and
   structured errors.
+- **Install:** the install script, `brew install hillelcoren/tap/paasout`, or `go install`.

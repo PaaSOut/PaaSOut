@@ -97,6 +97,7 @@ the server with `--approve=auto`.
 
 ```sh
 curl -fsSL https://paasout.com/install.sh | sh
+# or: brew install hillelcoren/tap/paasout
 # or: go install github.com/hillelcoren/paasout/cmd/paasout@latest
 ```
 
