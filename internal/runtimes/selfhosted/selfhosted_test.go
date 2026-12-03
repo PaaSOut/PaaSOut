@@ -114,3 +114,26 @@ func (r *recorder) Run(ctx context.Context, script string, out io.Writer) error 
 	r.script.WriteString(script)
 	return r.Server.Run(ctx, script, out)
 }
+
+func TestImageVersion(t *testing.T) {
+	for _, c := range []struct {
+		engine      model.Engine
+		image, want string
+	}{
+		{model.EnginePostgres, "postgres:16-alpine", "16"},
+		{model.EnginePostgres, "postgres:17.2", "17"},
+		{model.EnginePostgres, "17.6", "17"},
+		{model.EnginePostgres, "postgis/postgis:16-3.4", "16"},
+		{model.EnginePostgres, "postgres:latest", ""},
+		{model.EnginePostgres, "postgres", ""},
+		{model.EnginePostgres, "registry.example.com:5000/postgres", ""},
+		{model.EngineMySQL, "mysql:8.4.3", "8.4"},
+		{model.EngineMySQL, "mysql:8", "8"},
+		{model.EngineMySQL, "mysql:9.1-oracle", "9.1"},
+		{model.EngineMySQL, "mysql:8.4@sha256:abc", "8.4"},
+	} {
+		if got := ImageVersion(c.engine, c.image); got != c.want {
+			t.Errorf("%s %s: %q, want %q", c.engine, c.image, got, c.want)
+		}
+	}
+}
