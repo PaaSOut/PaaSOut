@@ -55,10 +55,6 @@ func genApp(t *testing.T, app *model.App) *runtimes.Bundle {
 	return b
 }
 
-func gitBuild() model.Build {
-	return model.Build{Git: &model.GitSource{URL: "https://github.com/acme/site.git", Repo: "acme/site", Branch: "main"}, Dockerfile: "Dockerfile"}
-}
-
 // Finding: deploy.sh wrote the app's Caddyfile in place before `caddy reload`, and after
 // promoting the release: routes Caddy rejects stayed on disk (breaking every later reload or
 // restart of the shared edge) and the release was already current.
@@ -208,6 +204,34 @@ func TestStopLeavesEveryDatabaseRunning(t *testing.T) {
 		if strings.TrimSpace(string(calls)) != tc.want {
 			t.Errorf("%s: ran %q, want %q", tc.name, strings.TrimSpace(string(calls)), tc.want)
 		}
+	}
+}
+
+// Finding: hostnames were <app>-<component>, so apps "blog" (component "main-web") and
+// "blog-main" (component "web") answered to the same name on the server-wide network, and
+// the edge sent one app's traffic to the other.
+func TestHostnamesDontCollideAcrossApps(t *testing.T) {
+	web := func(name string) model.Component {
+		return model.Component{Name: name, Kind: model.KindService, HTTPPort: 80, Build: model.Build{Image: &model.ImageRef{Repository: "w"}}}
+	}
+	blog := genApp(t, &model.App{Name: "blog", Components: []model.Component{web("main-web")}})
+	blogMain := genApp(t, &model.App{Name: "blog-main", Components: []model.Component{web("web")}})
+	up := func(b *runtimes.Bundle) string {
+		c := file(t, b, "Caddyfile.tmpl")
+		i := strings.Index(c, "reverse_proxy ")
+		return strings.Fields(c[i:])[1]
+	}
+	if up(blog) == up(blogMain) {
+		t.Errorf("both apps' edge routes go to %s", up(blog))
+	}
+	// Images too: one app's deploy would retag (and clean up) the other's.
+	image := func(b *runtimes.Bundle) string {
+		c := file(t, b, "compose.yml")
+		i := strings.Index(c, "image: ")
+		return strings.Fields(c[i:])[1]
+	}
+	if image(blog) == image(blogMain) {
+		t.Errorf("both apps build %s", image(blog))
 	}
 }
 

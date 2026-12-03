@@ -167,11 +167,11 @@ func TestIngressHostsAndBindings(t *testing.T) {
 	// admin.portal.example only reaches admin; every host reaches web.
 	adminBlock := caddy[strings.Index(caddy, "admin.portal.example {"):]
 	adminBlock = adminBlock[:strings.Index(adminBlock, "\n}\n")]
-	if !strings.Contains(adminBlock, "portal-admin:8000") {
+	if !strings.Contains(adminBlock, "portal--admin:8000") {
 		t.Errorf("admin host doesn't route to admin:\n%s", caddy)
 	}
 	preview := caddy[strings.Index(caddy, "portal."+IPPlaceholder+".sslip.io {"):]
-	if strings.Contains(preview, "portal-admin") || !strings.Contains(preview, "portal-web:3000") {
+	if strings.Contains(preview, "portal--admin") || !strings.Contains(preview, "portal--web:3000") {
 		t.Errorf("preview host routes wrongly:\n%s", caddy)
 	}
 	c := file(t, b, "compose.yml")
@@ -240,7 +240,7 @@ func TestHostRouteReplacesCatchAll(t *testing.T) {
 	caddy := file(t, b, "Caddyfile.tmpl")
 	api := caddy[strings.Index(caddy, "api.example.test {"):]
 	api = api[:strings.Index(api, "\n}\n")]
-	if strings.Contains(api, "multi-web") || strings.Count(api, "handle {") != 1 {
+	if strings.Contains(api, "multi--web") || strings.Count(api, "handle {") != 1 {
 		t.Errorf("the api host must only reach api:\n%s", caddy)
 	}
 }

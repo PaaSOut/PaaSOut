@@ -149,7 +149,7 @@ func (g *gen) deployScript() string {
 			if c.HealthCheck != nil && c.HealthCheck.Path != "" {
 				path = c.HealthCheck.Path
 			}
-			url := fmt.Sprintf("http://%s:%d%s", g.hostname(c.Name), c.HTTPPort, path)
+			url := fmt.Sprintf("http://%s:%d%s", g.edgeName(c.Name), c.HTTPPort, path)
 			w(`ok=""; for i in $(seq 1 30); do if docker run --rm --network %s busybox:1.36 wget -q -T 5 -S -O /dev/null %s 2>&1 | grep -q "HTTP/"; then ok=1; break; fi; sleep 2; done`, Network, shq(url))
 			w(`[ -n "$ok" ] || { docker compose logs --tail=30 %s || true; rollback "%s doesn't answer HTTP on port %d"; }`, Slug(c.Name), c.Name, c.HTTPPort)
 		}

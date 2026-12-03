@@ -205,7 +205,7 @@ func (g *gen) planGroups() {
 		key := c.Build.Key()
 		grp, ok := byKey[key]
 		if !ok {
-			grp = &group{Name: Slug(c.Name), Image: "paasout/" + g.name + "-" + Slug(c.Name), Build: c.Build,
+			grp = &group{Name: Slug(c.Name), Image: "paasout/" + scoped(g.name, c.Name), Build: c.Build,
 				Buildpack: c.Build.Git != nil && c.Build.Dockerfile == ""}
 			byKey[key] = grp
 			g.groups = append(g.groups, grp)
@@ -241,7 +241,22 @@ func (g *gen) appDomain() string {
 	return strings.TrimPrefix(g.appURL, "https://")
 }
 
+// hostname is what the app's components call a component (${x.PRIVATE_URL}): <app>-<component>,
+// on the app's own network only.
 func (g *gen) hostname(component string) string { return g.name + "-" + Slug(component) }
+
+// edgeName is a web service's name on the server-wide network, where the edge reaches it.
+func (g *gen) edgeName(component string) string { return scoped(g.name, component) }
+
+var hyphensRe = regexp.MustCompile(`-{2,}`)
+
+// scoped names a component of an app uniquely on the server (network alias, image). With a
+// single hyphen, apps "blog" (component "main-web") and "blog-main" (component "web") would
+// share blog-main-web; the component part never contains "--", so the last "--" always
+// separates the two.
+func scoped(app, component string) string {
+	return app + "--" + hyphensRe.ReplaceAllString(Slug(component), "-")
+}
 
 func (g *gen) bindCtx() bindings.Context {
 	return bindings.Context{
@@ -406,7 +421,8 @@ func (g *gen) composeFile() ([]byte, error) {
 			} // unresolved: comes from secrets.env (env_file)
 		}
 		// Every component answers to <app>-<component> on the app's own network, so
-		// ${x.PRIVATE_URL} works from workers and jobs too; web services also join the edge's network.
+		// ${x.PRIVATE_URL} works from workers and jobs too; web services also join the edge's
+		// network, as <app>--<component> (a name no other app's component can have there).
 		alias := map[string]any{"aliases": []string{g.hostname(c.Name)}}
 		s.Networks = map[string]any{"default": alias}
 		switch c.Kind {
@@ -414,7 +430,7 @@ func (g *gen) composeFile() ([]byte, error) {
 			if !hasEnvKey(env, "PORT") {
 				setEnv("PORT", strconv.Itoa(c.HTTPPort))
 			}
-			s.Networks[Network] = alias
+			s.Networks[Network] = map[string]any{"aliases": []string{g.edgeName(c.Name)}}
 			if c.Instances > 1 {
 				s.Deploy = map[string]any{"replicas": c.Instances}
 			}
@@ -528,7 +544,7 @@ func (g *gen) routes() []route {
 			if c.Kind == model.KindStaticSite {
 				rt.root = AppDir(g.name) + "/sites/" + Slug(c.Name)
 			} else {
-				rt.upstream = g.hostname(c.Name) + ":" + strconv.Itoa(c.HTTPPort)
+				rt.upstream = g.edgeName(c.Name) + ":" + strconv.Itoa(c.HTTPPort)
 			}
 			out = append(out, rt)
 		}

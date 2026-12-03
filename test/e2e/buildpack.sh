@@ -31,7 +31,7 @@ sed -e "s|github: { repo: hillelcoren/paasout, branch: main, deploy_on_push: tru
 export PAASOUT_HOME="$WORK/home" PAASOUT_SSH_OPTIONS="-p $PORT -i $WORK/key -o UserKnownHostsFile=$WORK/known_hosts"
 "$WORK/paasout" plan "$WORK/app.yaml" --host root@127.0.0.1 --server bp -o "$WORK/plan.json" >/dev/null
 "$WORK/paasout" apply "$WORK/plan.json" --yes > "$WORK/apply.out" 2>&1 || { tail -40 "$WORK/apply.out"; fail "apply"; }
-for i in $(seq 1 30); do out=$(S 'docker exec paasout-edge-caddy-1 wget -qO- http://example-node-web:8080/' 2>/dev/null || true); [ -n "$out" ] && break; sleep 2; done
+for i in $(seq 1 30); do out=$(S 'docker exec paasout-edge-caddy-1 wget -qO- http://example-node--web:8080/' 2>/dev/null || true); [ -n "$out" ] && break; sleep 2; done
 echo "$out"
 if ! echo "$out" | grep -q "hello from node on example-node: 1 visits"; then
   tail -15 "$WORK/apply.out"

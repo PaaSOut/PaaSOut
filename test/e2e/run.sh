@@ -91,7 +91,7 @@ step "check the first app on the server"
 S() { docker exec "$NAME" sh -c "$1"; }
 S 'cd /opt/paasout/apps/e2e-shop && docker compose ps --format "{{.Service}} {{.State}}"' | tee "$WORK/ps"
 grep -q "web running" "$WORK/ps" && grep -q "ticker running" "$WORK/ps" && grep -q "cache running" "$WORK/ps" || fail "containers not running"
-S 'docker exec paasout-edge-caddy-1 wget -qO- http://e2e-shop-web:8080/' | grep -q "hello from paasout" || fail "the edge can't reach the app"
+S 'docker exec paasout-edge-caddy-1 wget -qO- http://e2e-shop--web:8080/' | grep -q "hello from paasout" || fail "the edge can't reach the app"
 S 'cd /opt/paasout/apps/e2e-shop && docker compose exec -T web env' > "$WORK/env"
 grep -q "API_SECRET=very-secret-value-123" "$WORK/env" || fail "secret not in the container"
 grep -q 'GREETING=costs \$0' "$WORK/env" || fail "literal \$ mangled"
@@ -107,8 +107,8 @@ $P plan "$WORK/blog.yaml" --server e2e --env-file "$WORK/app.env" -o "$WORK/blog
 grep -q '"e2e-shop"' "$WORK/blog-plan.json" || fail "the second plan doesn't see the first app"
 grep -q '"id": "edge"' "$WORK/blog-plan.json" && fail "the edge must be set up only once"
 $P apply "$WORK/blog-plan.json" --yes --events > "$WORK/apply2.ndjson" || { tail -30 "$WORK/apply2.ndjson"; fail "apply 2"; }
-S 'docker exec paasout-edge-caddy-1 wget -qO- http://e2e-blog-web:8080/' | grep -q "hello" || fail "second app unreachable"
-S 'docker exec paasout-edge-caddy-1 wget -qO- http://e2e-shop-web:8080/' | grep -q "hello" || fail "first app broke"
+S 'docker exec paasout-edge-caddy-1 wget -qO- http://e2e-blog--web:8080/' | grep -q "hello" || fail "second app unreachable"
+S 'docker exec paasout-edge-caddy-1 wget -qO- http://e2e-shop--web:8080/' | grep -q "hello" || fail "first app broke"
 
 step "a domain clash is a blocker"
 sed 's/e2e-blog.example.test/e2e-shop.example.test/; s/name: e2e-blog/name: e2e-clash/' "$WORK/blog.yaml" > "$WORK/clash.yaml"
@@ -127,14 +127,14 @@ $P plan "$WORK/shop-broken.yaml" --server e2e --env-file "$WORK/app.env" -o "$WO
 if $P apply "$WORK/broken-plan.json" --yes > "$WORK/broken.out" 2>&1; then fail "a failing migration must fail the deploy"; fi
 grep -q "pre-deploy job migrate failed" "$WORK/broken.out" || { cat "$WORK/broken.out"; fail "unclear failure message"; }
 [ "$(S 'grep PAASOUT_TAG= /opt/paasout/apps/e2e-shop/.env')" = "$before" ] || fail "the failed release was promoted"
-S 'docker exec paasout-edge-caddy-1 wget -qO- http://e2e-shop-web:8080/' | grep -q "hello" || fail "the app went down"
+S 'docker exec paasout-edge-caddy-1 wget -qO- http://e2e-shop--web:8080/' | grep -q "hello" || fail "the app went down"
 
 step "a release that crash-loops is rolled back automatically"
 sed 's/^    http_port: 8080/    http_port: 8080\n    run_command: sh -c "echo crashing; exit 1"/' "$WORK/shop.yaml" > "$WORK/shop-crash.yaml"
 $P plan "$WORK/shop-crash.yaml" --server e2e --env-file "$WORK/app.env" -o "$WORK/crash-plan.json" > /dev/null
 if $P apply "$WORK/crash-plan.json" --yes > "$WORK/crash.out" 2>&1; then cat "$WORK/crash.out"; fail "a crash-looping release must fail the deploy"; fi
 grep -q "rolled back to the previous release" "$WORK/crash.out" || { tail -20 "$WORK/crash.out"; fail "no rollback"; }
-S 'docker exec paasout-edge-caddy-1 wget -qO- http://e2e-shop-web:8080/' | grep -q "hello" || fail "the previous release isn't serving after the rollback"
+S 'docker exec paasout-edge-caddy-1 wget -qO- http://e2e-shop--web:8080/' | grep -q "hello" || fail "the previous release isn't serving after the rollback"
 
 step "routes Caddy rejects leave the live routes, the edge and the release alone"
 $P plan "$WORK/shop.yaml" --server e2e --env-file "$WORK/app.env" -o "$WORK/shop-plan3.json" > /dev/null
