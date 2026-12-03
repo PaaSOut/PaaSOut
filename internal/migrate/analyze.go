@@ -152,8 +152,8 @@ func (r *Report) Text() string {
 	if len(r.FromSource) > 0 {
 		fmt.Fprintf(&b, "Read from %s at apply (no env file needed, never shown) (%d): %s\n", r.Source.Kind, len(r.FromSource), strings.Join(r.FromSource, ", "))
 	}
-	if len(r.MissingSecrets) > 0 {
-		fmt.Fprintf(&b, "Values you must supply in an env file (%d): %s\n", len(r.MissingSecrets), strings.Join(r.MissingSecrets, ", "))
+	if len(r.MissingSecrets) > 0 && (len(r.FromSource) > 0 || len(r.MissingSecrets) < len(r.SecretKeys)) {
+		fmt.Fprintf(&b, "Values you must still supply in an env file (%d): %s\n", len(r.MissingSecrets), strings.Join(r.MissingSecrets, ", "))
 	}
 	fmt.Fprintf(&b, "Gotchas: %d blocker, %d warning, %d handled/info.\n", r.Counts[gotchas.Blocker], r.Counts[gotchas.Warning], r.Counts[gotchas.Info])
 	for _, g := range r.Gotchas {

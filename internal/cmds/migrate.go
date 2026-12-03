@@ -78,7 +78,7 @@ func init() {
 			in := raw.(*analyzeIn)
 			app, err := migrate.Load(ctx, in.Source)
 			if err != nil {
-				return nil, commands.Errorf("SOURCE_UNREADABLE", commands.ExitUsage, "pass an App Platform spec (.do/app.yaml) or a repo directory containing one; `paasout sources` lists what's supported", "%v", err)
+				return nil, commands.Errorf("SOURCE_UNREADABLE", commands.ExitUsage, "pass a spec file, a repo directory, or an API reference such as do:<app>, heroku:<app>, render:<service>; `paasout sources` lists every form", "%v", err)
 			}
 			keys, err := migrate.EnvKeys(in.EnvFile)
 			if err != nil {

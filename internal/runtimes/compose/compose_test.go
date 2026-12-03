@@ -227,3 +227,20 @@ func TestContract(t *testing.T) {
 	}
 	adaptertest.Runtime(t, Runtime{}, app)
 }
+
+func TestHostRouteReplacesCatchAll(t *testing.T) {
+	app := &model.App{Name: "multi", Domains: []model.Domain{{Name: "api.example.test"}}, Components: []model.Component{
+		{Name: "api", Kind: model.KindService, HTTPPort: 4000, Build: model.Build{Image: &model.ImageRef{Repository: "api"}}, Routes: []model.Route{{Path: "/", Domain: "api.example.test"}}},
+		{Name: "web", Kind: model.KindService, HTTPPort: 3000, Build: model.Build{Image: &model.ImageRef{Repository: "web"}}, Routes: []model.Route{{Path: "/"}}},
+	}}
+	b, err := Runtime{}.Generate(app, runtimes.Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	caddy := file(t, b, "Caddyfile.tmpl")
+	api := caddy[strings.Index(caddy, "api.example.test {"):]
+	api = api[:strings.Index(api, "\n}\n")]
+	if strings.Contains(api, "multi-web") || strings.Count(api, "handle {") != 1 {
+		t.Errorf("the api host must only reach api:\n%s", caddy)
+	}
+}

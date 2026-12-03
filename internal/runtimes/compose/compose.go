@@ -554,8 +554,16 @@ func (g *gen) caddyfile() string {
 	for _, h := range hosts {
 		var rs []route
 		var key strings.Builder
+		own := map[string]bool{} // paths this host routes specifically
+		for _, r := range routes {
+			if r.domain == h {
+				own[r.path] = true
+			}
+		}
 		for i, r := range routes {
-			if r.domain == "" || r.domain == h {
+			// A host-specific route replaces the general one at the same path, so the result
+			// never depends on Caddy's order between two identical matchers.
+			if r.domain == h || (r.domain == "" && !own[r.path]) {
 				rs = append(rs, r)
 				fmt.Fprintf(&key, "%d,", i)
 			}
