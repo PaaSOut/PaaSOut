@@ -399,6 +399,9 @@ async function doCutover() {
   S.cutoverRun = { command: 'cutover', status: 'running', events: [], error: null };
   render();
   const { result, error } = await streaming(() => api('cutover', { plan: S.planFile }));
+  // The approval no longer matches (the server, data sources or env file changed): the next
+  // click approves again.
+  if (error?.code === 'NEEDS_APPROVAL') S.cutoverApproved = false;
   if (error) { S.cutoverRun.status = 'error'; S.cutoverRun.error = error; save(); render(); return; }
   S.cutoverRun.status = 'ok';
   S.cutover = result.data;
