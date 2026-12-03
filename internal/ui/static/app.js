@@ -10,11 +10,11 @@ const STEPS = [
 const SCREENS = STEPS.map(s => s[0]);
 const KINDS = {
   'digitalocean-app-platform': 'App Platform', heroku: 'Heroku', render: 'Render', railway: 'Railway',
-  'fly-io': 'Fly.io', vercel: 'Vercel', compose: 'Docker Compose',
+  'fly-io': 'Fly.io', vercel: 'Vercel', netlify: 'Netlify', compose: 'Docker Compose',
 };
 const PROVIDERS = { digitalocean: 'DigitalOcean', hetzner: 'Hetzner', vultr: 'Vultr', linode: 'Linode', lightsail: 'Lightsail', scaleway: 'Scaleway', ssh: 'SSH' };
 // Platform names for the source groups, by the first word of a source's registered name.
-const PLATFORMS = { compose: 'Docker Compose', digitalocean: 'DigitalOcean', fly: 'Fly.io', heroku: 'Heroku', railway: 'Railway', render: 'Render', vercel: 'Vercel' };
+const PLATFORMS = { compose: 'Docker Compose', digitalocean: 'DigitalOcean', fly: 'Fly.io', heroku: 'Heroku', railway: 'Railway', render: 'Render', vercel: 'Vercel', netlify: 'Netlify' };
 const FEATURES = [
   ['backups', 'Nightly database backups', 'Dumps each database on the server, 7 days kept'],
   ['deploy-on-push', 'Deploy on push', 'Redeploys when the branch moves, as the platform did'],
@@ -24,6 +24,8 @@ const FEATURES = [
 const $app = document.getElementById('app');
 
 let info = { demo: false };
+// Demo only: ?shot hides the DEMO label, for marketing screenshots of the example data.
+let shot = false;
 let S = fresh();
 let busy = {};
 let sources = null;
@@ -442,7 +444,7 @@ function topBar() {
   return h('header', { class: 'top' },
     h('a', { class: 'brand', href: info.demo ? '/demo/source' : '/', 'aria-label': 'PaaSOut' }, logo(), 'PaaS', h('span', { class: 'out' }, 'Out')),
     h('span', { class: 'chip-tag wide-only' }, 'migrate'),
-    info.demo ? h('span', { class: 'chip-demo', title: 'Example data: nothing runs on a server and nothing changes' }, 'DEMO') : null,
+    info.demo && !shot ? h('span', { class: 'chip-demo', title: 'Example data: nothing runs on a server and nothing changes' }, 'DEMO') : null,
     h('div', { class: 'top-actions' },
       h('button', { class: 'pill', type: 'button', onclick: openServers }, h('span', { class: 'wide-only' }, 'Apps on my servers'), h('span', { class: 'narrow-only' }, 'Servers'),
         S.servers ? h('span', { class: 'n' }, String(S.servers.length)) : null),
@@ -1007,6 +1009,7 @@ async function start() {
   if (theme !== 'light' && theme !== 'dark') theme = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
   document.documentElement.dataset.theme = theme;
   try { info = await (await fetch('/api/info')).json(); } catch (_) { /* rendered as offline below */ }
+  shot = info.demo && q.has('shot');
   const path = location.pathname.replace(/\/+$/, '');
   const demoScreen = path.startsWith('/demo/') ? path.slice(6) : '';
   const loadSources = api('sources', {}).then(({ result }) => { sources = result?.data || []; });

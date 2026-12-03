@@ -74,4 +74,5 @@ managed Postgres database on App Platform), labelled DEMO. Analyze, plan, approv
 the real code on it, with prices from PaaSOut.com's price list instead of a provider's API;
 deploy, preview and cutover show example output. It uses a temporary state directory, so it never
 touches `~/.paasout`, a provider or a server. Each screen opens straight from its address, such as
-`/demo/plan` or `/demo/deploy-error`.
+`/demo/plan` or `/demo/deploy-error`; add `?theme=dark` or `?theme=light` to pick the theme, and
+`?shot` to hide the DEMO label for screenshots (demo mode only).
