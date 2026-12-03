@@ -267,6 +267,12 @@ func dbBody(d selfhosted.Database, projectUUID, serverUUID, env string) map[stri
 	return b
 }
 
+// storageBody creates a persistent storage: a named Docker volume mounted at the path
+// (POST /applications/{uuid}/storages).
+func storageBody(v selfhosted.Volume) map[string]any {
+	return map[string]any{"type": "persistent", "name": v.Name, "mount_path": v.Path}
+}
+
 func taskBody(t selfhosted.Task) map[string]any {
 	return map[string]any{"name": t.Name, "command": t.Command, "frequency": t.Schedule}
 }
@@ -318,6 +324,12 @@ func plannedCalls(s *selfhosted.Spec) []selfhosted.Call {
 		}
 		if len(env) > 0 {
 			calls = append(calls, selfhosted.Call{Method: "PATCH", Path: "/applications/{" + a.Name + "}/envs/bulk", Purpose: "set its variables", Body: map[string]any{"data": env}})
+		}
+		if len(a.Volumes) > 0 {
+			calls = append(calls, selfhosted.Call{Method: "GET", Path: "/applications/{" + a.Name + "}/storages", Purpose: "find its persistent storages"})
+		}
+		for _, v := range a.Volumes {
+			calls = append(calls, selfhosted.Call{Method: "POST", Path: "/applications/{" + a.Name + "}/storages", Purpose: "mount volume " + v.Name + " when nothing is mounted at " + v.Path, Body: storageBody(v)})
 		}
 	}
 	for _, t := range s.Tasks {

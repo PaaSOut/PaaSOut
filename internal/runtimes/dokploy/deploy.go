@@ -607,7 +607,41 @@ func (dp *deployer) configure(ctx context.Context, a *selfhosted.Application) er
 	if err := dp.api.Do(ctx, "POST", "/application.update", updateBody(a, x.ID), nil); err != nil {
 		return err
 	}
+	if err := dp.mounts(ctx, a); err != nil {
+		return err
+	}
 	return dp.domains(ctx, a)
+}
+
+// mounts mounts the application's volumes as Dokploy volume mounts. A path that already has a
+// mount is left as it is, so redeploys keep the data.
+func (dp *deployer) mounts(ctx context.Context, a *selfhosted.Application) error {
+	if len(a.Volumes) == 0 {
+		return nil
+	}
+	x := dp.apps[a.Name]
+	var one struct {
+		Mounts []struct {
+			MountPath string `json:"mountPath"`
+		} `json:"mounts"`
+	}
+	if err := dp.api.Do(ctx, "GET", "/application.one?applicationId="+x.ID, nil, &one); err != nil {
+		return err
+	}
+	mounted := map[string]bool{}
+	for _, m := range one.Mounts {
+		mounted[m.MountPath] = true
+	}
+	for _, v := range a.Volumes {
+		if mounted[v.Path] {
+			continue
+		}
+		dp.progress("deploy", "mounting volume %s at %s in %s", v.Name, v.Path, a.Name)
+		if err := dp.api.Do(ctx, "POST", "/mounts.create", mountBody(v, x.ID), nil); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // gitSource is the clone URL, and for a private GitHub repo the Dokploy ssh key to clone with:

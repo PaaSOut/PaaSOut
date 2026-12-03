@@ -728,6 +728,40 @@ func (dp *deployer) applications(ctx context.Context) error {
 				return err
 			}
 		}
+		if err := dp.storages(ctx, a); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// storages mounts the application's volumes as Coolify persistent storages. A path that
+// already has one is left as it is, so redeploys keep the data.
+func (dp *deployer) storages(ctx context.Context, a *selfhosted.Application) error {
+	if len(a.Volumes) == 0 {
+		return nil
+	}
+	uuid := dp.apps[a.Name]
+	var have struct {
+		Persistent []struct {
+			MountPath string `json:"mount_path"`
+		} `json:"persistent_storages"`
+	}
+	if err := dp.api.Do(ctx, "GET", "/applications/"+uuid+"/storages", nil, &have); err != nil {
+		return err
+	}
+	mounted := map[string]bool{}
+	for _, p := range have.Persistent {
+		mounted[p.MountPath] = true
+	}
+	for _, v := range a.Volumes {
+		if mounted[v.Path] {
+			continue
+		}
+		dp.progress("deploy", "mounting volume %s at %s in %s", v.Name, v.Path, a.Name)
+		if err := dp.api.Do(ctx, "POST", "/applications/"+uuid+"/storages", storageBody(v), nil); err != nil {
+			return err
+		}
 	}
 	return nil
 }

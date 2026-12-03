@@ -12,6 +12,7 @@ import (
 	"fmt"
 	"path"
 	"regexp"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -61,6 +62,23 @@ type Application struct {
 	Static       *Static  `json:"static,omitempty"`
 	DeployOnPush bool     `json:"deploy_on_push,omitempty"`
 	Env          []Env    `json:"env,omitempty"`
+	Volumes      []Volume `json:"volumes,omitempty"`
+}
+
+// Volume is a persistent Docker volume mounted into an application. Applications that mount
+// the same Name share it.
+type Volume struct {
+	Name string `json:"name"` // model.VolumeName: <app>-<volume>
+	Path string `json:"path"`
+}
+
+// mount adds a component's volumes to an application, once per path.
+func (a *Application) mount(app string, vols []model.Volume) {
+	for _, v := range vols {
+		if !slices.ContainsFunc(a.Volumes, func(x Volume) bool { return x.Path == v.Path }) {
+			a.Volumes = append(a.Volumes, Volume{Name: model.VolumeName(app, v.Name), Path: v.Path})
+		}
+	}
 }
 
 // Buildpack reports whether the platform must detect how to build the code.
@@ -331,6 +349,7 @@ func (b *builder) applications() {
 			b.problem(gotchas.Warning, c.Name+" doesn't autoscale", fmt.Sprintf("On the PaaS it scaled between %d and %d instances; on one server it runs a fixed number.", c.Autoscale.Min, c.Autoscale.Max), "", c.Name)
 		}
 		a.Env = b.env(c)
+		a.mount(b.spec.App, c.Volumes)
 		b.spec.Applications = append(b.spec.Applications, a)
 	}
 }
@@ -469,6 +488,7 @@ func (b *builder) jobs() {
 				"Add a worker built from the job's code, or run the job elsewhere.", c.Name)
 			continue
 		}
+		host.mount(b.spec.App, c.Volumes) // the job runs in host's container: its volumes go there
 		if extra := b.ownEnvDiff(c, b.app.Component(host.Component)); len(extra) > 0 {
 			b.problem(gotchas.Warning, "Job "+c.Name+" runs with "+host.Component+"'s variables",
 				fmt.Sprintf("It runs inside %s's container, so its own values for %s aren't used.", host.Component, strings.Join(extra, ", ")),

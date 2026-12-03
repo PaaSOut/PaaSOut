@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/hillelcoren/paasout/internal/model"
+	"github.com/hillelcoren/paasout/internal/runtimes"
 	"github.com/hillelcoren/paasout/internal/runtimes/selfhosted/fake"
 )
 
@@ -24,6 +25,23 @@ func TestGitOf(t *testing.T) {
 		if g.Repo != c.repo || g.Host != c.host || g.SSHURL() != c.ssh {
 			t.Errorf("%s: %+v %s", c.url, g, g.SSHURL())
 		}
+	}
+}
+
+// A job runs in its host application's container, so the volumes it writes to are mounted there.
+func TestJobVolumesMountInTheHost(t *testing.T) {
+	img := model.Build{Image: &model.ImageRef{Repository: "acme/app"}}
+	app := &model.App{Name: "acme", Components: []model.Component{
+		{Name: "web", Kind: model.KindService, HTTPPort: 80, Build: img, Volumes: []model.Volume{{Name: "uploads", Path: "/u"}}},
+		{Name: "migrate", Kind: model.KindJob, Trigger: model.TriggerPreDeploy, Command: "migrate", Build: img,
+			Volumes: []model.Volume{{Name: "uploads", Path: "/u"}, {Name: "sqlite", Path: "/db"}}},
+	}}
+	s, err := Build(app, runtimes.Options{}, Options{Platform: "acme", Title: "Acme"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := s.Applications[0].Volumes; len(got) != 2 || got[0] != (Volume{"acme-uploads", "/u"}) || got[1] != (Volume{"acme-sqlite", "/db"}) {
+		t.Errorf("web volumes: %+v", got)
 	}
 }
 

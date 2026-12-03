@@ -137,6 +137,11 @@ func scheduleBody(t selfhosted.Task, appID string) map[string]any {
 	return b
 }
 
+// mountBody mounts a named Docker volume into an application (mounts.create).
+func mountBody(v selfhosted.Volume, appID string) map[string]any {
+	return map[string]any{"type": "volume", "volumeName": v.Name, "mountPath": v.Path, "serviceType": "application", "serviceId": appID}
+}
+
 // plannedCalls lists the API calls Deploy makes, with placeholders, for the bundle's record.
 func plannedCalls(s *selfhosted.Spec) []selfhosted.Call {
 	calls := []selfhosted.Call{
@@ -174,6 +179,10 @@ func plannedCalls(s *selfhosted.Spec) []selfhosted.Call {
 			selfhosted.Call{Method: "POST", Path: "/application.saveEnvironment", Purpose: "its variables (runtime env, and build args for Dockerfile builds)",
 				Body: map[string]any{"applicationId": id, "env": strings.Join(lines, "\n"), "buildArgs": "...", "buildSecrets": nil, "createEnvFile": false}},
 			selfhosted.Call{Method: "POST", Path: "/application.update", Purpose: "start command, replicas, auto-deploy", Body: updateBody(a, id)})
+		for _, v := range a.Volumes {
+			calls = append(calls, selfhosted.Call{Method: "POST", Path: "/mounts.create", Purpose: "mount volume " + v.Name + " when application.one shows no mount at " + v.Path,
+				Body: mountBody(v, id)})
+		}
 		for _, d := range a.Domains {
 			calls = append(calls, selfhosted.Call{Method: "POST", Path: "/domain.create", Purpose: "route " + d.Host + orDefault(d.Path, "/") + " (domain.update when it exists)",
 				Body: domainBody(d, d.Host, a.Port, id)})

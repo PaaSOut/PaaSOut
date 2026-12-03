@@ -208,6 +208,7 @@ type fakeCoolify struct {
 	keys     []map[string]any
 	envs     map[string]map[string]string
 	tasks    map[string][]map[string]any
+	storages map[string][]map[string]any
 	deploys  map[string]int
 	ghKeys   int
 	n        int
@@ -362,6 +363,26 @@ func (f *fakeCoolify) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			f.envs[seg[1]][m["key"].(string)] = m["value"].(string)
 		}
 		reply(201, []any{})
+	case len(seg) == 3 && seg[2] == "storages": // the openapi.yaml of Coolify's v4.x branch
+		if r.Method == "GET" {
+			reply(200, map[string]any{"persistent_storages": f.storages[seg[1]], "file_storages": []any{}})
+			return
+		}
+		for k := range body {
+			if !strings.Contains(" type name mount_path content is_directory fs_path ", " "+k+" ") {
+				reply(422, map[string]any{"message": "Validation failed.", "errors": map[string]any{k: "This field is not allowed."}})
+				return
+			}
+		}
+		if body["type"] != "persistent" || body["name"] == nil || body["mount_path"] == nil {
+			reply(422, map[string]any{"message": "bad storage body"})
+			return
+		}
+		if f.storages == nil {
+			f.storages = map[string][]map[string]any{}
+		}
+		f.storages[seg[1]] = append(f.storages[seg[1]], map[string]any{"uuid": f.id("st"), "name": body["name"], "mount_path": body["mount_path"]})
+		reply(201, map[string]any{})
 	case len(seg) >= 3 && seg[2] == "scheduled-tasks":
 		switch r.Method {
 		case "GET":
@@ -521,6 +542,43 @@ func TestDeployAgainstFakeCoolify(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+// Volumes become persistent storages once: a redeploy leaves them (and their data) alone, and
+// a volume two applications share has one name.
+func TestVolumesAgainstFakeCoolify(t *testing.T) {
+	selfhosted.PollInterval = 10 * time.Millisecond
+	fc := &fakeCoolify{t: t, envs: map[string]map[string]string{}, tasks: map[string][]map[string]any{}, deploys: map[string]int{}}
+	ts := httptest.NewServer(fc)
+	defer ts.Close()
+	b := adaptertest.Runtime(t, Runtime{}, adaptertest.VolumesApp())
+	srv := fake.New()
+	srv.Files[TokenPath] = []byte("1|coolifytokenvalue\n")
+	srv.Handle = func(script string, out io.Writer) error {
+		if strings.Contains(script, "PAASOUT_INSTALLED") {
+			fmt.Fprintln(out, "PAASOUT_INSTALLED=1")
+		}
+		if strings.Contains(script, TokenPath) {
+			fmt.Fprintln(out, "PAASOUT_TOKEN=1|coolifytokenvalue")
+		}
+		return nil
+	}
+	var log bytes.Buffer
+	for range 2 {
+		if err := (Runtime{}).Deploy(context.Background(), &runtimes.Deployment{Server: srv, Bundle: b, Settings: map[string]string{"COOLIFY_URL": ts.URL},
+			Address: "203.0.113.10", Progress: func(step, msg string) { fmt.Fprintf(&log, "[%s] %s\n", step, msg) }, Output: &log}); err != nil {
+			t.Fatalf("deploy: %v\n%s", err, log.String())
+		}
+	}
+	got := map[string][]string{}
+	for _, a := range fc.apps {
+		for _, s := range fc.storages[a["uuid"].(string)] {
+			got[a["name"].(string)] = append(got[a["name"].(string)], s["name"].(string)+":"+s["mount_path"].(string))
+		}
+	}
+	if strings.Join(got["acme-shop-web"], ",") != "acme-shop-uploads:/app/uploads,acme-shop-acme-db:/data" || strings.Join(got["acme-shop-worker"], ",") != "acme-shop-uploads:/app/uploads" {
+		t.Errorf("storages: %v\n%s", got, log.String())
 	}
 }
 

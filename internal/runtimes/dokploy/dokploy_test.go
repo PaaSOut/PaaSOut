@@ -286,6 +286,18 @@ func (f *fakeDokploy) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			d["applicationStatus"] = "done"
 		}
 		reply(200, true)
+	case route == "mounts.create": // fields from Dokploy v0.31.7's openapi.json; application.one lists them as mounts
+		a, ok := f.apps[fmt.Sprint(body["serviceId"])]
+		for k := range body {
+			ok = ok && strings.Contains(" type hostPath volumeName content mountPath filePath serviceType serviceId ", " "+k+" ")
+		}
+		if !ok || body["type"] != "volume" || body["serviceType"] != "application" || body["volumeName"] == nil || body["mountPath"] == nil {
+			reply(400, map[string]any{"message": "bad mount"})
+			return
+		}
+		ms, _ := a["mounts"].([]any)
+		a["mounts"] = append(ms, map[string]any{"mountId": f.id("mnt"), "type": "volume", "volumeName": body["volumeName"], "mountPath": body["mountPath"]})
+		reply(200, true)
 	case route == "domain.byApplicationId":
 		reply(200, f.domains[q.Get("applicationId")])
 	case route == "domain.create":
@@ -332,6 +344,37 @@ func (f *fakeDokploy) count(call string) int {
 		}
 	}
 	return n
+}
+
+// Volumes become Dokploy volume mounts once: a redeploy leaves them (and their data) alone, and
+// a volume two applications share has one name.
+func TestVolumesAgainstFakeDokploy(t *testing.T) {
+	selfhosted.PollInterval = 10 * time.Millisecond
+	fd := &fakeDokploy{bodies: map[string][]map[string]any{}, apps: map[string]map[string]any{}, dbs: map[string]map[string]any{},
+		domains: map[string][]map[string]any{}, scheds: map[string][]map[string]any{}, deps: map[string][]map[string]any{}}
+	ts := httptest.NewServer(fd)
+	defer ts.Close()
+	b := adaptertest.Runtime(t, Runtime{}, adaptertest.VolumesApp())
+	srv := fake.New()
+	sessionJar = filepath.Join(t.TempDir(), "session")
+	var log bytes.Buffer
+	for range 2 {
+		if err := (Runtime{}).Deploy(context.Background(), &runtimes.Deployment{Server: srv, Bundle: b, Settings: map[string]string{"DOKPLOY_URL": ts.URL},
+			Address: "203.0.113.10", Progress: func(step, msg string) { fmt.Fprintf(&log, "[%s] %s\n", step, msg) }, Output: &log}); err != nil {
+			t.Fatalf("deploy: %v\n%s", err, log.String())
+		}
+	}
+	got := map[string][]string{}
+	for _, a := range fd.apps {
+		ms, _ := a["mounts"].([]any)
+		for _, m := range ms {
+			mm := m.(map[string]any)
+			got[a["name"].(string)] = append(got[a["name"].(string)], mm["volumeName"].(string)+":"+mm["mountPath"].(string))
+		}
+	}
+	if strings.Join(got["acme-shop-web"], ",") != "acme-shop-uploads:/app/uploads,acme-shop-acme-db:/data" || strings.Join(got["acme-shop-worker"], ",") != "acme-shop-uploads:/app/uploads" {
+		t.Errorf("mounts: %v\n%s", got, log.String())
+	}
 }
 
 func TestDeployAgainstFakeDokploy(t *testing.T) {
