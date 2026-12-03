@@ -49,7 +49,7 @@ var engines = map[model.Engine]bool{model.EnginePostgres: true, model.EngineMySQ
 
 func (Runtime) Info() runtimes.Info {
 	return runtimes.Info{
-		Name: "coolify", Title: "Coolify",
+		Name: "coolify", Title: "Coolify", DataMove: true,
 		Notes: "Hands the app to Coolify v4 through its API: one project, an application per service and worker, Coolify databases, scheduled tasks. Installs Coolify (with an admin login and API token PaaSOut keeps in " + Dir + ") if the server doesn't have it. Manage it afterwards in Coolify's dashboard on port 8000.",
 		Needs: []string{"COOLIFY_API_TOKEN (optional: PaaSOut creates one when it can)", "COOLIFY_URL (optional, default http://127.0.0.1:8000 as seen from the server)",
 			"COOLIFY_ROOT_EMAIL (optional: the admin login PaaSOut creates on install)", "COOLIFY_SERVER_UUID (optional: which Coolify server to deploy to; default its localhost)",

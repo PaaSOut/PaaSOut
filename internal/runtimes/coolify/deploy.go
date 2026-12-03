@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/hillelcoren/paasout/internal/commands"
+	"github.com/hillelcoren/paasout/internal/model"
 	"github.com/hillelcoren/paasout/internal/runtimes"
 	"github.com/hillelcoren/paasout/internal/runtimes/selfhosted"
 )
@@ -51,22 +52,11 @@ func failHint(hint, format string, a ...any) error {
 // Deploy installs Coolify if needed, then creates or updates the app's project, databases,
 // applications and tasks through the API, deploys every application and waits for them.
 func (Runtime) Deploy(ctx context.Context, d *runtimes.Deployment) error {
-	rec := selfhosted.ReadRecord(d.Bundle, RecordFile)
-	if rec == nil {
-		return fail("the bundle has no %s; plan again", RecordFile)
+	dp, flush, err := newDeployer(d)
+	if err != nil {
+		return err
 	}
-	var known []string
-	for _, v := range d.AppEnv {
-		known = append(known, v)
-	}
-	for k, v := range d.Settings {
-		if strings.Contains(k, "TOKEN") || strings.Contains(k, "PASSWORD") || strings.Contains(k, "KEY") {
-			known = append(known, v)
-		}
-	}
-	out, red := selfhosted.Redacting(d.Output, d.AddSecret, known...)
-	defer out.Flush()
-	dp := &deployer{d: d, spec: rec.Spec, out: out, red: red, apps: map[string]string{}}
+	defer flush()
 	srv := d.Server
 
 	installed, err := selfhosted.Capture(ctx, srv, "[ -d /data/coolify/source ] && echo PAASOUT_INSTALLED=1; true\n")
@@ -75,46 +65,17 @@ func (Runtime) Deploy(ctx context.Context, d *runtimes.Deployment) error {
 	}
 	if selfhosted.Field(installed, "PAASOUT_INSTALLED") != "1" {
 		dp.progress("install-coolify", "installing Coolify (this takes several minutes)")
-		if err := install(ctx, srv, d.Settings["COOLIFY_ROOT_EMAIL"], out); err != nil {
+		if err := install(ctx, srv, d.Settings["COOLIFY_ROOT_EMAIL"], dp.out); err != nil {
 			return failHint("read the installer's output above; run `paasout apply` again once fixed (it's safe to repeat)", "installing Coolify failed: %v", err)
 		}
 	}
-
-	token, fromFile := d.Settings["COOLIFY_API_TOKEN"], false
-	if token == "" {
-		dp.progress("coolify-token", "getting an API token for PaaSOut")
-		if token, fromFile, err = ensureToken(ctx, srv, false); err != nil {
-			return err
-		}
-	}
-	red.Add(token)
-	base := strings.TrimSuffix(d.Settings["COOLIFY_URL"], "/")
-	if base == "" {
-		base = "http://127.0.0.1:8000"
-	}
-	dp.api = &selfhosted.API{Server: srv, Platform: "Coolify", Base: base + "/api/v1", Headers: []string{"Authorization: Bearer " + token}}
-	dp.progress("deploy", "waiting for Coolify's API")
-	if err := dp.waitReady(ctx); err != nil {
-		if !selfhosted.IsStatus(err, 401) {
-			return err
-		}
-		if !fromFile {
-			return failHint("check COOLIFY_API_TOKEN in the env file (a token with the root permission), or remove it to let PaaSOut create one", "Coolify rejected the API token")
-		}
-		// The token PaaSOut kept was revoked: make a new one.
-		if token, _, err = ensureToken(ctx, srv, true); err != nil {
-			return err
-		}
-		red.Add(token)
-		dp.api.Headers = []string{"Authorization: Bearer " + token}
-		if err := dp.waitReady(ctx); err != nil {
-			return err
-		}
+	if err := dp.connect(ctx); err != nil {
+		return err
 	}
 	if err := dp.findServer(ctx); err != nil {
 		return err
 	}
-	if err := dp.project(ctx); err != nil {
+	if err := dp.project(ctx, true); err != nil {
 		return err
 	}
 	ip := d.Address
@@ -150,6 +111,153 @@ func (Runtime) Deploy(ctx context.Context, d *runtimes.Deployment) error {
 	}
 	dp.progress("deploy", "deployed %s; preview https://%s", dp.spec.App, selfhosted.PreviewDomain(dp.spec.App, ip))
 	return nil
+}
+
+// newDeployer reads the bundle's record and sets up redacted output; flush writes the last line.
+func newDeployer(d *runtimes.Deployment) (*deployer, func(), error) {
+	rec := selfhosted.ReadRecord(d.Bundle, RecordFile)
+	if rec == nil {
+		return nil, nil, fail("the bundle has no %s; plan again", RecordFile)
+	}
+	var known []string
+	for _, v := range d.AppEnv {
+		known = append(known, v)
+	}
+	for k, v := range d.Settings {
+		if strings.Contains(k, "TOKEN") || strings.Contains(k, "PASSWORD") || strings.Contains(k, "KEY") {
+			known = append(known, v)
+		}
+	}
+	out, red := selfhosted.Redacting(d.Output, d.AddSecret, known...)
+	if d.DBEndpoints == nil {
+		d.DBEndpoints = map[string]runtimes.DBEndpoint{}
+	}
+	return &deployer{d: d, spec: rec.Spec, out: out, red: red, apps: map[string]string{}}, out.Flush, nil
+}
+
+// connect gets an API token (COOLIFY_API_TOKEN, the one PaaSOut kept, or a new one) and waits
+// for the API to accept it.
+func (dp *deployer) connect(ctx context.Context) error {
+	d, srv := dp.d, dp.d.Server
+	token, fromFile, err := d.Settings["COOLIFY_API_TOKEN"], false, error(nil)
+	if token == "" {
+		dp.progress("coolify-token", "getting an API token for PaaSOut")
+		if token, fromFile, err = ensureToken(ctx, srv, false); err != nil {
+			return err
+		}
+	}
+	dp.red.Add(token)
+	base := strings.TrimSuffix(d.Settings["COOLIFY_URL"], "/")
+	if base == "" {
+		base = "http://127.0.0.1:8000"
+	}
+	dp.api = &selfhosted.API{Server: srv, Platform: "Coolify", Base: base + "/api/v1", Headers: []string{"Authorization: Bearer " + token}}
+	dp.progress("deploy", "waiting for Coolify's API")
+	if err := dp.waitReady(ctx); err != nil {
+		if !selfhosted.IsStatus(err, 401) {
+			return err
+		}
+		if !fromFile {
+			return failHint("check COOLIFY_API_TOKEN in the env file (a token with the root permission), or remove it to let PaaSOut create one", "Coolify rejected the API token")
+		}
+		// The token PaaSOut kept was revoked: make a new one.
+		if token, _, err = ensureToken(ctx, srv, true); err != nil {
+			return err
+		}
+		dp.red.Add(token)
+		dp.api.Headers = []string{"Authorization: Bearer " + token}
+		if err := dp.waitReady(ctx); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// FindDatabases reports the deployed app's Postgres and MySQL databases, looked up by name in
+// the app's project (runtimes.DataRuntime). It changes nothing in Coolify.
+func (Runtime) FindDatabases(ctx context.Context, d *runtimes.Deployment) error {
+	dp, flush, err := newDeployer(d)
+	if err != nil {
+		return err
+	}
+	defer flush()
+	if err := dp.connect(ctx); err != nil {
+		return err
+	}
+	if err := dp.project(ctx, false); err != nil {
+		return err
+	}
+	var list []coolifyDB
+	if err := dp.api.Do(ctx, "GET", "/databases", nil, &list); err != nil {
+		return err
+	}
+	for _, db := range dp.spec.Databases {
+		if db.Engine != model.EnginePostgres && db.Engine != model.EngineMySQL {
+			continue
+		}
+		uuid := ""
+		for _, x := range list {
+			if x.Name == db.Name && x.EnvironmentID == dp.envID {
+				uuid = x.UUID
+			}
+		}
+		if uuid == "" {
+			return failHint("apply the plan first", "Coolify has no database %s in project %s", db.Name, dp.spec.Project)
+		}
+		if _, err := dp.database(ctx, db, uuid); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// Restart restarts the app's applications through the API and waits for Coolify to finish; the
+// databases keep running (runtimes.DataRuntime).
+func (Runtime) Restart(ctx context.Context, d *runtimes.Deployment) error {
+	dp, flush, err := newDeployer(d)
+	if err != nil {
+		return err
+	}
+	defer flush()
+	if err := dp.connect(ctx); err != nil {
+		return err
+	}
+	if err := dp.project(ctx, false); err != nil {
+		return err
+	}
+	var list []coolifyApp
+	if err := dp.api.Do(ctx, "GET", "/applications", nil, &list); err != nil {
+		return err
+	}
+	var deps []deployment
+	names := map[string]string{}
+	for _, a := range dp.spec.Applications {
+		uuid := ""
+		for _, x := range list {
+			if x.Name == a.Name && x.EnvironmentID == dp.envID {
+				uuid = x.UUID
+			}
+		}
+		if uuid == "" {
+			return failHint("apply the plan first", "Coolify has no application %s in project %s", a.Name, dp.spec.Project)
+		}
+		names[uuid] = a.Name
+		dp.progress("restart", "restarting %s", a.Name)
+		var resp struct {
+			DeploymentUUID string `json:"deployment_uuid"`
+		}
+		err := dp.api.Do(ctx, "POST", "/applications/"+uuid+"/restart", nil, &resp)
+		if selfhosted.IsStatus(err, 404, 405) {
+			err = dp.api.Do(ctx, "GET", "/applications/"+uuid+"/restart", nil, &resp) // older Coolify
+		}
+		if err != nil {
+			return err
+		}
+		if resp.DeploymentUUID != "" {
+			deps = append(deps, deployment{DeploymentUUID: resp.DeploymentUUID, ResourceUUID: uuid})
+		}
+	}
+	return dp.wait(ctx, deps, names, "restarted")
 }
 
 func install(ctx context.Context, srv runtimes.Server, email string, out io.Writer) error {
@@ -292,7 +400,8 @@ func (dp *deployer) findServer(ctx context.Context) error {
 	})
 }
 
-func (dp *deployer) project(ctx context.Context) error {
+// project finds the app's project and environment, creating them when create is set.
+func (dp *deployer) project(ctx context.Context, create bool) error {
 	var list []struct {
 		UUID string `json:"uuid"`
 		Name string `json:"name"`
@@ -304,6 +413,9 @@ func (dp *deployer) project(ctx context.Context) error {
 		if p.Name == dp.spec.Project {
 			dp.proj = p.UUID
 		}
+	}
+	if dp.proj == "" && !create {
+		return failHint("apply the plan first", "Coolify has no project %s", dp.spec.Project)
 	}
 	if dp.proj == "" {
 		dp.progress("deploy", "creating project %s", dp.spec.Project)
@@ -320,7 +432,7 @@ func (dp *deployer) project(ctx context.Context) error {
 	}
 	envPath := "/projects/" + dp.proj + "/" + url.PathEscape(dp.spec.Environment)
 	err := dp.api.Do(ctx, "GET", envPath, nil, &env)
-	if selfhosted.IsStatus(err, 404) {
+	if selfhosted.IsStatus(err, 404) && create {
 		if err = dp.api.Do(ctx, "POST", "/projects/"+dp.proj+"/environments", map[string]any{"name": dp.spec.Environment}, nil); err == nil {
 			err = dp.api.Do(ctx, "GET", envPath, nil, &env)
 		}
@@ -335,6 +447,55 @@ type coolifyDB struct {
 	EnvironmentID int    `json:"environment_id"`
 	Status        string `json:"status"`
 	InternalURL   string `json:"internal_db_url"`
+	Image         string `json:"image"`
+	// MySQLRootPassword is MYSQL_ROOT_PASSWORD (shown to tokens that can read secrets).
+	MySQLRootPassword string `json:"mysql_root_password"`
+	// Destination is the Docker network the database's container is on (StandaloneDocker).
+	Destination *struct {
+		Network string `json:"network"`
+	} `json:"destination"`
+}
+
+// database reads one database's details: its connection values for the app's variables, and
+// for Postgres and MySQL how a data copy reaches it (DBEndpoints). Coolify names the container
+// after the database's uuid (the internal URL's host) and runs it on its destination's network
+// ("coolify" for the localhost server). The Postgres user is the image's superuser
+// (POSTGRES_USER); MySQL uses root (StartPostgresql.php, StartMysql.php in Coolify v4.7.10).
+func (dp *deployer) database(ctx context.Context, db selfhosted.Database, uuid string) (coolifyDB, error) {
+	var info coolifyDB
+	if err := dp.api.Do(ctx, "GET", "/databases/"+uuid, nil, &info); err != nil {
+		return info, err
+	}
+	if info.InternalURL == "" {
+		return info, failHint("use a token with the root permission (or read:sensitive)", "Coolify didn't return database %s's connection URL", db.Name)
+	}
+	conn, err := selfhosted.ParseDBURL(info.InternalURL)
+	if err != nil {
+		return info, fail("database %s: %v", db.Name, err)
+	}
+	dp.red.Add(conn.Password, conn.URL, info.MySQLRootPassword)
+	if dp.vals != nil {
+		dp.vals.DBs[db.Binding] = conn
+	}
+	if db.Engine != model.EnginePostgres && db.Engine != model.EngineMySQL {
+		return info, nil
+	}
+	ep := runtimes.DBEndpoint{Engine: db.Engine, Version: selfhosted.ImageVersion(db.Engine, info.Image), Network: "coolify",
+		Host: conn.Host, Port: conn.Port, User: conn.User, Password: conn.Password, Database: conn.Database}
+	if info.Destination != nil && info.Destination.Network != "" {
+		ep.Network = info.Destination.Network
+	}
+	if db.Engine == model.EngineMySQL {
+		if info.MySQLRootPassword == "" {
+			return info, failHint("use a token with the root permission (or read:sensitive)", "Coolify didn't return database %s's root password", db.Name)
+		}
+		ep.User, ep.Password = "root", info.MySQLRootPassword
+	}
+	if ep.Port == "" {
+		ep.Port = map[model.Engine]string{model.EnginePostgres: "5432", model.EngineMySQL: "3306"}[db.Engine]
+	}
+	dp.d.DBEndpoints[db.Binding] = ep
+	return info, nil
 }
 
 func (dp *deployer) databases(ctx context.Context) error {
@@ -362,19 +523,10 @@ func (dp *deployer) databases(ctx context.Context) error {
 			}
 			uuid, created = c.UUID, true
 		}
-		var info coolifyDB
-		if err := dp.api.Do(ctx, "GET", "/databases/"+uuid, nil, &info); err != nil {
+		info, err := dp.database(ctx, db, uuid)
+		if err != nil {
 			return err
 		}
-		if info.InternalURL == "" {
-			return failHint("use a token with the root permission (or read:sensitive)", "Coolify didn't return database %s's connection URL", db.Name)
-		}
-		conn, err := selfhosted.ParseDBURL(info.InternalURL)
-		if err != nil {
-			return fail("database %s: %v", db.Name, err)
-		}
-		dp.red.Add(conn.Password, conn.URL)
-		dp.vals.DBs[db.Binding] = conn
 		if !created && !strings.HasPrefix(info.Status, "running") {
 			dp.progress("deploy", "starting database %s", db.Name)
 			if err := dp.api.Do(ctx, "POST", "/databases/"+uuid+"/start", nil, nil); err != nil {
@@ -612,14 +764,20 @@ func (dp *deployer) deployAll(ctx context.Context) error {
 	if len(resp.Deployments) == 0 {
 		return fail("Coolify started no deployment")
 	}
+	return dp.wait(ctx, resp.Deployments, names, "deployed")
+}
+
+// wait polls Coolify's deployments (a deploy or a restart) until each finishes; done is the
+// word for a finished one ("deployed", "restarted").
+func (dp *deployer) wait(ctx context.Context, deps []deployment, names map[string]string, done string) error {
 	pending := map[string]deployment{}
-	for _, dep := range resp.Deployments {
+	for _, dep := range deps {
 		if dep.DeploymentUUID != "" {
 			pending[dep.DeploymentUUID] = dep
 		}
 	}
 	var failed []string
-	err = selfhosted.Poll(ctx, deployTimeout, "Coolify's deployments", func() (bool, error) {
+	err := selfhosted.Poll(ctx, deployTimeout, "Coolify's deployments", func() (bool, error) {
 		for id, dep := range pending {
 			var st struct {
 				Status string `json:"status"`
@@ -631,7 +789,7 @@ func (dp *deployer) deployAll(ctx context.Context) error {
 			name := names[dep.ResourceUUID]
 			switch {
 			case st.Status == "finished":
-				dp.progress("deploy", "%s is deployed", name)
+				dp.progress("deploy", "%s is %s", name, done)
 				delete(pending, id)
 			case st.Status == "failed" || strings.HasPrefix(st.Status, "cancelled"):
 				dp.printLogs(name, st.Logs)

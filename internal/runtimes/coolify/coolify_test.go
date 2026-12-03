@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"github.com/hillelcoren/paasout/internal/adaptertest"
+	"github.com/hillelcoren/paasout/internal/dbenv"
 	"github.com/hillelcoren/paasout/internal/gotchas"
 	"github.com/hillelcoren/paasout/internal/model"
 	"github.com/hillelcoren/paasout/internal/runtimes"
@@ -295,8 +296,13 @@ func (f *fakeCoolify) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			reply(422, map[string]any{"message": "bad db body"})
 			return
 		}
-		d := map[string]any{"uuid": f.id("db"), "name": body["name"], "environment_id": 7, "status": "running:healthy",
-			"internal_db_url": "postgres://app:dbpassword12345@" + "db-host:5432/app"}
+		uuid := f.id("db")
+		d := map[string]any{"uuid": uuid, "name": body["name"], "environment_id": 7, "status": "running:healthy",
+			"internal_db_url": "postgres://app:dbpassword12345@" + "db-host:5432/app", "image": body["image"],
+			"destination": map[string]any{"uuid": "dest0", "network": "coolify"}}
+		if seg[1] == "mysql" { // StandaloneMysql: the container is named after the uuid
+			d["internal_db_url"], d["mysql_root_password"] = "mysql://app:mysqlpw12345@"+uuid+":3306/app", "mysqlrootpw999"
+		}
 		f.dbs = append(f.dbs, d)
 		reply(201, map[string]any{"uuid": d["uuid"]})
 	case r.Method == "GET" && seg[0] == "databases" && len(seg) == 2:
@@ -339,6 +345,10 @@ func (f *fakeCoolify) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 		reply(200, map[string]any{"uuid": seg[1]})
+	case r.Method == "POST" && len(seg) == 3 && seg[0] == "applications" && seg[2] == "restart":
+		id := f.id("dep")
+		f.deploys[id] = 0
+		reply(200, map[string]any{"message": "Restart request queued.", "deployment_uuid": id})
 	case r.Method == "PATCH" && len(seg) == 4 && seg[2] == "envs" && seg[3] == "bulk":
 		if f.envs[seg[1]] == nil {
 			f.envs[seg[1]] = map[string]string{}
@@ -529,4 +539,153 @@ func TestCommandsPassCoolifyValidation(t *testing.T) {
 	if got := safeCommand("a; b"); got != "sh -c 'a; b'" {
 		t.Errorf("%s", got)
 	}
+}
+
+// movedApp is an app whose MySQL database (reached through DB_HOST-style variables) is moved
+// onto the server, as `--databases move` does.
+func movedApp(t *testing.T) *model.App {
+	t.Helper()
+	spec := `name: blog
+services:
+  - name: web
+    image: { registry_type: DOCKER_HUB, repository: nginx, tag: 1.27-alpine }
+    http_port: 80
+envs:
+  - { key: DB_CONNECTION, value: mysql }
+  - { key: DB_HOST, type: SECRET }
+  - { key: DB_PASSWORD, type: SECRET }
+`
+	app, err := digitalocean.ParseSpec([]byte(spec), "blog.yaml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if dbenv.Infer(app, map[string]string{"DB_HOST": "db-mysql-acme.example.com", "DB_PORT": "25060"}) == nil {
+		t.Fatal("no database inferred")
+	}
+	dbenv.Move(app)
+	return app
+}
+
+func TestDataMoveAgainstFakeCoolify(t *testing.T) {
+	selfhosted.PollInterval = 10 * time.Millisecond
+	if !(Runtime{}).Info().DataMove {
+		t.Error("DataMove off")
+	}
+	fc := &fakeCoolify{t: t, envs: map[string]map[string]string{}, tasks: map[string][]map[string]any{}, deploys: map[string]int{}}
+	ts := httptest.NewServer(fc)
+	defer ts.Close()
+	blog, err := Runtime{}.Generate(movedApp(t), runtimes.Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	cases := []struct {
+		b    *runtimes.Bundle
+		want runtimes.DBEndpoint // Host is filled below for MySQL (the database's uuid)
+	}{
+		{generate(t, "node-buildpack.yaml"), runtimes.DBEndpoint{Engine: model.EnginePostgres, Version: "16", Network: "coolify", Host: "db-host", Port: "5432",
+			User: "app", Password: "dbpassword12345", Database: "app"}},
+		{blog, runtimes.DBEndpoint{Engine: model.EngineMySQL, Network: "coolify", Port: "3306", User: "root", Password: "mysqlrootpw999", Database: "app"}},
+	}
+	for _, c := range cases {
+		srv := fake.New()
+		srv.Handle = func(script string, out io.Writer) error {
+			switch {
+			case strings.Contains(script, "/data/coolify/source ] && echo PAASOUT_INSTALLED"):
+				fmt.Fprintln(out, "PAASOUT_INSTALLED=1")
+			case strings.Contains(script, "createToken"):
+				fmt.Fprintln(out, "PAASOUT_TOKEN=1|coolifytokenvalue")
+			}
+			return nil
+		}
+		appEnv := map[string]string{}
+		for _, k := range c.b.SecretKeys {
+			appEnv[k] = "secret-value-" + k
+		}
+		var log bytes.Buffer
+		var added []string
+		d := &runtimes.Deployment{Server: srv, Bundle: c.b, AppEnv: appEnv, Settings: map[string]string{"COOLIFY_URL": ts.URL}, Address: "203.0.113.10",
+			Progress: func(step, msg string) { fmt.Fprintf(&log, "[%s] %s\n", step, msg) }, Output: &log,
+			AddSecret: func(v ...string) { added = append(added, v...) }}
+		if err := (Runtime{}).Deploy(context.Background(), d); err != nil {
+			t.Fatalf("deploy: %v\n%s", err, log.String())
+		}
+		want := c.want
+		if want.Engine == model.EngineMySQL {
+			for _, x := range fc.dbs {
+				if x["name"] == "blog-db" {
+					want.Host = x["uuid"].(string)
+				}
+			}
+			// The app's rewired variables resolve to the new database.
+			var web string
+			for _, a := range fc.apps {
+				if a["name"] == "blog-web" {
+					web = a["uuid"].(string)
+				}
+			}
+			got := fc.envs[web]
+			if got["DB_HOST"] != want.Host || got["DB_PORT"] != "3306" || got["DB_DATABASE"] != "app" || got["DB_USERNAME"] != "app" || got["DB_PASSWORD"] != "mysqlpw12345" {
+				t.Errorf("blog's variables: %v", got)
+			}
+		}
+		if d.DBEndpoints["db"] != want || !strings.Contains(strings.Join(added, " "), want.Password) {
+			t.Errorf("%s: deploy reported %+v", c.b.App, d.DBEndpoints)
+		}
+		// Cutover finds them again (with the token PaaSOut kept, no settings), changing nothing.
+		fc.mu.Lock()
+		fc.calls = nil
+		fc.mu.Unlock()
+		for i := 0; i < 2; i++ {
+			again := &runtimes.Deployment{Server: srv, Bundle: c.b, Output: &log}
+			again.Settings = map[string]string{"COOLIFY_URL": ts.URL}
+			if err := (Runtime{}).FindDatabases(context.Background(), again); err != nil || again.DBEndpoints["db"] != want {
+				t.Errorf("%s: find %d: %+v %v", c.b.App, i, again.DBEndpoints, err)
+			}
+		}
+		for _, call := range fc.calls {
+			if call.Method != "GET" {
+				t.Errorf("FindDatabases changed something: %s %s", call.Method, call.Path)
+			}
+		}
+		if err := (Runtime{}).Restart(context.Background(), &runtimes.Deployment{Server: srv, Bundle: c.b, Settings: map[string]string{"COOLIFY_URL": ts.URL}, Output: &log}); err != nil {
+			t.Fatal(err)
+		}
+		spec := record(t, c.b).Spec
+		if got := fc.count("POST", "/applications/"); got != len(spec.Applications) || !restarted(fc, len(spec.Applications)) {
+			t.Errorf("%s: %d restarts for %d applications", c.b.App, got, len(spec.Applications))
+		}
+		for _, v := range []string{"dbpassword12345", "mysqlpw12345", "mysqlrootpw999", "1|coolifytokenvalue"} {
+			if strings.Contains(log.String(), v) {
+				t.Errorf("%s in output", v)
+			}
+		}
+	}
+	// No project yet: FindDatabases says so instead of creating one.
+	empty := &fakeCoolify{t: t, envs: map[string]map[string]string{}, tasks: map[string][]map[string]any{}, deploys: map[string]int{}}
+	ts2 := httptest.NewServer(empty)
+	defer ts2.Close()
+	srv := fake.New()
+	if err := srv.Upload(context.Background(), TokenPath, []byte("1|coolifytokenvalue\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	err = Runtime{}.FindDatabases(context.Background(), &runtimes.Deployment{Server: srv, Bundle: blog, Settings: map[string]string{"COOLIFY_URL": ts2.URL}})
+	if err == nil || !strings.Contains(err.Error(), "no project blog") || len(empty.projects) != 0 {
+		t.Errorf("missing project: %v", err)
+	}
+}
+
+// restarted reports whether n restarts were requested and every deployment was polled to the end.
+func restarted(fc *fakeCoolify, n int) bool {
+	restarts := 0
+	for _, c := range fc.calls {
+		if c.Method == "POST" && strings.HasSuffix(c.Path, "/restart") {
+			restarts++
+		}
+	}
+	for _, polls := range fc.deploys {
+		if polls < 2 {
+			return false
+		}
+	}
+	return restarts == n
 }
