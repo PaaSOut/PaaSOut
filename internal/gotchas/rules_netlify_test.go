@@ -57,7 +57,7 @@ func TestNetlifyRules(t *testing.T) {
 		}
 	}
 	for _, r := range []string{"netlify-functions", "netlify-forms", "netlify-identity", "netlify-blobs", "netlify-image-cdn", "netlify-split-testing",
-		"netlify-build-plugins", "netlify-redirects", "netlify-env-contexts", "netlify-system-env", "netlify-adapter", "netlify-static-toolchain"} {
+		"netlify-build-plugins", "netlify-redirects", "netlify-env-contexts", "netlify-system-env", "netlify-adapter", "netlify-static-toolchain", "netlify-base-dir"} {
 		if _, ok := spa[r]; ok {
 			t.Errorf("%s fired on the vite SPA", r)
 		}
@@ -75,7 +75,7 @@ func TestNetlifyRules(t *testing.T) {
 	api := byRule(Check(Input{App: app}))
 	for rule, want := range map[string]Severity{
 		"netlify-env-contexts": Warning, "netlify-split-testing": Warning, "netlify-forms": Warning, "netlify-identity": Warning,
-		"netlify-functions": Info, "netlify-system-env": Info, "netlify-adapter": Warning,
+		"netlify-functions": Info, "netlify-system-env": Info, "netlify-adapter": Warning, "netlify-base-dir": Info,
 	} {
 		if api[rule] != want {
 			t.Errorf("API %s: got %q, want %q", rule, api[rule], want)

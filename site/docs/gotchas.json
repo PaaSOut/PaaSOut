@@ -228,6 +228,13 @@
     ]
   },
   {
+    "id": "netlify-base-dir",
+    "title": "Which folder the site builds from",
+    "sources": [
+      "netlify"
+    ]
+  },
+  {
     "id": "netlify-blobs",
     "title": "Netlify Blobs",
     "sources": [

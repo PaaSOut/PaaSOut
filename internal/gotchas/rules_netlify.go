@@ -25,6 +25,7 @@ func init() {
 	register(Rule{ID: "netlify-adapter", Title: "Framework built with a Netlify adapter", Sources: src, Check: checkNetlifyAdapter})
 	register(Rule{ID: "netlify-static-toolchain", Title: "Static generator that isn't Node", Sources: src, Check: checkVercelToolchain})
 	register(Rule{ID: "netlify-toml-only", Title: "netlify.toml holds no site variables or domains", Sources: src, Check: checkNetlifyTOMLOnly})
+	register(Rule{ID: "netlify-base-dir", Title: "Which folder the site builds from", Sources: src, Check: checkNetlifyBaseDir})
 }
 
 // webExts are the files a site's pages and code live in.
@@ -291,5 +292,17 @@ func checkNetlifyTOMLOnly(in Input) []Finding {
 	return []Finding{{Severity: Warning,
 		Detail: "netlify.toml and the repo don't hold the site's environment variables (beyond [build.environment]) or its domains: those live on Netlify.",
 		Fix:    "Analyze netlify:<site> (`paasout sources apps netlify` lists them) to read them, or supply the variables with --env-file.",
+	}}
+}
+
+// checkNetlifyBaseDir: Netlify's API doesn't return a site's base directory, so a site read
+// from the API is built from the repo root. A monorepo site built from a subfolder isn't.
+func checkNetlifyBaseDir(in Input) []Finding {
+	if in.App.Extra["netlify_api"] == "" || in.App.Extra["netlify_toml"] != "" {
+		return nil
+	}
+	return []Finding{{Severity: Info,
+		Detail: "Netlify's API doesn't say which folder of the repo the site builds from, so PaaSOut builds it from the repo root.",
+		Fix:    "If the site lives in a subfolder (a monorepo), analyze its netlify.toml instead (`paasout analyze <checkout>/<subfolder>/netlify.toml`), or check the build in the plan's preview before cutover.",
 	}}
 }
