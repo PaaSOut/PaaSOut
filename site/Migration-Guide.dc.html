@@ -9,7 +9,7 @@
 <x-dc>
 <helmet>
 <title>Migration guide template · PaaSOut</title>
-<meta name="description" content="Step-by-step guide to moving your app between a PaaS and a server you control with PaaSOut.">
+<meta name="description" content="Migrate from {{ from }} to {{ to }} step by step with PaaSOut, a free open-source CLI. See the cost first, test on a preview URL, then switch DNS.">
 <meta property="og:type" content="article">
 <link rel="icon" href="/icon.svg" type="image/svg+xml">
 <link rel="icon" href="/brand/icon-32.png" sizes="32x32" type="image/png">
@@ -24,6 +24,8 @@
 @media (prefers-color-scheme:dark){:root{color-scheme:dark;--bg:oklch(0.17 0.008 60);--bg2:oklch(0.215 0.01 60);--ink:oklch(0.95 0.005 80);--mut:oklch(0.74 0.01 80);--line:oklch(0.32 0.01 60);--acc-ink:oklch(0.78 0.15 48);--term:oklch(0.125 0.008 60)}}
 body{margin:0;background:var(--bg);color:var(--ink);font-family:'Schibsted Grotesk',system-ui,sans-serif;font-size:17px;line-height:1.6;-webkit-font-smoothing:antialiased}
 a{color:var(--acc-ink)}a:hover{color:var(--ink)}
+code{font-family:'JetBrains Mono',ui-monospace,monospace;font-size:0.88em}
+main li{min-width:0}
 :focus-visible{outline:2px solid var(--acc-ink);outline-offset:2px}
 </style>
 </helmet>
@@ -35,67 +37,96 @@ a{color:var(--acc-ink)}a:hover{color:var(--ink)}
 
 <main style="max-width:760px;margin:0 auto;padding:clamp(16px,4vw,40px) clamp(20px,5vw,48px) clamp(56px,8vw,96px)">
   <nav aria-label="Breadcrumb" style="font-size:14px;color:var(--mut);margin-bottom:20px"><a href="Landing-Page.dc.html">PaaSOut</a> / Migration guides / {{ from }} to {{ to }}</nav>
-  <h1 style="font-size:clamp(34px,5.5vw,56px);line-height:1.04;letter-spacing:-0.035em;font-weight:800;margin:0 0 16px;text-wrap:balance">Move from {{ from }} to <span style="color:var(--acc-ink)">{{ to }}</span></h1>
-  <p style="font-size:clamp(18px,2vw,20px);color:var(--mut);margin:0 0 28px;text-wrap:pretty">Keep the app, lose the bill. PaaSOut reads your {{ from }} app, builds a {{ to }} server for it and deploys there. Your {{ from }} app is never touched, so you can test first and switch DNS when you're ready.</p>
+  <h1 style="font-size:clamp(34px,5.5vw,56px);line-height:1.04;letter-spacing:-0.035em;font-weight:800;margin:0 0 16px;text-wrap:balance">Migrate from {{ from }} to <span style="color:var(--acc-ink)">{{ to }}</span></h1>
+  <p style="font-size:clamp(18px,2vw,20px);color:var(--mut);margin:0 0 28px;text-wrap:pretty">Keep the app, lose the {{ from }} bill. PaaSOut reads your {{ from }} app, plans the move to {{ to }} with the monthly cost before and after, and sets it up once you approve. Your {{ from }} app keeps running the whole time, so you test on a preview URL first and switch DNS when you're ready.</p>
 
   <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:16px;border:1.5px solid var(--ink);border-radius:14px;padding:20px;box-shadow:6px 6px 0 var(--acc);margin-bottom:clamp(40px,6vw,64px)">
-    <div><div style="font-weight:800;font-size:20px">How much would you save?</div><div style="color:var(--mut);font-size:15px">The calculator opens with {{ from }} and {{ to }} already chosen.</div></div>
+    <div><div style="font-weight:800;font-size:20px">How much would you save?</div><div style="color:var(--mut);font-size:15px">The calculator opens with {{ from }} and {{ to }} already chosen, at real list prices.</div></div>
     <a href="{{ calcHref }}" style="display:inline-flex;align-items:center;font-weight:700;min-height:48px;padding:0 22px;border-radius:10px;background:var(--acc);color:var(--on-acc);text-decoration:none">See your savings</a>
   </div>
 
+  <h2 style="font-size:clamp(24px,3vw,32px);letter-spacing:-0.02em;margin:0 0 8px">Is it worth it?</h2>
+  <p style="margin:0 0 clamp(36px,5vw,56px);color:var(--mut)">Usually, if your database moves too. For reference: a typical small DigitalOcean App Platform app (1 GB web service, queue worker, scheduler, managed Postgres and Spaces, about $40 a month) costs about $25 a month on a Hetzner 4 GB server with the database moved. That's about 38% less, or $181 a year; on a DigitalOcean Droplet it's about 28% less. Heroku apps often save 70% or more, and several apps sharing one server save more again. Keep a managed database attached and one small app saves close to nothing. The calculator above and <code>paasout plan</code> both show your real numbers before you commit to anything.</p>
+
   <h2 style="font-size:clamp(24px,3vw,32px);letter-spacing:-0.02em;margin:0 0 8px">Before you start</h2>
   <ul style="margin:0 0 clamp(36px,5vw,56px);padding-left:20px;color:var(--mut)">
-    <li>A read-only API token for {{ from }}.</li>
-    <li>An API token for {{ to }}, or SSH access to a server you already have.</li>
-    <li>Go installed, to install PaaSOut.</li>
+    <li><strong style="color:var(--ink)">Your {{ from }} app:</strong> its config file from your repo, or API access with a token (read-only where {{ from }} offers one). <code>paasout sources</code> shows the formats.</li>
+    <li><strong style="color:var(--ink)">Where it's going:</strong> SSH access to a server you already have, or an API token for DigitalOcean, Hetzner, Vultr, Linode, Lightsail or Scaleway so PaaSOut can create one. The plan tells you which permissions the token needs.</li>
+    <li><strong style="color:var(--ink)">Your secret values</strong> in a local env file (KEY=VALUE lines). <code>paasout analyze</code> lists every name the app needs. Values go only to your server and never show up in output.</li>
+    <li><strong style="color:var(--ink)">Go</strong>, to install PaaSOut.</li>
   </ul>
 
   <h2 style="font-size:clamp(24px,3vw,32px);letter-spacing:-0.02em;margin:0 0 16px">The move, step by step</h2>
   <ol style="list-style:none;padding:0;margin:0 0 clamp(36px,5vw,56px);display:grid;gap:24px">
     <li>
-      <h3 style="font-size:18px;margin:0 0 6px">1. Install</h3>
+      <h3 style="font-size:18px;margin:0 0 6px">1. Install PaaSOut</h3>
       <pre style="margin:0;background:var(--term);color:var(--term-ink);border-radius:10px;padding:14px 16px;overflow-x:auto;font-family:'JetBrains Mono',ui-monospace,monospace;font-size:13.5px">$ go install github.com/hillelcoren/paasout/cmd/paasout@latest</pre>
     </li>
     <li>
       <h3 style="font-size:18px;margin:0 0 6px">2. Analyze your {{ from }} app</h3>
-      <p style="margin:0 0 10px;color:var(--mut)">Reads the app's config, read-only, and lists what {{ from }} was doing for you.</p>
-      <pre style="margin:0;background:var(--term);color:var(--term-ink);border-radius:10px;padding:14px 16px;overflow-x:auto;font-family:'JetBrains Mono',ui-monospace,monospace;font-size:13.5px;line-height:1.7"><span style="color:var(--term-mut)"># TODO: real output for this source</span>
-$ paasout analyze</pre>
+      <p style="margin:0 0 10px;color:var(--mut)">Read-only, so it can't break anything. It reports what the app runs (web services, workers, cron, pre-deploy commands), which secrets it needs, what {{ from }} was quietly doing for you, and what the app costs today.</p>
+      <pre style="margin:0;background:var(--term);color:var(--term-ink);border-radius:10px;padding:14px 16px;overflow-x:auto;font-family:'JetBrains Mono',ui-monospace,monospace;font-size:13.5px;line-height:1.7"><span style="color:var(--term-mut)"># &lt;source&gt;: a config file in your repo, or do:, heroku:, render:,
+# railway:, fly: or vercel: and the app's name, e.g. heroku:shop</span>
+$ paasout analyze &lt;source&gt;</pre>
     </li>
     <li>
-      <h3 style="font-size:18px;margin:0 0 6px">3. See the plan</h3>
-      <p style="margin:0 0 10px;color:var(--mut)">Shows the {{ to }} server it would create, every change, and the monthly cost. Nothing has happened yet.</p>
-      <pre style="margin:0;background:var(--term);color:var(--term-ink);border-radius:10px;padding:14px 16px;overflow-x:auto;font-family:'JetBrains Mono',ui-monospace,monospace;font-size:13.5px;line-height:1.7"><span style="color:var(--term-mut)"># TODO: real output for this pair</span>
-$ paasout plan</pre>
+      <h3 style="font-size:18px;margin:0 0 6px">3. Plan the move to {{ to }}</h3>
+      <p style="margin:0 0 10px;color:var(--mut)">Lists every action, the monthly cost before and after, whether the app fits in the server's RAM, and the preview URL you'll get. It writes a plan file and changes nothing. Add <code>--current-cost</code> with your monthly {{ from }} bill for an exact savings line, and <code>--runtime</code> to use Coolify, Dokploy, Kamal or Dokku instead of Docker Compose + Caddy.</p>
+      <pre style="margin:0;background:var(--term);color:var(--term-ink);border-radius:10px;padding:14px 16px;overflow-x:auto;font-family:'JetBrains Mono',ui-monospace,monospace;font-size:13.5px;line-height:1.7"><span style="color:var(--term-mut)"># a new server, with the database moved onto it (paasout targets lists providers)</span>
+$ paasout plan &lt;source&gt; --new --provider &lt;provider&gt; --server apps-1 --databases move --env-file app.env
+<span style="color:var(--term-mut)"># or a server you already have</span>
+$ paasout plan &lt;source&gt; --host root@&lt;address&gt; --server apps-1 --databases move --env-file app.env</pre>
     </li>
     <li>
       <h3 style="font-size:18px;margin:0 0 6px">4. Approve it</h3>
-      <p style="margin:0 0 10px;color:var(--mut)">Only a person can do this step.</p>
-      <pre style="margin:0;background:var(--term);color:var(--term-ink);border-radius:10px;padding:14px 16px;overflow-x:auto;font-family:'JetBrains Mono',ui-monospace,monospace;font-size:13.5px">$ paasout approve</pre>
+      <p style="margin:0 0 10px;color:var(--mut)">Only a person can do this step. The approval covers this exact plan, once. If anything changed since you planned, apply refuses it and you plan again.</p>
+      <pre style="margin:0;background:var(--term);color:var(--term-ink);border-radius:10px;padding:14px 16px;overflow-x:auto;font-family:'JetBrains Mono',ui-monospace,monospace;font-size:13.5px">$ paasout approve paasout-plan-shop.json</pre>
     </li>
     <li>
-      <h3 style="font-size:18px;margin:0 0 6px">5. Apply</h3>
-      <p style="margin:0 0 10px;color:var(--mut)">Creates the server, deploys the app and prints a preview URL.</p>
-      <pre style="margin:0;background:var(--term);color:var(--term-ink);border-radius:10px;padding:14px 16px;overflow-x:auto;font-family:'JetBrains Mono',ui-monospace,monospace;font-size:13.5px">$ paasout apply</pre>
+      <h3 style="font-size:18px;margin:0 0 6px">5. Apply and test</h3>
+      <p style="margin:0 0 10px;color:var(--mut)">Sets up the server (installing the runtime if it's missing), deploys the app with a test copy of your data, and gives you a preview URL like https://shop.&lt;ip&gt;.sslip.io. Click around; <code>verify</code> checks health and DNS. {{ from }} is still serving your users.</p>
+      <pre style="margin:0;background:var(--term);color:var(--term-ink);border-radius:10px;padding:14px 16px;overflow-x:auto;font-family:'JetBrains Mono',ui-monospace,monospace;font-size:13.5px;line-height:1.7">$ paasout apply paasout-plan-shop.json
+$ paasout verify shop --server apps-1</pre>
     </li>
     <li>
-      <h3 style="font-size:18px;margin:0 0 6px">6. Test, then switch DNS</h3>
-      <p style="margin:0;color:var(--mut)">Check the app on the preview URL. When you're happy, point your domain at the new server. Remove the {{ from }} app yourself once you no longer need it as a fallback.</p>
+      <h3 style="font-size:18px;margin:0 0 6px">6. Cut over</h3>
+      <p style="margin:0 0 10px;color:var(--mut)">If your database moved, put the {{ from }} app in maintenance mode so nothing new is written, then approve the cutover. PaaSOut makes the final data copy, checks every table's row count, restarts the app and lists the DNS records to change.</p>
+      <pre style="margin:0;background:var(--term);color:var(--term-ink);border-radius:10px;padding:14px 16px;overflow-x:auto;font-family:'JetBrains Mono',ui-monospace,monospace;font-size:13.5px;line-height:1.7">$ paasout approve paasout-plan-shop.json --cutover
+$ paasout cutover paasout-plan-shop.json</pre>
+    </li>
+    <li>
+      <h3 style="font-size:18px;margin:0 0 6px">7. Switch DNS</h3>
+      <p style="margin:0;color:var(--mut)">Change the records at your DNS provider. PaaSOut never touches {{ from }}, so keep the old app paused, not deleted, until you're sure: pointing DNS back is your rollback. Then remove it yourself.</p>
     </li>
   </ol>
 
-  <h2 style="font-size:clamp(24px,3vw,32px);letter-spacing:-0.02em;margin:0 0 8px">What to watch for on {{ from }}</h2>
-  <p style="margin:0 0 12px;color:var(--mut)">TODO: per-source notes. PaaSOut checks for all of these:</p>
-  <ul style="margin:0 0 clamp(36px,5vw,56px);padding-left:20px;color:var(--mut);columns:2 240px;column-gap:32px">
-    <li>Pre-deploy migrations</li><li>Workers and cron jobs</li><li>Secrets the platform held</li><li>Managed databases on private networks</li><li>Calls to the platform's own API</li><li>Real-IP headers</li><li>Auto-deploy on push</li><li>Buildpacks</li>
+  <h2 style="font-size:clamp(24px,3vw,32px);letter-spacing:-0.02em;margin:0 0 8px">What {{ from }} was doing for you</h2>
+  <p style="margin:0 0 12px;color:var(--mut)">A PaaS does a lot quietly, and these are what usually break a do-it-yourself move. <code>paasout analyze</code> checks for all of them and tells you which apply to your app:</p>
+  <ul style="margin:0 0 24px;padding-left:20px;color:var(--mut);columns:2 240px;column-gap:32px">
+    <li>Pre-deploy and release commands</li><li>Workers and cron jobs</li><li>Secrets held by the platform</li><li>Variables the platform filled in</li><li>Managed databases on private networks</li><li>Calls to the platform's own API</li><li>Real-IP headers</li><li>Deploy on push</li><li>Buildpack builds</li><li>Volumes and disks</li><li>Apps that scaled to zero</li><li>Custom domains</li>
   </ul>
+  <p style="margin:0 0 12px;color:var(--mut)">Each platform also has its own quirks. Here's what PaaSOut looks for on each one, {{ from }} included:</p>
+  <dl style="margin:0 0 clamp(36px,5vw,56px);display:grid;gap:14px">
+    <div><dt style="font-weight:700">DigitalOcean App Platform</dt><dd style="margin:2px 0 0;color:var(--mut)">Bindable variables like <code>${db.DATABASE_URL}</code>, apps and databases inside a VPC, and a repo spec file that may miss changes made in the console. No API token? Export the spec with <code>doctl apps spec get</code>.</dd></div>
+    <div><dt style="font-weight:700">Heroku</dt><dd style="margin:2px 0 0;color:var(--mut)">Release phase, dyno filesystems that were ephemeral, eco dynos that slept, Heroku Scheduler jobs (the API can't read them, so you recreate them as cron), Heroku Postgres and Key-Value Store connection quirks, and other add-ons. Deleting a Heroku app deletes its add-ons and their data, so keep it until you're sure.</dd></div>
+    <div><dt style="font-weight:700">Render</dt><dd style="margin:2px 0 0;color:var(--mut)">Persistent disks, private services, Render Postgres access rules, free services that slept, cron jobs that ran in UTC, and initial deploy hooks that ran once.</dd></div>
+    <div><dt style="font-weight:700">Railway</dt><dd style="margin:2px 0 0;color:var(--mut)"><code>*.railway.internal</code> hostnames, <code>RAILWAY_*</code> variables, volumes, Nixpacks and Railpack builds, databases that are private by default, and services that slept.</dd></div>
+    <div><dt style="font-weight:700">Fly.io</dt><dd style="margin:2px 0 0;color:var(--mut)">Volumes, Machines that stop when idle, apps in several regions, <code>.internal</code> and <code>.flycast</code> private networking, <code>FLY_*</code> variables, images in Fly's registry, and custom domain certificates.</dd></div>
+    <div><dt style="font-weight:700">Vercel</dt><dd style="margin:2px 0 0;color:var(--mut)">Static and Node apps only: Vercel Functions and Edge Middleware are flagged, not converted. Also Next.js image optimization, the ISR cache, Vercel Cron Jobs, <code>VERCEL_*</code> variables, and rewrites, redirects and headers.</dd></div>
+  </dl>
+
+  <h2 style="font-size:clamp(24px,3vw,32px);letter-spacing:-0.02em;margin:0 0 8px">Your database</h2>
+  <p style="margin:0 0 clamp(36px,5vw,56px);color:var(--mut)">By default your {{ from }} database stays where it is and the app connects to it from its new home. That's the gentlest start, but for one small app it saves little. With <code>--databases move</code>, Postgres and MySQL are recreated on the server and the data is copied twice: a test copy at apply, and the final copy at cutover with every table's row count checked. Redis is recreated empty. The copy runs on the server, so your data never passes through your machine.</p>
 
   <h2 style="font-size:clamp(24px,3vw,32px);letter-spacing:-0.02em;margin:0 0 8px">What you end up with</h2>
-  <p style="margin:0 0 clamp(36px,5vw,56px);color:var(--mut)">A {{ to }} server running your app with the runtime you chose: Docker Compose + Caddy, Coolify, Dokploy, Kamal or Dokku. Plain files you can read. Nothing on the server depends on PaaSOut, and more apps can share it later.</p>
+  <p style="margin:0 0 clamp(36px,5vw,56px);color:var(--mut)">Your app on {{ to }}, run by Docker Compose + Caddy (the default) or by Coolify, Dokploy, Kamal or Dokku. Plain files you can read and edit. Nothing on the server depends on PaaSOut, so you can uninstall it after cutover. Your next app can share the same server; each plan checks the RAM and that no domains clash.</p>
+
+  <h2 style="font-size:clamp(24px,3vw,32px);letter-spacing:-0.02em;margin:0 0 8px">If something goes wrong</h2>
+  <p style="margin:0 0 clamp(36px,5vw,56px);color:var(--mut)">Before cutover, nothing has changed on {{ from }}. Stop at any point and you've lost a little time (plus the new server's bill, if PaaSOut created one, until you delete it). With the Compose runtime, a release that crash-loops is rolled back to the previous one automatically. After cutover, point DNS back at {{ from }} to roll back; if your database moved, copy back anything written on the new server first.</p>
 
   <div style="display:flex;gap:12px;flex-wrap:wrap">
     <a href="{{ calcHref }}" style="display:inline-flex;align-items:center;font-weight:700;min-height:48px;padding:0 22px;border-radius:10px;background:var(--acc);color:var(--on-acc);text-decoration:none">See your savings</a>
-    <a href="https://github.com/hillelcoren/paasout" style="display:inline-flex;align-items:center;font-weight:700;min-height:48px;padding:0 22px;border:1px solid var(--ink);border-radius:10px;color:var(--ink);text-decoration:none">View on GitHub</a>
+    <a href="https://github.com/hillelcoren/paasout" style="display:inline-flex;align-items:center;font-weight:700;min-height:48px;padding:0 22px;border:1px solid var(--ink);border-radius:10px;color:var(--ink);text-decoration:none">Read the code on GitHub</a>
   </div>
 </main>
 

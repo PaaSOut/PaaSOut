@@ -45,7 +45,7 @@ def guide(template, src, tgt):
     out = out.replace("&quot;default&quot;:&quot;Hetzner&quot;", "&quot;default&quot;:&quot;%s&quot;" % html.escape(tgt["name"]))
     out = out.replace("&quot;default&quot;:&quot;app-platform&quot;", "&quot;default&quot;:&quot;%s&quot;" % src["id"])
     out = out.replace("&quot;default&quot;:&quot;hetzner&quot;", "&quot;default&quot;:&quot;%s&quot;" % tgt["id"])
-    title = "Move from %s to %s | PaaSOut" % (src["name"], tgt["name"])
+    title = "Migrate from %s to %s, step by step | PaaSOut" % (src["name"], tgt["name"])
     out = re.sub(r"<title>.*?</title>", "<title>%s</title>" % html.escape(title), out, count=1, flags=re.S)
     return links(out)
 
