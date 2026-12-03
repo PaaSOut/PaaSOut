@@ -1,0 +1,38 @@
+[
+  {
+    "key": "DATABASE_URL",
+    "scopes": ["builds", "functions", "runtime", "post-processing"],
+    "values": [{"id": "val-db", "value": "postgres://acme:acme-db-pass-123@db.acme.test:5432/shop", "context": "all"}],
+    "is_secret": false
+  },
+  {
+    "key": "NEXT_PUBLIC_SITE_URL",
+    "scopes": ["builds", "functions", "runtime", "post-processing"],
+    "values": [
+      {"id": "val-url-prod", "value": "https://shop.acme.test", "context": "production"},
+      {"id": "val-url-preview", "value": "https://preview.acme.test", "context": "deploy-preview"}
+    ],
+    "is_secret": false
+  },
+  {
+    "key": "SENTRY_AUTH_TOKEN",
+    "scopes": ["builds"],
+    "values": [{"id": "val-sentry", "value": "acme-sentry-tok-456", "context": "all"}],
+    "is_secret": false
+  },
+  {
+    "key": "STRIPE_SECRET_KEY",
+    "scopes": ["functions"],
+    "values": [
+      {"id": "val-stripe", "value": "", "context": "production"},
+      {"id": "val-stripe-dev", "value": "acme-stripe-dev-789", "context": "dev"}
+    ],
+    "is_secret": true
+  },
+  {
+    "key": "PREVIEW_ONLY",
+    "scopes": [],
+    "values": [{"id": "val-preview", "value": "1", "context": "deploy-preview"}],
+    "is_secret": false
+  }
+]

@@ -1,0 +1,15 @@
+{
+  "name": "@acme/shop",
+  "private": true,
+  "scripts": {
+    "build": "next build",
+    "build:prod": "next build",
+    "start": "next start"
+  },
+  "dependencies": {
+    "@netlify/blobs": "8.1.0",
+    "next": "15.1.0",
+    "react": "19.0.0",
+    "react-dom": "19.0.0"
+  }
+}

@@ -1,0 +1,50 @@
+[build]
+  command = "npm run build"
+  publish = ".next"
+
+[build.environment]
+  NEXT_TELEMETRY_DISABLED = "1"
+
+[context.production]
+  command = "npm run build:prod"
+
+[context.deploy-preview.environment]
+  NEXT_PUBLIC_BANNER = "preview"
+
+[[plugins]]
+  package = "@netlify/plugin-nextjs"
+
+[[plugins]]
+  package = "@netlify/plugin-lighthouse"
+
+[[redirects]]
+  from = "/old-blog/*"
+  to = "/blog/:splat"
+  status = 301
+
+[[redirects]]
+  from = "/api/legacy/*"
+  to = "https://legacy.acme.test/:splat"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/"
+  to = "/uk"
+  status = 302
+  conditions = {Country = ["GB"]}
+
+[[headers]]
+  for = "/*"
+  [headers.values]
+    X-Frame-Options = "DENY"
+
+[functions."report"]
+  schedule = "@daily"
+
+[[edge_functions]]
+  path = "/geo"
+  function = "geo"
+
+[images]
+  remote_images = ["https://cdn.acme.test/.*"]

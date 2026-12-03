@@ -1,0 +1,31 @@
+{
+  "id": "0f6a1c2e-3b4d-4e5f-8a9b-0c1d2e3f4a5b",
+  "name": "acme-shop",
+  "state": "current",
+  "plan": "nf_team_pro",
+  "account_id": "acct_acme",
+  "account_slug": "acme",
+  "custom_domain": "shop.acme.test",
+  "domain_aliases": ["www.shop.acme.test", "acme-shop.netlify.app"],
+  "url": "https://shop.acme.test",
+  "ssl_url": "https://shop.acme.test",
+  "admin_url": "https://app.netlify.com/projects/acme-shop",
+  "git_provider": "github",
+  "build_settings": {
+    "provider": "github",
+    "repo_path": "acme/shop",
+    "repo_url": "https://github.com/acme/shop",
+    "repo_branch": "main",
+    "dir": ".next",
+    "cmd": "npm run build",
+    "functions_dir": "netlify/functions",
+    "stop_builds": false
+  },
+  "published_deploy": {
+    "id": "6650aa00acme0001",
+    "branch": "main",
+    "context": "production",
+    "framework": "next",
+    "function_schedules": [{"name": "nightly", "cron": "0 3 * * *"}]
+  }
+}

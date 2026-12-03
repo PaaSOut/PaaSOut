@@ -324,7 +324,7 @@ func ParseJSON(data []byte, ref string, repo *gitinfo.Repo) (*model.App, error) 
 	if vj.Framework != nil {
 		spec.Framework = *vj.Framework
 	} else {
-		spec.Framework = detectFramework(dir, pkg.Dependencies, pkg.DevDependencies)
+		spec.Framework = DetectFramework(dir, pkg.Dependencies, pkg.DevDependencies)
 	}
 
 	var routing []string
@@ -392,9 +392,9 @@ func ParseJSON(data []byte, ref string, repo *gitinfo.Repo) (*model.App, error) 
 	return app, nil
 }
 
-// detectFramework does what Vercel's framework detection does for the common cases: look at
+// DetectFramework does what Vercel's framework detection does for the common cases: look at
 // dependencies and config files.
-func detectFramework(dir string, deps ...map[string]string) string {
+func DetectFramework(dir string, deps ...map[string]string) string {
 	has := func(name string) bool {
 		for _, d := range deps {
 			if _, ok := d[name]; ok {

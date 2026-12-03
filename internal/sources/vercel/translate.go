@@ -78,7 +78,7 @@ func Translate(s *Spec) (*model.App, error) {
 	build := model.Build{Git: s.Git, SourceDir: strings.Trim(s.RootDirectory, "/")}
 	install := s.InstallCommand
 	if install == "" {
-		install = installFor(s.Lockfile)
+		install = InstallFor(s.Lockfile)
 	} else if (strings.HasPrefix(install, "pnpm") || strings.HasPrefix(install, "yarn")) && !strings.Contains(install, "corepack") {
 		install = "corepack enable && " + install // the node image has npm only; Vercel had all three
 	}
@@ -159,7 +159,26 @@ func Translate(s *Spec) (*model.App, error) {
 	return app, nil
 }
 
-func installFor(lockfile string) string {
+// StaticOutputDir is a static framework's default output directory (ok is false for a
+// framework that isn't a static generator). Other sources that use Vercel's framework slugs
+// (Netlify) share these tables.
+func StaticOutputDir(framework string) (dir string, ok bool) {
+	dir, ok = staticOutput[framework]
+	return dir, ok && !nodeServers[framework]
+}
+
+// NodeServer reports whether a framework runs as a Node server started with npm start.
+func NodeServer(framework string) bool { return nodeServers[framework] }
+
+// StaticToolchain is the build command of a static generator that needs a toolchain other
+// than Node (hugo, jekyll, ...).
+func StaticToolchain(framework string) (cmd string, ok bool) {
+	cmd, ok = nonNodeStatic[framework]
+	return cmd, ok
+}
+
+// InstallFor is the install command for a lockfile (npm, pnpm, yarn, bun, "" for none).
+func InstallFor(lockfile string) string {
 	switch lockfile {
 	case "pnpm":
 		return "corepack enable && pnpm install --frozen-lockfile"

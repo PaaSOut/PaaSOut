@@ -25,10 +25,13 @@ func TestRegistryPicksEachFileSource(t *testing.T) {
 		td("railway", "config-json"):                       "railway-config",
 		td("vercel", "next-app", "vercel.json"):            "vercel-json",
 		td("vercel", "vite-spa"):                           "vercel-json",
+		td("netlify", "next-app", "netlify.toml"):          "netlify-toml",
+		td("netlify", "vite-spa"):                          "netlify-toml",
 		td("digitalocean", "node-buildpack.yaml"):          "digitalocean-spec",
 		"railway:prj-1":                                    "railway-api",
 		"fly:acme-web":                                     "fly-api",
 		"vercel:acme-shop":                                 "vercel-api",
+		"netlify:acme-shop":                                "netlify-api",
 	} {
 		s := sources.For(path)
 		if s == nil || s.Info().Name != want {
