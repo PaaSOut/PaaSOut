@@ -460,7 +460,8 @@ class Component extends DCLogic {
     const plat = p.platforms.find(x => x.id === s.from) || p.platforms[0];
     const prov = p.providers.find(x => x.id === s.to) || p.providers[0];
     const billOnly = !plat.sizes.length, mode = billOnly ? 'bill' : s.mode;
-    const priceOf = ram => (plat.sizes.find(x => x.ram_mb === ram) || plat.sizes[0] || { price: 0 }).price;
+    // A size the platform doesn't offer costs what its next size up costs (you'd have to buy that).
+    const priceOf = ram => { const up = [...plat.sizes].sort((a, b) => a.ram_mb - b.ram_mb).find(x => x.ram_mb >= ram); return (up || plat.sizes[plat.sizes.length - 1] || { price: 0 }).price; };
     let current, need, keptDb = 0, webCost = 0, workerCost = 0, dbCost = 0;
     if (mode === 'bill') {
       current = parseFloat(s.bill) || 0;

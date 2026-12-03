@@ -1,6 +1,6 @@
 {
-  "_README": "PLACEHOLDER DATA. Every price below is a made-up round number, not a real quote. Replace before launch. See README.md.",
-  "placeholder": true,
+  "_README": "Prices taken from official pricing pages, docs and public pricing APIs on 2026-12-03 (sources in _sources). They change often: recheck before relying on them.",
+  "placeholder": false,
   "as_of": "2026-12-03",
   "currency": "USD",
   "sizing": {
@@ -10,33 +10,83 @@
     "db_ram_mb": 1024
   },
   "platforms": [
-    { "id": "app-platform", "name": "DigitalOcean App Platform", "short": "App Platform", "managed_db_price": 15,
+    { "id": "app-platform", "name": "DigitalOcean App Platform", "short": "App Platform", "managed_db_price": 15.15,
+      "sizes": [ { "ram_mb": 512, "price": 5 }, { "ram_mb": 1024, "price": 10 }, { "ram_mb": 2048, "price": 25 }, { "ram_mb": 4096, "price": 50 }, { "ram_mb": 8192, "price": 98 } ] },
+    { "id": "heroku", "name": "Heroku", "short": "Heroku", "managed_db_price": 5,
+      "sizes": [ { "ram_mb": 512, "price": 7 }, { "ram_mb": 1024, "price": 50 }, { "ram_mb": 2560, "price": 250 }, { "ram_mb": 14336, "price": 500 } ] },
+    { "id": "render", "name": "Render", "short": "Render", "managed_db_price": 6,
+      "sizes": [ { "ram_mb": 512, "price": 7 }, { "ram_mb": 2048, "price": 25 }, { "ram_mb": 4096, "price": 85 }, { "ram_mb": 8192, "price": 135 } ] },
+    { "id": "railway", "name": "Railway", "short": "Railway", "managed_db_price": 20,
       "sizes": [ { "ram_mb": 512, "price": 10 }, { "ram_mb": 1024, "price": 20 }, { "ram_mb": 2048, "price": 40 }, { "ram_mb": 4096, "price": 80 }, { "ram_mb": 8192, "price": 160 } ] },
-    { "id": "heroku", "name": "Heroku", "short": "Heroku", "managed_db_price": 15,
-      "sizes": [ { "ram_mb": 512, "price": 10 }, { "ram_mb": 1024, "price": 30 }, { "ram_mb": 2048, "price": 60 }, { "ram_mb": 4096, "price": 120 }, { "ram_mb": 8192, "price": 240 } ] },
-    { "id": "render", "name": "Render", "short": "Render", "managed_db_price": 15,
-      "sizes": [ { "ram_mb": 512, "price": 10 }, { "ram_mb": 1024, "price": 20 }, { "ram_mb": 2048, "price": 40 }, { "ram_mb": 4096, "price": 80 }, { "ram_mb": 8192, "price": 160 } ] },
-    { "id": "railway", "name": "Railway", "short": "Railway", "managed_db_price": 15,
-      "sizes": [ { "ram_mb": 512, "price": 10 }, { "ram_mb": 1024, "price": 20 }, { "ram_mb": 2048, "price": 40 }, { "ram_mb": 4096, "price": 80 }, { "ram_mb": 8192, "price": 160 } ] },
-    { "id": "fly", "name": "Fly.io", "short": "Fly", "managed_db_price": 15,
-      "sizes": [ { "ram_mb": 512, "price": 5 }, { "ram_mb": 1024, "price": 10 }, { "ram_mb": 2048, "price": 20 }, { "ram_mb": 4096, "price": 40 }, { "ram_mb": 8192, "price": 80 } ] },
+    { "id": "fly", "name": "Fly.io", "short": "Fly", "managed_db_price": 38,
+      "sizes": [ { "ram_mb": 512, "price": 3.69 }, { "ram_mb": 1024, "price": 6.70 }, { "ram_mb": 2048, "price": 12.70 }, { "ram_mb": 4096, "price": 25.40 }, { "ram_mb": 8192, "price": 50.80 } ] },
     { "id": "vercel", "name": "Vercel", "short": "Vercel", "managed_db_price": 0,
       "_note": "Usage-billed: no sizes, so the calculator switches to 'my monthly bill' mode.",
       "sizes": [] }
   ],
   "providers": [
-    { "id": "hetzner", "name": "Hetzner", "url": "https://example.com/TODO-hetzner-link",
-      "servers": [ { "name": "PLACEHOLDER-2GB", "ram_mb": 2048, "vcpu": 2, "price": 5 }, { "name": "PLACEHOLDER-4GB", "ram_mb": 4096, "vcpu": 2, "price": 10 }, { "name": "PLACEHOLDER-8GB", "ram_mb": 8192, "vcpu": 4, "price": 20 }, { "name": "PLACEHOLDER-16GB", "ram_mb": 16384, "vcpu": 8, "price": 40 }, { "name": "PLACEHOLDER-32GB", "ram_mb": 32768, "vcpu": 16, "price": 80 } ] },
-    { "id": "digitalocean", "name": "DigitalOcean", "url": "https://example.com/TODO-digitalocean-link",
-      "servers": [ { "name": "PLACEHOLDER-2GB", "ram_mb": 2048, "vcpu": 1, "price": 10 }, { "name": "PLACEHOLDER-4GB", "ram_mb": 4096, "vcpu": 2, "price": 20 }, { "name": "PLACEHOLDER-8GB", "ram_mb": 8192, "vcpu": 4, "price": 40 }, { "name": "PLACEHOLDER-16GB", "ram_mb": 16384, "vcpu": 8, "price": 80 }, { "name": "PLACEHOLDER-32GB", "ram_mb": 32768, "vcpu": 16, "price": 160 } ] },
-    { "id": "vultr", "name": "Vultr", "url": "https://example.com/TODO-vultr-link",
-      "servers": [ { "name": "PLACEHOLDER-2GB", "ram_mb": 2048, "vcpu": 1, "price": 10 }, { "name": "PLACEHOLDER-4GB", "ram_mb": 4096, "vcpu": 2, "price": 20 }, { "name": "PLACEHOLDER-8GB", "ram_mb": 8192, "vcpu": 4, "price": 40 }, { "name": "PLACEHOLDER-16GB", "ram_mb": 16384, "vcpu": 8, "price": 80 }, { "name": "PLACEHOLDER-32GB", "ram_mb": 32768, "vcpu": 16, "price": 160 } ] },
-    { "id": "linode", "name": "Linode", "url": "https://example.com/TODO-linode-link",
-      "servers": [ { "name": "PLACEHOLDER-2GB", "ram_mb": 2048, "vcpu": 1, "price": 10 }, { "name": "PLACEHOLDER-4GB", "ram_mb": 4096, "vcpu": 2, "price": 20 }, { "name": "PLACEHOLDER-8GB", "ram_mb": 8192, "vcpu": 4, "price": 40 }, { "name": "PLACEHOLDER-16GB", "ram_mb": 16384, "vcpu": 8, "price": 80 }, { "name": "PLACEHOLDER-32GB", "ram_mb": 32768, "vcpu": 16, "price": 160 } ] },
-    { "id": "lightsail", "name": "Lightsail", "url": "https://example.com/TODO-lightsail-link",
-      "servers": [ { "name": "PLACEHOLDER-2GB", "ram_mb": 2048, "vcpu": 2, "price": 10 }, { "name": "PLACEHOLDER-4GB", "ram_mb": 4096, "vcpu": 2, "price": 20 }, { "name": "PLACEHOLDER-8GB", "ram_mb": 8192, "vcpu": 2, "price": 40 }, { "name": "PLACEHOLDER-16GB", "ram_mb": 16384, "vcpu": 4, "price": 80 }, { "name": "PLACEHOLDER-32GB", "ram_mb": 32768, "vcpu": 8, "price": 160 } ] },
-    { "id": "scaleway", "name": "Scaleway", "url": "https://example.com/TODO-scaleway-link",
-      "servers": [ { "name": "PLACEHOLDER-2GB", "ram_mb": 2048, "vcpu": 2, "price": 5 }, { "name": "PLACEHOLDER-4GB", "ram_mb": 4096, "vcpu": 2, "price": 10 }, { "name": "PLACEHOLDER-8GB", "ram_mb": 8192, "vcpu": 4, "price": 20 }, { "name": "PLACEHOLDER-16GB", "ram_mb": 16384, "vcpu": 8, "price": 40 }, { "name": "PLACEHOLDER-32GB", "ram_mb": 32768, "vcpu": 16, "price": 80 } ] },
+    { "id": "hetzner", "name": "Hetzner", "url": "https://www.hetzner.com/cloud/",
+      "servers": [ { "name": "CPX12", "ram_mb": 2048, "vcpu": 1, "price": 11.59 }, { "name": "CPX22", "ram_mb": 4096, "vcpu": 2, "price": 20.09 }, { "name": "CPX32", "ram_mb": 8192, "vcpu": 4, "price": 36.09 }, { "name": "CPX42", "ram_mb": 16384, "vcpu": 8, "price": 70.09 }, { "name": "CPX62", "ram_mb": 32768, "vcpu": 16, "price": 130.59 } ] },
+    { "id": "digitalocean", "name": "DigitalOcean", "url": "https://www.digitalocean.com/pricing/droplets",
+      "servers": [ { "name": "s-1vcpu-2gb", "ram_mb": 2048, "vcpu": 1, "price": 12 }, { "name": "s-2vcpu-4gb", "ram_mb": 4096, "vcpu": 2, "price": 24 }, { "name": "s-4vcpu-8gb", "ram_mb": 8192, "vcpu": 4, "price": 48 }, { "name": "s-8vcpu-16gb", "ram_mb": 16384, "vcpu": 8, "price": 96 } ] },
+    { "id": "vultr", "name": "Vultr", "url": "https://www.vultr.com/pricing/",
+      "servers": [ { "name": "vc2-1c-2gb", "ram_mb": 2048, "vcpu": 1, "price": 10 }, { "name": "vc2-2c-4gb", "ram_mb": 4096, "vcpu": 2, "price": 20 }, { "name": "vc2-4c-8gb", "ram_mb": 8192, "vcpu": 4, "price": 40 }, { "name": "vc2-6c-16gb", "ram_mb": 16384, "vcpu": 6, "price": 80 }, { "name": "vc2-8c-32gb", "ram_mb": 32768, "vcpu": 8, "price": 160 } ] },
+    { "id": "linode", "name": "Linode", "url": "https://www.akamai.com/cloud/pricing",
+      "servers": [ { "name": "Linode 2GB", "ram_mb": 2048, "vcpu": 1, "price": 12 }, { "name": "Linode 4GB", "ram_mb": 4096, "vcpu": 2, "price": 24 }, { "name": "Linode 8GB", "ram_mb": 8192, "vcpu": 4, "price": 48 }, { "name": "Linode 16GB", "ram_mb": 16384, "vcpu": 6, "price": 96 }, { "name": "Linode 32GB", "ram_mb": 32768, "vcpu": 8, "price": 192 } ] },
+    { "id": "lightsail", "name": "Lightsail", "url": "https://aws.amazon.com/lightsail/pricing/",
+      "servers": [ { "name": "$12 plan", "ram_mb": 2048, "vcpu": 2, "price": 12 }, { "name": "$24 plan", "ram_mb": 4096, "vcpu": 2, "price": 24 }, { "name": "$44 plan", "ram_mb": 8192, "vcpu": 2, "price": 44 }, { "name": "$84 plan", "ram_mb": 16384, "vcpu": 4, "price": 84 }, { "name": "$164 plan", "ram_mb": 32768, "vcpu": 8, "price": 164 } ] },
+    { "id": "scaleway", "name": "Scaleway", "url": "https://www.scaleway.com/en/pricing/virtual-instances/",
+      "servers": [ { "name": "DEV1-S", "ram_mb": 2048, "vcpu": 2, "price": 7.11 }, { "name": "DEV1-M", "ram_mb": 4096, "vcpu": 3, "price": 16.01 }, { "name": "DEV1-L", "ram_mb": 8192, "vcpu": 4, "price": 33.95 }, { "name": "PRO2-XS", "ram_mb": 16384, "vcpu": 4, "price": 88.92 }, { "name": "PRO2-S", "ram_mb": 32768, "vcpu": 8, "price": 177.03 } ] },
     { "id": "own", "name": "A server I already have", "own": true, "servers": [] }
-  ]
+  ],
+  "_sources": {
+    "app-platform": {
+      "urls": ["https://www.digitalocean.com/pricing/app-platform", "https://docs.digitalocean.com/products/app-platform/details/pricing/", "https://www.digitalocean.com/pricing/managed-databases", "https://docs.digitalocean.com/products/databases/postgresql/details/pricing/"],
+      "notes": "Shared containers: apps-s-1vcpu-0.5gb $5, apps-s-1vcpu-1gb-fixed $10, apps-s-1vcpu-2gb $25, apps-s-2vcpu-4gb $50. The 512MB and 1GB 'fixed' sizes cannot scale beyond one instance per component (scalable 1GB is $12). No shared 8GB size exists, so 8192 uses the cheapest dedicated size, apps-d-2vcpu-8gb $98. managed_db_price = cheapest Managed PostgreSQL (Standard, 1 GiB RAM / 1 vCPU, single node) at $15.15/mo on the pricing page (docs page says 'begin at $15.00'); the $7 App Platform dev database was not used (512MB, no backups, deleted with the app). Bandwidth beyond allowance not included."
+    },
+    "heroku": {
+      "urls": ["https://www.heroku.com/pricing", "https://devcenter.heroku.com/articles/heroku-postgres-plans"],
+      "notes": "Basic $7 (0.5GB), Standard-1X $25 (0.5GB), Standard-2X $50 (1GB), Performance-M $250 (2.5GB), Performance-L $500 (14GB). Eco ($5) excluded: it sleeps. No 2/4/8GB dyno exists, so 2560 (Performance-M) and 14336 (Performance-L) are listed instead. managed_db_price = Essential-0 $5 (1GB storage, 20 connections, 99.5% expected uptime, no expiry)."
+    },
+    "render": {
+      "urls": ["https://render.com/pricing"],
+      "notes": "Web service instance types: 0.5c-512mb $7, 1c-2g $25, 2c-4g $85, 2c-8g $135 (cheapest 8GB; 4c-8g is $175). No 1GB instance type exists, so 1024 is omitted. Prices are per service on top of the workspace plan (Hobby $0, Pro $25/mo). managed_db_price = cheapest paid Postgres 0.1c-256mb $6/mo (free tier excluded); storage extra at $0.30/GB."
+    },
+    "railway": {
+      "urls": ["https://railway.com/pricing", "https://docs.railway.com/reference/pricing/plans"],
+      "notes": "Usage-billed per second: RAM $0.00000386/GB/s, CPU $0.00000772/vCPU/s, quoted by Railway as $10/GB/month and $20/vCPU/month. Railway has no instance sizes, so ASSUMPTION: 1 vCPU per 2 GB RAM, fully used (same ratio as Render 1c-2g and App Platform 2vcpu-4gb). Formula: price = RAM_GB x $10 + (RAM_GB / 2) x $20 = $20 per GB. Real bills are often lower because CPU is billed on actual use. Excludes the plan fee (Hobby $5 or Pro $20/mo, which includes the same amount of usage credit), egress ($0.05/GB) and volumes ($0.15/GB-month). managed_db_price: Railway has no managed Postgres SKU; Postgres runs as a usage-billed service, so the same formula is applied at sizing.db_ram_mb (1 GB RAM, 0.5 vCPU) = $20, excluding volume storage."
+    },
+    "fly": {
+      "urls": ["https://docs.fly.io/about/pricing", "https://docs.fly.io/postgres"],
+      "notes": "Region iad/ewr (cheapest; other regions cost up to 1.6x). Rates from the pricing page's calculator: shared vCPU $0.0000008465/s including 0.25GB RAM, extra RAM $0.000002316/GB/s, 30-day month (2,592,000 s). Formula: (vCPUs x 0.0000008465 + (RAM_GB - 0.25 x vCPUs) x 0.000002316) x 2,592,000, using the cheapest shared preset that allows the RAM: 512MB and 1GB shared-cpu-1x ($3.69 and $6.70, both quoted on the page), 2GB shared-cpu-1x $12.70 (the page quotes shared-cpu-2x 2GB at $13.39), 4GB shared-cpu-2x $25.40, 8GB shared-cpu-4x $50.80. managed_db_price = Managed Postgres Basic (shared-2x, 1GB) $38/mo plus storage at $0.28/GB. The $4 Developer plan was excluded because it auto-pauses after 15 minutes idle."
+    },
+    "vercel": {
+      "urls": ["https://vercel.com/docs/postgres"],
+      "notes": "Usage-billed, so no sizes. Vercel Postgres no longer exists (moved to Neon, Dec 2024); Postgres comes from Marketplace providers billed separately, so there is no Vercel price to use. managed_db_price stays 0; it is unused in bill-only mode."
+    },
+    "hetzner": {
+      "urls": ["https://www.hetzner.com/cloud/regular-performance/", "https://www.hetzner.com/cloud/cost-optimized/", "https://www.hetzner.com/_resources/app/data/app/live_data_prices.json"],
+      "notes": "Regular Performance (CPX, shared AMD x86) in Helsinki HEL1, the cheapest location. USD prices are Hetzner's own USD prices (server plus primary IPv4 at $0.60), excluding VAT, so no conversion was needed. EUR equivalents: CPX12 9.99, CPX22 16.99, CPX32 30.49, CPX42 59.49, CPX62 110.99 (cross-check: ECB rate 1 EUR = 1.0856 USD on 2026-12-02). NBG1/FSN1 cost about 18% more. The Cost-Optimized CX line (x86) is cheaper per GB (USD incl. IPv4: CX23 4GB $7.09, CX33 8GB $10.59, CX43 16GB $19.09, CX53 32GB $35.59) but every CX plan is marked 'not available' on 2026-12-03, so it was not used. Swap it in when it is available again."
+    },
+    "digitalocean": {
+      "urls": ["https://www.digitalocean.com/pricing/droplets"],
+      "notes": "Basic Droplets (shared CPU, Regular). The cheapest 2GB is s-1vcpu-2gb ($12; s-2vcpu-2gb is $18). There is no 32GB Basic Droplet, so 32GB is omitted and the calculator uses several 16GB Droplets instead."
+    },
+    "vultr": {
+      "urls": ["https://api.vultr.com/v2/plans?type=vc2", "https://www.vultr.com/pricing/"],
+      "notes": "Cloud Compute Regular Performance (vc2). The pricing page refused automated fetching (HTTP 403), so the prices come from Vultr's public official plans API (monthly_cost). The 2GB plan is vc2-1c-2gb ($10; vc2-2c-2gb is $15)."
+    },
+    "linode": {
+      "urls": ["https://api.linode.com/v4/linode/types", "https://www.akamai.com/cloud/pricing"],
+      "notes": "Shared CPU plans (g6-standard-1/2/4/6/8). linode.com/pricing redirects to akamai.com/cloud/pricing; prices come from Linode's public official types API (default price; some regions cost more)."
+    },
+    "lightsail": {
+      "urls": ["https://aws.amazon.com/lightsail/pricing/", "https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonLightsail/current/us-east-1/index.json"],
+      "notes": "Linux/Unix General Purpose bundles with public IPv4. Data transfer allowances: 3/4/5/6/7 TB. Named by monthly price, as in the Lightsail console (only 2GB's bundle id, small_3_0, is confirmed in AWS docs). Hourly rates in the AWS Price List match the monthly prices."
+    },
+    "scaleway": {
+      "urls": ["https://api.scaleway.com/product-catalog/v2alpha1/public-catalog/products?product_types=instance&zone=fr-par-1", "https://api.scaleway.com/instance/v1/zones/fr-par-1/products/servers", "https://github.com/scaleway/docs-content/blob/main/pages/instances/reference-content/general-purpose.mdx", "https://www.ecb.europa.eu/stats/eurofxref/eurofxref-daily.xml"],
+      "notes": "The pricing page and docs site refused automated fetching (HTTP 403), so this uses Scaleway's public product catalog API (hourly EUR, excl. VAT, fr-par-1), with specs and architecture from the public Instance API. Shared-vCPU x86 only: DEV1 (Development) for 2/4/8GB and PRO2 (General Purpose, shared vCPU per docs) for 16/32GB, the cheapest x86 shared option at each size. Monthly = hourly x 730 hours: DEV1-S EUR 0.008976/h = EUR 6.55, DEV1-M 0.020196 = 14.74, DEV1-L 0.04284 = 31.27, PRO2-XS 0.1122 = 81.91, PRO2-S 0.22338 = 163.07. EUR converted at 1 EUR = 1.0856 USD (ECB reference rate, 2026-12-02). Excludes the flexible IPv4 (EUR 0.005 per IP in the catalog, billed separately) and block storage (billed separately). Not used: ARM BASIC2-A (cheaper, arm64 only); GP1 (no current docs to confirm shared vCPU); BASIC3-X (pricier and marked scarce)."
+    }
+  }
 }
