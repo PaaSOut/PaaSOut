@@ -220,7 +220,7 @@ func SourceConn(engine model.Engine, keys map[string]string, values map[string]s
 func Copyable(e model.Engine) bool { return e == model.EnginePostgres || e == model.EngineMySQL }
 
 // Move rewires the app to databases recreated on the server: every managed database of an engine
-// PaaSOut can run becomes Moved and unmanaged, and variables that carried its old connection now
+// PaaSOut can run becomes Moved and unmanaged (except those the user keeps), and variables that carried its old connection now
 // point at the new one (bindings), so runtimes fill them in. It returns notes for the plan.
 func Move(app *model.App) []string {
 	// Kept alongside keys the source recorded itself (variables it bound but can still read).
@@ -232,7 +232,7 @@ func Move(app *model.App) []string {
 	var notes []string
 	for i := range app.Databases {
 		d := &app.Databases[i]
-		if !d.Managed {
+		if !d.Managed || d.Kept {
 			continue
 		}
 		switch d.Engine {

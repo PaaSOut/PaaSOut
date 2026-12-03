@@ -232,6 +232,9 @@ type Database struct {
 	// Moved is true when the database is to be recreated on the server and its data copied
 	// there (--databases move); the source connection then comes from the old values of EnvKeys.
 	Moved bool `json:"moved,omitempty"`
+	// Kept is true when the user chose to leave the database where it is (--keep): it stays
+	// attached even with --databases move.
+	Kept bool `json:"kept,omitempty"`
 }
 
 // Domain is a hostname the app answers on.

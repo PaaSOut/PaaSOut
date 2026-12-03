@@ -91,3 +91,27 @@ func TestMove(t *testing.T) {
 		t.Errorf("source-readable keys lost: %v", app.SourceReadable)
 	}
 }
+
+// A database the user keeps (--keep) stays managed and attached: Move leaves it and its
+// variables alone, while moving the others.
+func TestMoveSkipsKept(t *testing.T) {
+	app := &model.App{Name: "a", Databases: []model.Database{
+		{Name: "db", Engine: model.EnginePostgres, Managed: true},
+		{Name: "reports", Engine: model.EngineMySQL, Managed: true, Kept: true},
+	}, Env: []model.EnvVar{
+		{Key: "DATABASE_URL", Value: "${db.DATABASE_URL}", Bindings: []string{"db.DATABASE_URL"}},
+		{Key: "REPORTS_URL", Value: "${reports.DATABASE_URL}", Bindings: []string{"reports.DATABASE_URL"}},
+	}}
+	if moved := Move(app); len(moved) != 1 || moved[0] != "db" {
+		t.Fatalf("moved %v", moved)
+	}
+	if d := app.Databases[1]; d.Moved || !d.Managed {
+		t.Errorf("kept database changed: %+v", d)
+	}
+	if !app.Databases[0].Moved {
+		t.Error("the other database didn't move")
+	}
+	if e := app.Env[1]; e.Value != "${reports.DATABASE_URL}" {
+		t.Errorf("kept database's variable rewritten: %+v", e)
+	}
+}
