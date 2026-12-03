@@ -1,0 +1,28 @@
+{
+  "name": "acme-web",
+  "description": "A Node web app with a worker, Heroku Postgres and Heroku Key-Value Store.",
+  "repository": "https://github.com/acme/web",
+  "stack": "heroku-24",
+  "scripts": {
+    "postdeploy": "npm run seed"
+  },
+  "env": {
+    "SESSION_SECRET": {"description": "Signs cookies.", "generator": "secret"},
+    "STRIPE_KEY": {"description": "Stripe secret key.", "required": true},
+    "WEB_CONCURRENCY": {"description": "Processes per dyno.", "value": "2", "required": false},
+    "SENTRY_DSN": {"description": "Error reporting.", "required": false},
+    "NODE_ENV": "production"
+  },
+  "formation": {
+    "web": {"quantity": 2, "size": "standard-2x"},
+    "worker": {"quantity": 1, "size": "basic"},
+    "clock": {"quantity": 0}
+  },
+  "addons": [
+    {"plan": "heroku-postgresql:essential-0", "options": {"version": "16"}},
+    "heroku-redis:mini",
+    "scheduler:standard",
+    {"plan": "sendgrid:starter", "as": "MAIL"}
+  ],
+  "buildpacks": [{"url": "heroku/nodejs"}]
+}

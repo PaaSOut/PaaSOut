@@ -1,0 +1,72 @@
+{
+  "_comment": "Heroku Platform API responses (https://devcenter.heroku.com/articles/platform-api-reference), keyed by request path, for a fake server.",
+  "/apps": [
+    {"id": "8a1b2c3d-0000-4000-8000-0123456789ab", "name": "acme-api", "region": {"id": "01234567-89ab-cdef-0123-456789abcdef", "name": "eu"}, "stack": {"id": "01234567-89ab-cdef-0123-456789abcdef", "name": "heroku-24"}, "web_url": "https://acme-api-1a2b3c4d5e6f.herokuapp.com/", "git_url": "https://git.heroku.com/acme-api.git"},
+    {"id": "8a1b2c3d-0000-4000-8000-0123456789ac", "name": "acme-docs", "region": {"id": "01234567-89ab-cdef-0123-456789abcdef", "name": "us"}, "stack": {"id": "01234567-89ab-cdef-0123-456789abcdef", "name": "container"}, "web_url": "https://acme-docs-6f5e4d3c2b1a.herokuapp.com/", "git_url": "https://git.heroku.com/acme-docs.git"}
+  ],
+  "/apps/acme-api": {
+    "acm": true,
+    "archived_at": null,
+    "buildpack_provided_description": "Ruby/Rack",
+    "build_stack": {"id": "01234567-89ab-cdef-0123-456789abcdef", "name": "heroku-24"},
+    "created_at": "2024-01-01T12:00:00Z",
+    "git_url": "https://git.heroku.com/acme-api.git",
+    "id": "8a1b2c3d-0000-4000-8000-0123456789ab",
+    "maintenance": false,
+    "name": "acme-api",
+    "owner": {"email": "owner@example.com", "id": "01234567-89ab-cdef-0123-456789abcdef"},
+    "region": {"id": "01234567-89ab-cdef-0123-456789abcdef", "name": "eu"},
+    "released_at": "2025-06-01T12:00:00Z",
+    "stack": {"id": "01234567-89ab-cdef-0123-456789abcdef", "name": "heroku-24"},
+    "updated_at": "2025-06-01T12:00:00Z",
+    "web_url": "https://acme-api-1a2b3c4d5e6f.herokuapp.com/"
+  },
+  "/apps/acme-api/formation": [
+    {"app": {"name": "acme-api", "id": "8a1b2c3d-0000-4000-8000-0123456789ab"}, "command": "bundle exec puma -C config/puma.rb", "created_at": "2024-01-01T12:00:00Z", "dyno_size": {"id": "01234567-89ab-cdef-0123-456789abcdef", "name": "standard-2X"}, "id": "f0000000-0000-4000-8000-000000000001", "quantity": 2, "size": "standard-2X", "type": "web", "updated_at": "2025-01-01T12:00:00Z"},
+    {"app": {"name": "acme-api", "id": "8a1b2c3d-0000-4000-8000-0123456789ab"}, "command": "bundle exec sidekiq", "created_at": "2024-01-01T12:00:00Z", "dyno_size": {"id": "01234567-89ab-cdef-0123-456789abcdef", "name": "eco"}, "id": "f0000000-0000-4000-8000-000000000002", "quantity": 1, "size": "eco", "type": "worker", "updated_at": "2025-01-01T12:00:00Z"},
+    {"app": {"name": "acme-api", "id": "8a1b2c3d-0000-4000-8000-0123456789ab"}, "command": "bin/rails console", "created_at": "2024-01-01T12:00:00Z", "dyno_size": {"id": "01234567-89ab-cdef-0123-456789abcdef", "name": "standard-1X"}, "id": "f0000000-0000-4000-8000-000000000003", "quantity": 0, "size": "standard-1X", "type": "console", "updated_at": "2025-01-01T12:00:00Z"}
+  ],
+  "/apps/acme-api/config-vars": {
+    "DATABASE_URL": "postgres://u1a2b3:p4ss-acme-fixture@ec2-192-0-2-10.compute-1.amazonaws.com:5432/d5e6f7",
+    "REDIS_URL": "rediss://:redis-acme-fixture@ec2-192-0-2-11.compute-1.amazonaws.com:6380",
+    "SECRET_KEY_BASE": "acme-fixture-secret-key-base",
+    "RAILS_ENV": "production",
+    "PAPERTRAIL_API_TOKEN": "acme-fixture-papertrail"
+  },
+  "/apps/acme-api/addons": [
+    {"actions": [], "addon_service": {"id": "01234567-89ab-cdef-0123-456789abcdef", "name": "heroku-postgresql"}, "app": {"id": "8a1b2c3d-0000-4000-8000-0123456789ab", "name": "acme-api"}, "config_vars": ["DATABASE_URL"], "created_at": "2024-01-01T12:00:00Z", "id": "a0000000-0000-4000-8000-000000000001", "name": "postgresql-acme-12345", "plan": {"id": "01234567-89ab-cdef-0123-456789abcdef", "name": "heroku-postgresql:standard-0"}, "provider_id": "abcd1234", "state": "provisioned", "web_url": "https://postgres.heroku.com/databases/postgresql-acme-12345"},
+    {"actions": [], "addon_service": {"id": "01234567-89ab-cdef-0123-456789abcdef", "name": "heroku-redis"}, "app": {"id": "8a1b2c3d-0000-4000-8000-0123456789ab", "name": "acme-api"}, "config_vars": ["REDIS_URL"], "created_at": "2024-01-01T12:00:00Z", "id": "a0000000-0000-4000-8000-000000000002", "name": "redis-acme-67890", "plan": {"id": "01234567-89ab-cdef-0123-456789abcdef", "name": "heroku-redis:mini"}, "provider_id": "efgh5678", "state": "provisioned", "web_url": null},
+    {"actions": [], "addon_service": {"id": "01234567-89ab-cdef-0123-456789abcdef", "name": "scheduler"}, "app": {"id": "8a1b2c3d-0000-4000-8000-0123456789ab", "name": "acme-api"}, "config_vars": [], "created_at": "2024-01-01T12:00:00Z", "id": "a0000000-0000-4000-8000-000000000003", "name": "scheduler-acme-11111", "plan": {"id": "01234567-89ab-cdef-0123-456789abcdef", "name": "scheduler:standard"}, "provider_id": "ijkl9012", "state": "provisioned", "web_url": null},
+    {"actions": [], "addon_service": {"id": "01234567-89ab-cdef-0123-456789abcdef", "name": "papertrail"}, "app": {"id": "8a1b2c3d-0000-4000-8000-0123456789ab", "name": "acme-api"}, "config_vars": ["PAPERTRAIL_API_TOKEN"], "created_at": "2024-01-01T12:00:00Z", "id": "a0000000-0000-4000-8000-000000000004", "name": "papertrail-acme-22222", "plan": {"id": "01234567-89ab-cdef-0123-456789abcdef", "name": "papertrail:choklad"}, "provider_id": "mnop3456", "state": "provisioned", "web_url": null}
+  ],
+  "/apps/acme-api/domains": [
+    {"acm_status": null, "app": {"name": "acme-api", "id": "8a1b2c3d-0000-4000-8000-0123456789ab"}, "cname": null, "created_at": "2024-01-01T12:00:00Z", "hostname": "acme-api-1a2b3c4d5e6f.herokuapp.com", "id": "d0000000-0000-4000-8000-000000000001", "kind": "heroku", "status": "succeeded", "updated_at": "2024-01-01T12:00:00Z"},
+    {"acm_status": "cert issued", "app": {"name": "acme-api", "id": "8a1b2c3d-0000-4000-8000-0123456789ab"}, "cname": "acme-example-1234.herokudns.com", "created_at": "2024-01-01T12:00:00Z", "hostname": "api.example.com", "id": "d0000000-0000-4000-8000-000000000002", "kind": "custom", "status": "succeeded", "updated_at": "2024-01-01T12:00:00Z"}
+  ],
+  "/apps/acme-api/buildpack-installations": [
+    {"ordinal": 1, "buildpack": {"url": "https://buildpack-registry.s3.amazonaws.com/buildpacks/heroku/ruby.tgz", "name": "heroku/ruby"}},
+    {"ordinal": 0, "buildpack": {"url": "https://buildpack-registry.s3.amazonaws.com/buildpacks/heroku/nodejs.tgz", "name": "heroku/nodejs"}}
+  ],
+  "/apps/acme-api/releases": [
+    {"addon_plan_names": ["heroku-postgresql:standard-0"], "app": {"name": "acme-api", "id": "8a1b2c3d-0000-4000-8000-0123456789ab"}, "created_at": "2025-06-01T12:00:00Z", "description": "Deploy 60883d9e", "status": "succeeded", "id": "70000000-0000-4000-8000-000000000042", "slug": {"id": "50000000-0000-4000-8000-000000000042"}, "updated_at": "2025-06-01T12:00:00Z", "version": 42, "current": true, "output_stream_url": null},
+    {"addon_plan_names": ["heroku-postgresql:standard-0"], "app": {"name": "acme-api", "id": "8a1b2c3d-0000-4000-8000-0123456789ab"}, "created_at": "2025-05-01T12:00:00Z", "description": "Deploy 1234abcd", "status": "succeeded", "id": "70000000-0000-4000-8000-000000000041", "slug": {"id": "50000000-0000-4000-8000-000000000041"}, "updated_at": "2025-05-01T12:00:00Z", "version": 41, "current": false, "output_stream_url": null}
+  ],
+  "/apps/acme-api/slugs/50000000-0000-4000-8000-000000000042": {
+    "blob": {"method": "GET", "url": "https://api.heroku.com/slugs/1234.tgz"},
+    "buildpack_provided_description": "Ruby/Rack",
+    "checksum": "SHA256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "commit": "60883d9e8947a57e04dc9124f25df004866a2051",
+    "commit_description": "fixed a bug",
+    "created_at": "2025-06-01T12:00:00Z",
+    "id": "50000000-0000-4000-8000-000000000042",
+    "process_types": {
+      "web": "bundle exec puma -C config/puma.rb",
+      "worker": "bundle exec sidekiq",
+      "console": "bin/rails console",
+      "release": "bin/rails db:migrate"
+    },
+    "size": 2048,
+    "stack": {"id": "01234567-89ab-cdef-0123-456789abcdef", "name": "heroku-24"},
+    "updated_at": "2025-06-01T12:00:00Z"
+  }
+}
