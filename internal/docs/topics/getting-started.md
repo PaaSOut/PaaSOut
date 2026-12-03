@@ -1,129 +1,153 @@
 # Getting started
 
-PaaSOut moves an app off a PaaS onto a server you control, then steps away. It never deletes
-anything on the old platform, and nothing on the server depends on PaaSOut afterwards.
+This page moves one app from its PaaS to a server you control, start to finish. PaaSOut never
+deletes anything on the old platform, and nothing on the server depends on PaaSOut afterwards.
 
-The flow is always the same:
+## Before you start
 
-1. **analyze**: read the app; see what moves, what needs you, which secrets to supply.
-2. **plan**: choose the server and the runtime; get a plan file with every action and its cost.
-3. **approve**: a person approves the plan.
-4. **apply**: create or prepare the server, deploy the app, copy the data for a first test.
-5. **verify**: check the app on its preview URL.
-6. **cutover**: with the old app stopped, the final data copy; then you change DNS.
+You need:
 
-Install first if you haven't: `paasout docs install`.
+- PaaSOut on your machine (`paasout docs install`).
+- An SSH key. Create one with `ssh-keygen -t ed25519` if you have none.
+- A way to read the app: a read-only API token for its platform, or its spec file
+  (`paasout docs sources`).
+- A server: a cloud provider token to create one, or SSH access as root (or with passwordless
+  sudo) to one you have (`paasout docs servers`).
+
+What it costs: PaaSOut is free and open source. You pay your provider for the server. The plan
+shows the server's monthly price next to what the app costs today, before anything is created.
+
+What can change: `analyze` and `plan` only read. Nothing changes on a server until a person
+approves the plan, and the old app keeps running until you switch DNS.
+
+## The six steps
+
+| Step | Command | What happens | Changes |
+|---|---|---|---|
+| 1 | `paasout analyze` | Reads the app: what moves, what needs you, which secrets to supply | Nothing |
+| 2 | `paasout plan` | Chooses the server and the runtime, and writes a plan file with every action and its cost | The plan file, on your machine |
+| 3 | `paasout approve` | A person approves that exact plan | Nothing |
+| 4 | `paasout apply` | Creates or prepares the server, deploys the app, makes a test copy of the data | The server. May cost money |
+| 5 | `paasout verify` | Checks the app on its preview URL | Nothing |
+| 6 | `paasout cutover` | With the old app stopped, makes the final data copy and lists the DNS records to change | The server's data |
 
 ## A worked example
 
 The app `acme-shop` runs on DigitalOcean App Platform: a web service, a worker, a Postgres
 database and the domain `shop.acme.example`. It moves to a new droplet called `apps-1`, with
-its database.
+its database. Each step below is one command.
 
-### 1. Analyze
+### 1. Analyze the app
 
-Give PaaSOut a read-only token and look at the app:
+Export a read-only token, find the app, and analyze it:
 
     export DIGITALOCEAN_TOKEN=...
     paasout sources apps do
     paasout analyze do:acme-shop
 
 Analyze lists the components and databases (each marked as moving or staying), the domains, the
-secrets you must supply (names only) and the gotchas: what the platform did silently that a
-server won't do until someone sets it up. Read every warning; a blocker must be fixed before
-apply. Sources other than App Platform, and spec files instead of a token:
-`paasout docs sources`. Gotchas: `paasout docs gotchas`.
+secrets you must supply (names only) and the gotchas. A gotcha is something the platform did
+silently that a server won't do until someone sets it up (`paasout docs gotchas`). Read every
+warning. A blocker must be fixed before you can apply.
+
+Other platforms, and spec files instead of a token: `paasout docs sources`.
 
 ### 2. Write the env file
 
-Secret values are never in a spec. Put them in an env file, `KEY=VALUE` per line:
+Secret values are never in a spec, so you put them in an env file: one `KEY=VALUE` per line.
 
     DATABASE_URL=postgres://acme:...@acme-pg.example:25060/shop
     STRIPE_KEY=...
     PAASOUT_GIT_TOKEN=...
 
 `paasout export do:acme-shop` writes `secrets.env.example` with every key the app needs. With
-`--databases move` the env file holds the OLD database's connection, which the data copy reads.
-See `paasout docs secrets`.
+`--databases move`, the env file holds the old database's connection, which the data copy reads.
+Values never leave your machine except to go to the server (`paasout docs secrets`).
 
-### 3. Plan
+### 3. Make a plan
 
     paasout plan do:acme-shop --new --server apps-1 --databases move --env-file shop.env
 
-This writes `paasout-plan-acme-shop.json` and prints it: what moves and what stays, every
-action (create the droplet, deploy, copy the data, nightly backups), the droplet's size, region
-and monthly price, the capacity line, today's cost next to the new one, the preview URL and the
-gotchas. Nothing has changed anywhere yet.
+This writes the plan file `paasout-plan-acme-shop.json` and prints it: what moves and what stays,
+every action (create the droplet, deploy, copy the data, nightly backups), the droplet's size,
+region and monthly price, whether the apps fit in its memory, today's cost next to the new one,
+the preview URL and the gotchas. Nothing has changed anywhere yet.
 
-Choices you can make here:
+The choices you make here:
 
-- **Where**: `--new` creates a server (`--provider digitalocean`, `hetzner`, `vultr`, `linode`,
-  `lightsail` or `scaleway`; `--region`, `--size`), `--host root@203.0.113.10` uses one you
-  have, `--server apps-1` reuses one from your inventory. See `paasout docs servers`.
-- **What it runs on**: `--runtime compose` (default: plain Docker Compose and Caddy), `coolify`,
-  `dokploy`, `kamal` or `dokku`. See `paasout docs runtimes`.
-- **Databases**: `--databases attach` (default) keeps a managed database where it is;
-  `--databases move` recreates it on the server and copies the data. See `paasout docs databases`.
-- **Keep parts where they are**: `--keep NAME` leaves a component on the old platform, or a
-  database where it is. See `paasout docs keep-and-skip`.
-- **Leave features out**: `--skip NAME` leaves out something PaaSOut would add on the server:
-  `backups` (nightly dumps, `paasout docs backups`), `deploy-on-push` (the branch check,
-  `paasout docs deploy-on-push`), `security-updates` (on a new server, `paasout docs servers`)
-  and `volumes` (persistent volumes, `paasout docs volumes`). See `paasout docs keep-and-skip`.
+| Choice | Flags | More |
+|---|---|---|
+| Where the app goes | `--new` creates a server (`--provider`, `--region`, `--size`). `--host root@203.0.113.10` uses one you have. `--server apps-1` reuses one from your inventory | `paasout docs servers` |
+| What it runs on | `--runtime compose` (the default: Docker Compose and Caddy), `coolify`, `dokploy`, `kamal` or `dokku` | `paasout docs runtimes` |
+| The databases | `--databases attach` (the default) keeps a managed database where it is. `--databases move` recreates it on the server and copies the data | `paasout docs databases` |
+| Parts that stay | `--keep NAME` leaves a component on the old platform, or a database where it is | `paasout docs keep-and-skip` |
+| Features to leave out | `--skip backups`, `deploy-on-push`, `security-updates` or `volumes` | `paasout docs keep-and-skip` |
 
-### 4. Approve and apply
+If the plan has blockers, fix what each one says and plan again.
+
+### 4. Approve the plan
+
+    paasout approve paasout-plan-acme-shop.json
+
+This shows the plan, asks you to confirm, and records your approval. You can skip it when you run
+`apply` yourself in a terminal: apply shows the plan and asks. An agent can never approve
+(`paasout docs approvals`).
+
+### 5. Apply
 
     paasout apply paasout-plan-acme-shop.json
 
-In a terminal, apply shows the plan and asks. To let an agent (or a later run) apply it, a
-person runs `paasout approve paasout-plan-acme-shop.json` first. Apply recomputes the plan and
-refuses if anything changed since. See `paasout docs approvals`.
+Apply recomputes the plan and refuses if anything changed since you approved it. Then it creates
+the droplet (with Docker, a firewall, swap, automatic security updates and key-only SSH), deploys
+the app, makes a test copy of the database and counts every table on both sides, and installs the
+nightly backup. The old app keeps running and writing, so small differences in the test copy are
+expected.
 
-Apply creates the droplet (Docker, a firewall, swap, automatic security updates, key-only SSH),
-deploys the app, makes a test copy of the database and counts every table on both sides, and
-installs the nightly backup. The old app keeps running and writing; small differences in the test
-copy are expected. A failed apply is safe to run again.
+If apply fails, fix what the error says and run the same command again. A failed apply is safe to
+repeat and keeps its approval. If it says PLAN_STALE, plan again and approve the new plan. Every
+error and its fix: `paasout docs troubleshooting`.
 
-### 5. Verify
+### 6. Verify on the preview URL
 
     paasout verify acme-shop --server apps-1
 
-checks the containers, the preview URL `https://acme-shop.<server-ip>.sslip.io` and the health
-check over HTTPS, and whether `shop.acme.example` points at the server yet. Try the app on the
-preview URL, with real data.
+Verify checks the containers, the preview URL `https://acme-shop.<server-ip>.sslip.io` and the
+health check over HTTPS, and whether `shop.acme.example` points at the server yet. Try the app on
+the preview URL, with real data.
 
-If the app had persistent volumes, copy their files now (`paasout docs volumes`). If it
-deployed on push, that keeps working on the server (`paasout docs deploy-on-push`).
+If the app had persistent volumes, copy their files now (`paasout docs volumes`). If it deployed
+on every push, that keeps working on the server (`paasout docs deploy-on-push`).
 
-### 6. Cut over
+### 7. Cut over and change DNS
 
-Stop the old app's writes (maintenance mode, or scale it to zero), then:
+1. A day ahead, lower the TTL of the app's DNS records, so the switch (and a rollback) takes
+   minutes.
+2. Stop the old app's writes: turn on maintenance mode, or scale it to zero.
+3. Approve the cutover: `paasout approve paasout-plan-acme-shop.json --cutover`.
+4. Run it: `paasout cutover paasout-plan-acme-shop.json`. It makes the final copy, refuses to
+   finish unless every table's row count matches, restarts the app on the copied data, and lists
+   the DNS records to change next to their current values.
+5. Change those DNS records at your DNS provider.
+6. Run `paasout verify acme-shop --server apps-1` until the domain points at the server.
 
-    paasout approve paasout-plan-acme-shop.json --cutover
-    paasout cutover paasout-plan-acme-shop.json
+Then `paasout savings paasout-plan-acme-shop.json` prints a short text to share what the move
+saved. If the cutover fails, or you want to roll back: `paasout docs cutover`.
 
-Cutover makes the final copy, refuses to finish unless every table's row count matches, restarts
-the app on the copied data, and lists the DNS records to change, next to their current values.
-Change DNS, then run `paasout verify` again until the domain points at the server.
-
-    paasout savings paasout-plan-acme-shop.json
-
-prints a short text to share what the move saved. Rolling back: `paasout docs cutover`.
-
-## The next app on the same server
+## Move the next app to the same server
 
     paasout plan do:acme-blog --server apps-1 --env-file blog.env
 
-The plan checks the server's memory against the apps already there and refuses domains another
+The plan checks the server's memory against the apps already there, and refuses a domain another
 app serves. See `paasout docs servers`.
 
-## Changed your mind
+## Undo the move
 
-`paasout remove acme-shop --server apps-1` takes the app off the server and keeps its data
-(databases, volumes, backups), saying where; `--delete-data` removes that too. Nothing changes on
-the old platform. See `paasout docs remove`.
+Point DNS back and take the old app out of maintenance: it was never deleted
+(`paasout docs cutover`). Then `paasout remove acme-shop --server apps-1` takes the app off the
+server and keeps its data (databases, volumes, backups), saying where. `--delete-data` removes
+that too. See `paasout docs remove`.
 
-## From an agent
+## Let an agent run it
 
 Every command is also an MCP tool: `claude mcp add paasout -- paasout mcp`. An agent can do
 everything above except approve. See `paasout docs agents`.
