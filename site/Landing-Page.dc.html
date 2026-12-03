@@ -54,9 +54,9 @@ summary{cursor:pointer}
 <main id="top">
 <section style="padding:clamp(16px,3vw,40px) clamp(20px,5vw,48px) clamp(40px,6vw,72px)">
   <div style="max-width:1200px;margin:0 auto;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,380px),1fr));gap:clamp(28px,4vw,56px);align-items:stretch">
-    <div style="display:flex;flex-direction:column;justify-content:center">
+    <div style="display:flex;flex-direction:column;justify-content:center;container-type:inline-size">
       <p style="font-family:var(--mono);font-size:13.5px;color:var(--mut);margin:0 0 18px;text-wrap:balance"><span style="white-space:nowrap">free, open-source</span> <span style="white-space:nowrap">CLI + MCP server</span> · Apache-2.0</p>
-      <h1 style="font-family:var(--disp);font-size:clamp(46px,7.2vw,92px);line-height:0.94;letter-spacing:-0.03em;font-weight:800;margin:0 0 22px;text-wrap:balance">Get off your PaaS. Keep the app, lose the bill.</h1>
+      <h1 style="font-family:var(--disp);font-size:min(max(46px,7.2vw),92px,15cqi);line-height:0.94;letter-spacing:-0.03em;font-weight:800;margin:0 0 22px;text-wrap:balance"><span style="display:block">Get&nbsp;off your&nbsp;PaaS.</span> <span style="display:block;color:var(--acc-ink);margin-top:0.06em">Keep&nbsp;the&nbsp;app, lose&nbsp;the&nbsp;bill.</span></h1>
       <p style="font-size:clamp(18px,2vw,21px);color:var(--mut);margin:0 0 26px;max-width:32em;text-wrap:pretty">PaaSOut moves your app off Heroku, Render, Railway, Fly.io, Vercel or DigitalOcean App Platform onto a cheap server you control. Heroku apps often save 70% or more.</p>
       <div style="display:flex;gap:12px;flex-wrap:wrap;margin-bottom:22px">
         <button type="button" onClick="{{ goCalc }}" style="font:inherit;font-weight:700;min-height:50px;padding:12px 24px;border:0;border-radius:8px;background:var(--ink);color:var(--bg);cursor:pointer;flex:1 1 200px" style-hover="opacity:0.88">See your savings</button>
