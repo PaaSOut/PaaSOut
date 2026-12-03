@@ -285,8 +285,13 @@ func parseRedirectsFile(path string) []Redirect {
 		if len(f) < 2 || strings.HasPrefix(f[0], "#") {
 			continue
 		}
-		r := Redirect{From: f[0], To: f[1], Status: 301}
-		for _, x := range f[2:] {
+		// Query parameters (id=:id) come between from and to.
+		to := 1
+		for to < len(f)-1 && strings.Contains(f[to], "=") && !strings.HasPrefix(f[to], "/") && !strings.Contains(f[to], "://") {
+			to++
+		}
+		r := Redirect{From: f[0], To: f[to], Status: 301}
+		for _, x := range f[to+1:] {
 			if strings.HasPrefix(x, "#") {
 				break
 			}

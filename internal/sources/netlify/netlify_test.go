@@ -392,6 +392,24 @@ func TestDeployable(t *testing.T) {
 	}
 }
 
+// _redirects puts query parameters between from and to ("/store id=:id /blog/:id 301"): the
+// target is the token after them, so a proxy written that way is still a proxy.
+func TestRedirectsFileQueryParams(t *testing.T) {
+	p := filepath.Join(t.TempDir(), "_redirects")
+	if err := os.WriteFile(p, []byte("/api/*  q=:q  https://api.acme.test/:splat  200\n/store id=:id  /blog/:id  301\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	rules := parseRedirectsFile(p)
+	if len(rules) != 2 || rules[0].To != "https://api.acme.test/:splat" || rules[1].To != "/blog/:id" {
+		t.Fatalf("rules: %+v", rules)
+	}
+	spec := &Spec{Extra: map[string]string{}}
+	classifyRoutes(rules, false, spec)
+	if spec.Extra["netlify_proxies"] != "/api/* -> api.acme.test" || spec.Extra["netlify_routing"] != "redirects" {
+		t.Errorf("extra: %v", spec.Extra)
+	}
+}
+
 // A package.json with no lockfile: npm ci refuses to run without package-lock.json, so the
 // build installs with npm install (as Netlify does).
 func TestTOMLNoLockfile(t *testing.T) {
