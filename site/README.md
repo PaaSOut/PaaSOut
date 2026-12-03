@@ -10,6 +10,8 @@ Static, no backend.
 | `Migration-Guide.dc.html` | Template for `/migrate/{source}-to-{provider}` pages |
 | `prices.json` | All price data for the calculator |
 | `llms.txt` | Summary for AI agents (serve at the site root) |
+| `docsite.py` | Builds `/docs/` from `internal/docs/topics/*.md` (what `paasout docs` prints) |
+| `docs/` | Docs stylesheet and script, and `commands.json` / `gotchas.json` generated from the CLI |
 
 ## Updating prices
 
@@ -43,6 +45,18 @@ engines), `sitemap.xml`, `robots.txt`, `_headers` (cache rules) and `_redirects`
 Cloudflare Pages settings: build command `python3 site/build.py`, build output directory `site/dist`,
 production branch `main`. Add `PaaSOut.com` as a custom domain (its DNS must be on Cloudflare to
 serve the bare domain).
+
+## Docs (/docs/)
+
+The docs pages render `internal/docs/topics/*.md`, the same files `paasout docs <topic>` prints, so
+edit the topics there. The sidebar order and card blurbs are at the top of `docsite.py`.
+`/docs/commands/` and the rule list on `/docs/gotchas/` come from `docs/commands.json` and
+`docs/gotchas.json`, generated from the command registry because Cloudflare's build has no Go.
+After changing a command, a flag or a gotcha rule, regenerate them and commit:
+
+    go test ./internal/cmds -run TestSiteDocsJSON -update-site
+
+`go test ./...` (and so CI) fails while they're out of date.
 
 ## Brand
 
