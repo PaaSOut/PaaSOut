@@ -64,6 +64,7 @@ type applyIn struct {
 type approveIn struct {
 	Plan    string `json:"plan,omitempty" cli:"arg" jsonschema:"path to the plan file to approve (not with --remove)"`
 	Cutover bool   `json:"cutover,omitempty" jsonschema:"approve the plan's cutover (the final data copy) instead of the plan itself"`
+	PlanID  string `json:"plan_id,omitempty" jsonschema:"approve only if the plan file still holds this plan id, the one you reviewed (it refuses if the plan was made again since)"`
 	approveRemoveIn
 	Yes bool `json:"yes,omitempty" jsonschema:"approve without the interactive prompt"`
 }
@@ -213,6 +214,10 @@ func init() {
 			p, err := migrate.ReadPlan(in.Plan)
 			if err != nil {
 				return nil, err
+			}
+			if in.PlanID != "" && in.PlanID != p.PlanID {
+				return nil, commands.Errorf("PLAN_STALE", commands.ExitStalePlan, "review the plan in the file, then approve that one",
+					"%s now holds plan %s, not %s, the one you reviewed: it was planned again since", in.Plan, p.PlanID, in.PlanID)
 			}
 			var binding migrate.CutoverBinding
 			if in.Cutover {

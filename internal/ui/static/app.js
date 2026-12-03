@@ -369,7 +369,7 @@ async function doPlan() {
 }
 
 async function doApprove() {
-  const { error } = await api('approve', { plan: S.planFile });
+  const { error } = await api('approve', { plan: S.planFile, plan_id: S.plan.plan_id });
   if (error) { S.error = error; render(); return; }
   S.approved = true;
   go('deploy');
@@ -396,7 +396,7 @@ async function doVerify() {
 
 async function doCutover() {
   if (!S.cutoverApproved) {
-    const { error } = await api('approve', { plan: S.planFile, cutover: true });
+    const { error } = await api('approve', { plan: S.planFile, plan_id: S.plan.plan_id, cutover: true });
     if (error) { S.error = error; render(); return; }
     S.cutoverApproved = true;
   }

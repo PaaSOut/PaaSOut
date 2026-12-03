@@ -147,6 +147,14 @@
         "doc": "approve the plan's cutover (the final data copy) instead of the plan itself"
       },
       {
+        "name": "plan_id",
+        "flag": "plan-id",
+        "positional": false,
+        "type": "string",
+        "required": false,
+        "doc": "approve only if the plan file still holds this plan id, the one you reviewed (it refuses if the plan was made again since)"
+      },
+      {
         "name": "remove",
         "flag": "remove",
         "positional": false,
