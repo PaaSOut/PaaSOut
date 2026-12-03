@@ -30,7 +30,8 @@ type Provider struct {
 
 var info = providers.Info{
 	Name: "scaleway", Title: "Scaleway",
-	TokenEnv: []string{"SCW_SECRET_KEY", "SCW_DEFAULT_PROJECT_ID"},
+	TokenAllRequired: true,
+	TokenEnv:         []string{"SCW_SECRET_KEY", "SCW_DEFAULT_PROJECT_ID"},
 	TokenHelp: "Create an API key at https://console.scaleway.com/iam/api-keys for an IAM application or user whose policy grants, on your project, the InstancesFullAccess, BlockStorageFullAccess and SSHKeysFullAccess permission sets " +
 		"(plus PrivateNetworksFullAccess if you use --vpc); then export SCW_SECRET_KEY=<secret key> and SCW_DEFAULT_PROJECT_ID=<project id from https://console.scaleway.com/project/settings>.",
 	SSHUser:  "root",

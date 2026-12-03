@@ -28,8 +28,10 @@ type Provider interface {
 type Info struct {
 	Name  string `json:"name"`  // e.g. "hetzner"
 	Title string `json:"title"` // e.g. "Hetzner Cloud"
-	// TokenEnv lists the env vars credentials are read from (the first set one wins).
-	TokenEnv []string `json:"token_env"`
+	// TokenEnv lists the env vars credentials are read from: alternatives (the first set one
+	// wins), unless TokenAllRequired says every one is needed (an id and a secret).
+	TokenEnv         []string `json:"token_env"`
+	TokenAllRequired bool     `json:"token_all_required,omitempty"`
 	// TokenHelp says where to create the token and which permissions it needs.
 	TokenHelp string `json:"token_help"`
 	// SSHUser is the user the provider's Ubuntu image lets in with the SSH key.
@@ -95,7 +97,11 @@ type Client interface {
 type MissingTokenError struct{ Info Info }
 
 func (e *MissingTokenError) Error() string {
-	return fmt.Sprintf("no %s credentials: set %s", e.Info.Title, strings.Join(e.Info.TokenEnv, " or "))
+	sep := " or "
+	if e.Info.TokenAllRequired {
+		sep = " and "
+	}
+	return fmt.Sprintf("no %s credentials: set %s", e.Info.Title, strings.Join(e.Info.TokenEnv, sep))
 }
 
 // Hint says how to get them.

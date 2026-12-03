@@ -29,7 +29,8 @@ type Provider struct {
 
 var info = providers.Info{
 	Name: "lightsail", Title: "Amazon Lightsail",
-	TokenEnv: []string{"AWS_ACCESS_KEY_ID", "AWS_SECRET_ACCESS_KEY"},
+	TokenAllRequired: true,
+	TokenEnv:         []string{"AWS_ACCESS_KEY_ID", "AWS_SECRET_ACCESS_KEY"},
 	TokenHelp: "Create an access key for an IAM user at https://console.aws.amazon.com/iam/home#/users (Security credentials > Create access key) whose policy allows lightsail:GetBundles, lightsail:GetKeyPairs, lightsail:ImportKeyPair, " +
 		"lightsail:GetInstances, lightsail:GetInstance, lightsail:CreateInstances, lightsail:TagResource and lightsail:OpenInstancePublicPorts, then export AWS_ACCESS_KEY_ID=... and AWS_SECRET_ACCESS_KEY=... " +
 		"(plus AWS_SESSION_TOKEN for temporary credentials; AWS_REGION sets the home region, default us-east-1).",
