@@ -29,7 +29,7 @@ func word(segs []seg) string {
 }
 
 // EnvFile is where deploy.sh keeps the app's secret values in Docker's env-file format when
-// the installed Dokku has no `config:import` (before 0.39): Dokku passes it to the app's
+// the installed Dokku has no `config:import` (older releases; v0.38.34 has it): Dokku passes it to the app's
 // containers with `docker-options:add <app> deploy,run --env-file`.
 func EnvFile(app string) string { return runtimes.AppDir(app) + "/dokku.env" }
 
@@ -263,7 +263,7 @@ func (g *gen) writeEnv(w func(string, ...any)) {
 		w(`  secret_env envfile | dokku config:import --no-restart "$APP" - >/dev/null`)
 		w(`  dokku docker-options:remove "$APP" deploy,run "--env-file %s" >/dev/null 2>&1 || true`, EnvFile(g.name))
 		w("else")
-		w("  # Dokku before 0.39 has no config:import: the values go in a 0600 file only Dokku reads,")
+		w("  # an older Dokku without config:import: the values go in a 0600 file only Dokku reads,")
 		w("  # passed to the app's containers by Docker (not visible in `dokku config`).")
 		w(`  secret_env docker > %s.new`, EnvFile(g.name))
 		w(`  chown dokku:dokku %s.new && chmod 600 %s.new && mv %s.new %s`, EnvFile(g.name), EnvFile(g.name), EnvFile(g.name), EnvFile(g.name))
@@ -321,7 +321,8 @@ func (g *gen) writeSource(w func(string, ...any)) {
 	if root != src {
 		w(`[ -d %s ] || fail "the source directory %s isn't in the repository"`, root, strings.TrimPrefix(root, src+"/"))
 	}
-	w(`mkdir -p %s/.paasout && cp app.json Procfile %s/.paasout/`, root, root)
+	w(`rm -rf %s/.paasout && mkdir -p %s/.paasout && cp app.json %s/.paasout/`, root, root, root)
+	g.writeProcfile(w, root)
 	w(`G -C %s add -A -f . && G -C %s -c user.name=PaaSOut -c user.email=paasout@localhost commit -q --allow-empty -m "PaaSOut: Dokku app.json and Procfile for $PAASOUT_COMMIT"`, src, src)
 	w(`G -C %s branch -f %s HEAD`, src, DeployBranch)
 	w(`chown -R dokku:dokku %s`, src)
@@ -331,6 +332,34 @@ func (g *gen) writeSource(w func(string, ...any)) {
 	}
 	w(`log "building and deploying $APP ($PAASOUT_COMMIT)"`)
 	w(`dokku git:sync --build "$APP" "$PWD/%s" %s`, src, DeployBranch)
+}
+
+// writeProcfile installs .paasout/Procfile. Dokku runs only the process types a Procfile names,
+// so when the main service had no run command (it used the image's) and there are other
+// process types, the web line is filled in here from the image's CMD (or the repo's own
+// Procfile, for buildpack apps). Without other process types no Procfile is installed: Dokku
+// then runs the image's CMD (or the buildpack's web process) as web.
+func (g *gen) writeProcfile(w func(string, ...any), root string) {
+	web := g.web()
+	if web == nil || web.Command != "" {
+		w(`cp Procfile %s/.paasout/Procfile`, root)
+		return
+	}
+	w(`if grep -qE '^[a-z0-9-]+:' Procfile; then`)
+	switch {
+	case g.build.Image != nil:
+		w(`  docker pull -q %s >/dev/null`, shq(g.build.Image.String()))
+		w(`  cmd=$(docker image inspect -f '{{range .Config.Cmd}}{{printf "%%q " .}}{{end}}' %s)`, shq(g.build.Image.String()))
+	case g.build.Dockerfile != "":
+		w("  # The image's CMD becomes the web line: a quick build first (Dokku's own build reuses its layers).")
+		w(`  img=$(docker build -q -f %s/%s %s) || fail "building the image to read its CMD failed; add a web line to .paasout/Procfile"`, root, g.dockerfilePath(), root)
+		w(`  cmd=$(docker image inspect -f '{{range .Config.Cmd}}{{printf "%%q " .}}{{end}}' "$img")`)
+	default:
+		w(`  cmd=$(sed -n 's/^web:[[:space:]]*//p' %s/Procfile 2>/dev/null | head -1)`, root)
+	}
+	w(`  [ -n "$cmd" ] || fail "%s has no run command and its image has no CMD; Dokku needs a web line in .paasout/Procfile"`, web.Name)
+	w(`  { cat Procfile; printf 'web: %%s\n' "$cmd"; } > %s/.paasout/Procfile`, root)
+	w("fi")
 }
 
 // usesCommit reports whether a plain variable holds the commit hash (it's only known after the
@@ -418,7 +447,7 @@ func (g *gen) readme(b *runtimes.Bundle) string {
 	fmt.Fprintf(&s, "dokku run %s <command>      # a one-off command\n", g.name)
 	s.WriteString("```\n\nNotes:\n\n")
 	s.WriteString("- PaaSOut points Dokku at `.paasout/app.json` and `.paasout/Procfile`; an `app.json` or `Procfile` in\n  your repo is ignored while those properties are set (`dokku app-json:set` / `dokku ps:set`).\n")
-	s.WriteString("- Before Dokku 0.39 (no `config:import`), secret values reach the containers through\n  `" + EnvFile(g.name) + "` (`docker-options`), so they aren't in `dokku config` and buildpack builds don't see them.\n")
+	s.WriteString("- Secret values go to Dokku on stdin (`config:import`). On an older Dokku without it, secret values reach the containers through\n  `" + EnvFile(g.name) + "` (`docker-options`), so they aren't in `dokku config` and buildpack builds don't see them.\n")
 	if len(g.pre) > 0 || len(g.post) > 0 {
 		s.WriteString("- Dokku runs the predeploy/postdeploy tasks with `/bin/bash -c` inside the image: it needs bash\n  (Alpine and busybox images don't have it). A failing predeploy task stops the deploy.\n")
 	}

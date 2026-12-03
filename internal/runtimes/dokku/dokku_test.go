@@ -83,6 +83,9 @@ log "building`,
 		`dokku git:sync --build "$APP" "$PWD/src/acme-shop" paasout-deploy`,
 		`https://dokku.com/install/` + Version + `/bootstrap.sh`,
 		`SECRET_KEYS=(APP_KEY DB_HOST DB_PASSWORD DO_API_TOKEN)`,
+		// web had no run command but there are workers: its line comes from the image's CMD.
+		`img=$(docker build -q -f src/acme-shop/.do/Dockerfile src/acme-shop)`,
+		`printf 'web: %s\n' "$cmd"; } > src/acme-shop/.paasout/Procfile`,
 		`dokku config:import --no-restart "$APP" -`,
 	} {
 		if !strings.Contains(d, want) {

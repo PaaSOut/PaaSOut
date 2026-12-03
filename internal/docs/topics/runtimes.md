@@ -140,10 +140,14 @@ Heroku-style PaaS. Afterwards it's an ordinary Dokku app: `dokku ps:report <app>
   `.paasout/` files on top, and runs `dokku git:sync --build <app> <that checkout> paasout-deploy`.
   Dokku keeps the running containers when the build, predeploy task or health check fails.
 - **Env**: plain values with `config:set --no-restart`. Secret values never go on a command
-  line: on Dokku 0.39+ they're piped to `config:import`; before that (0.38, the current release)
+  line: they're piped to `config:import` on stdin (v0.38.34 has it). On an older Dokku without it
   they go in `/opt/paasout/apps/<app>/dokku.env` (0600, owned by dokku) passed with
   `docker-options:add <app> deploy,run --env-file`, so they don't show in `dokku config` and
   buildpack builds don't see them.
+- **Web without a run command**: Dokku runs only the process types a Procfile names, so when the
+  main service used its image's CMD and there are workers, deploy.sh reads the CMD (a quick
+  `docker build` whose layers Dokku's build reuses) and writes it as the `web` line.
+  Predeploy/postdeploy tasks run with `/bin/bash -c`, so the image needs bash.
 - **Dev databases**: the official dokku-postgres, -mysql and -redis plugins (installed pinned if
   missing), one service per database named `<app>-<db>`. `<plugin>:link --env-var KEY` sets the
   variable that was `${db.DATABASE_URL}` / `${db.REDIS_URL}`; other bindings (HOSTNAME,
