@@ -192,6 +192,15 @@ type Deployment struct {
 	AddSecret func(values ...string)
 }
 
+// DataRuntime is implemented by runtimes with DataMove, so a later step (cutover) can find the
+// app's databases on the server and restart the app without redeploying.
+type DataRuntime interface {
+	// FindDatabases fills d.DBEndpoints for the deployed app.
+	FindDatabases(ctx context.Context, d *Deployment) error
+	// Restart restarts the app's long-running components (after a final data copy).
+	Restart(ctx context.Context, d *Deployment) error
+}
+
 var registry = map[string]Runtime{}
 
 // Register adds a runtime.

@@ -59,8 +59,14 @@ type applyIn struct {
 }
 
 type approveIn struct {
-	Plan string `json:"plan" cli:"arg" jsonschema:"path to the plan file to approve"`
-	Yes  bool   `json:"yes,omitempty" jsonschema:"approve without the interactive prompt"`
+	Plan    string `json:"plan" cli:"arg" jsonschema:"path to the plan file to approve"`
+	Cutover bool   `json:"cutover,omitempty" jsonschema:"approve the plan's cutover (the final data copy) instead of the plan itself"`
+	Yes     bool   `json:"yes,omitempty" jsonschema:"approve without the interactive prompt"`
+}
+
+type cutoverIn struct {
+	Plan string `json:"plan" cli:"arg" jsonschema:"path to the applied plan file"`
+	Yes  bool   `json:"yes,omitempty" jsonschema:"CLI only: confirm without a prompt that the old app has stopped writing (for scripts run by a person). Ignored over MCP, where a person approves with paasout approve --cutover"`
 }
 
 type exportIn struct {
@@ -182,21 +188,31 @@ func init() {
 			if err != nil {
 				return nil, err
 			}
-			if _, err := migrate.Verify(ctx, p, func(s string) { e.Progress("verify", "%s", s) }); err != nil {
-				return nil, err
+			if !in.Cutover {
+				if _, err := migrate.Verify(ctx, p, func(s string) { e.Progress("verify", "%s", s) }); err != nil {
+					return nil, err
+				}
+			}
+			id, question := p.PlanID, "Approve this plan?"
+			if in.Cutover {
+				id, question = p.PlanID+":"+migrate.CutoverStep, cutoverQuestion
 			}
 			if !in.Yes {
 				if !e.Interactive || e.Confirm == nil {
 					return nil, commands.Errorf("NEEDS_TERMINAL", commands.ExitNeedsApproval, "run this in a terminal, or pass --yes if you are the person approving", "approve asks a person to confirm")
 				}
 				fmt.Fprintln(os.Stderr, p.Text())
-				if !e.Confirm("Approve this plan?") {
+				if !e.Confirm(question) {
 					return nil, commands.Errorf("DECLINED", commands.ExitNeedsApproval, "", "not approved")
 				}
 			}
 			who := os.Getenv("USER")
-			if err := state.Approve(p.PlanID, who); err != nil {
+			if err := state.Approve(id, who); err != nil {
 				return nil, err
+			}
+			if in.Cutover {
+				return &commands.Result{OK: true, Summary: fmt.Sprintf("Approved the cutover of %s (%s).", p.App, p.PlanID),
+					Next: []commands.Next{{Why: "Run it (you or your agent)", CLI: "paasout cutover " + quote(in.Plan), Tool: "cutover", Args: map[string]any{"plan": in.Plan}}}}, nil
 			}
 			return &commands.Result{OK: true, Summary: fmt.Sprintf("Approved %s (%s to %s).", p.PlanID, p.App, p.Target.Server),
 				Data: map[string]any{"plan_id": p.PlanID},
@@ -238,10 +254,49 @@ func init() {
 			if len(out.Domains) > 0 {
 				text += fmt.Sprintf("\nWhen the preview looks right, point %s at %s (lower the TTL first). The old app is untouched until you remove it.", strings.Join(out.Domains, ", "), out.Address)
 			}
+			for _, r := range out.Data {
+				text += "\n" + r.Text()
+				if !r.OK() {
+					text += " (expected for a test copy while the old app is still writing)"
+				}
+			}
 			return &commands.Result{OK: true, Summary: text, Data: out, Next: []commands.Next{
 				{Why: "Check the app answers on the server, and whether DNS points there yet", CLI: "paasout verify " + out.App + " --server " + out.Server, Tool: "verify", Args: map[string]any{"app": out.App, "server": out.Server}},
+				{Why: "When the preview looks right: stop the old app's writes, then switch (final data copy, DNS records)", CLI: "paasout cutover " + quote(in.Plan), Tool: "cutover", Args: map[string]any{"plan": in.Plan}},
 				{Why: "Add another app to this server", CLI: "paasout plan <other-app> --server " + out.Server, Tool: "plan", Args: map[string]any{"server": out.Server}},
 			}}, nil
+		},
+	})
+
+	commands.Register(&commands.Command{
+		Name: "cutover", Effect: commands.EffectDestructive,
+		Summary: "Switch to the server: final data copy (old app stopped), check every table matches, restart the app, and list the DNS records to change",
+		Description: "Run after apply, once the preview looks right and the old app has stopped writing (maintenance mode, or scaled to zero). " +
+			"Replaces the server's test copy with a final copy and refuses to finish if any table's row count differs. Needs a person's approval " +
+			"(`paasout approve <plan> --cutover`, a terminal confirmation, or --yes on the CLI). DNS isn't changed for you: the result lists the records to set.",
+		Examples: []commands.Example{{Description: "Cut over after stopping the old app", CLI: "paasout cutover paasout-plan-shop.json"}},
+		Input:    &cutoverIn{},
+		Run: func(ctx context.Context, e *commands.Env, raw any) (*commands.Result, error) {
+			in := raw.(*cutoverIn)
+			p, err := migrate.ReadPlan(in.Plan)
+			if err != nil {
+				return nil, err
+			}
+			if err := approvedStep(e, p.PlanID+":"+migrate.CutoverStep, cutoverQuestion, p, in.Yes && e.Via == commands.ViaCLI, "paasout approve "+quote(in.Plan)+" --cutover", "paasout cutover "+quote(in.Plan)); err != nil {
+				return nil, err
+			}
+			out, err := migrate.Cutover(ctx, e, p)
+			if err != nil {
+				return nil, err
+			}
+			next := []commands.Next{}
+			for _, r := range out.DNS {
+				if !r.PointsHere {
+					next = append(next, commands.Next{Why: "After changing DNS, check it points here and the site answers", CLI: "paasout verify " + out.App + " --server " + out.Server, Tool: "verify", Args: map[string]any{"app": out.App, "server": out.Server}})
+					break
+				}
+			}
+			return &commands.Result{OK: true, Summary: out.Text(), Data: out, Next: next}, nil
 		},
 	})
 
@@ -294,6 +349,25 @@ func init() {
 			}, nil
 		},
 	})
+}
+
+const cutoverQuestion = "Has the old app stopped writing to its database (maintenance mode or scaled to zero), and do you want the final copy now?"
+
+// approvedStep enforces approval for a later step of an applied plan (cutover).
+func approvedStep(e *commands.Env, id, question string, p *migrate.Plan, cliYes bool, approveCmd, retry string) error {
+	if e.Approve == commands.ApproveAuto || state.Approved(id) || cliYes {
+		return nil
+	}
+	if e.Via == commands.ViaCLI && e.Interactive && e.Confirm != nil && e.Approve == commands.ApproveTerminal {
+		if e.Confirm(question) {
+			return state.Approve(id, os.Getenv("USER"))
+		}
+		return commands.Errorf("DECLINED", commands.ExitNeedsApproval, "", "not done")
+	}
+	return &commands.Error{Code: "NEEDS_APPROVAL", Exit: commands.ExitNeedsApproval,
+		Message:      fmt.Sprintf("the cutover of %s needs a person's approval: it replaces the server's data with a final copy", p.App),
+		Hint:         "ask the person to stop the old app's writes and run `" + approveCmd + "` in their terminal, then call cutover again",
+		RetryCommand: retry}
 }
 
 // approved enforces the approval rule for create/costs-money/destructive steps.

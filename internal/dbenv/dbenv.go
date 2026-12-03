@@ -253,8 +253,11 @@ func Move(app *model.App) []string {
 				}
 			}
 		}
-		for f, k := range keys {
-			setEnv(app, k, "${"+d.Name+"."+bind[f]+"}")
+		// In a fixed order: generated files (and so plan ids) must be the same every time.
+		for _, f := range []string{"url", "host", "port", "database", "user", "password"} {
+			if k, ok := keys[f]; ok {
+				setEnv(app, k, "${"+d.Name+"."+bind[f]+"}")
+			}
 		}
 		for _, k := range TLSKeys {
 			if app.HasEnv(k) {

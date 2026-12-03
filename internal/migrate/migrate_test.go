@@ -434,3 +434,20 @@ func TestPlanMoveDatabases(t *testing.T) {
 		t.Error("runtime without data moves not flagged")
 	}
 }
+
+func TestMovePlanIsDeterministic(t *testing.T) {
+	_, facts := setup(t)
+	facts["root@203.0.113.5"] = readyFacts(8192)
+	env := envFile(t, laravelEnv+"DB_CONNECTION=mysql\n")
+	in := Inputs{Source: laravel, Host: "root@203.0.113.5", EnvFile: env, Databases: "move"}
+	first, err := BuildPlan(context.Background(), in, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i := 0; i < 20; i++ {
+		b, _ := BuildPlan(context.Background(), in, nil)
+		if b.Plan.PlanID != first.Plan.PlanID {
+			t.Fatalf("plan id changed between identical runs: %s vs %s", first.Plan.PlanID, b.Plan.PlanID)
+		}
+	}
+}

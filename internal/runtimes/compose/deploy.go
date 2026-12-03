@@ -150,3 +150,13 @@ func (g *gen) summary() string {
 	}
 	return s + "; the old platform keeps running untouched."
 }
+
+// FindDatabases reports the deployed app's databases (runtimes.DataRuntime).
+func (Runtime) FindDatabases(ctx context.Context, d *runtimes.Deployment) error {
+	return reportDatabases(ctx, d)
+}
+
+// Restart restarts the app's containers (runtimes.DataRuntime).
+func (Runtime) Restart(ctx context.Context, d *runtimes.Deployment) error {
+	return d.Server.Run(ctx, "cd "+d.Bundle.Dir+" && docker compose restart\n", d.Output)
+}
