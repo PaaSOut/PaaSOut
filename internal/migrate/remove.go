@@ -11,6 +11,7 @@ import (
 	"github.com/hillelcoren/paasout/internal/backup"
 	"github.com/hillelcoren/paasout/internal/commands"
 	"github.com/hillelcoren/paasout/internal/runtimes"
+	"github.com/hillelcoren/paasout/internal/runtimes/compose"
 	"github.com/hillelcoren/paasout/internal/state"
 )
 
@@ -106,7 +107,7 @@ func Remove(ctx context.Context, e *commands.Env, server, app string, deleteData
 		return nil, err
 	}
 	dir := runtimes.AppDir(app)
-	script := fmt.Sprintf("set -e\nrm -f /etc/cron.d/paasout-%s /etc/cron.d/paasout-%s-autodeploy\n", app, app)
+	script := fmt.Sprintf("set -e\nrm -f /etc/cron.d/paasout-%s %s\n", app, compose.AutodeployCronFile(app))
 	if deleteData {
 		script += fmt.Sprintf("rm -rf %s %s\n", dir, backup.Dir(app))
 	} else {
