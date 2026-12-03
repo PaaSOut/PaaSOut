@@ -34,7 +34,10 @@ main li{min-width:0}
 
 <header style="display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;padding:18px clamp(20px,5vw,48px);max-width:856px;margin:0 auto;box-sizing:border-box">
   <a href="Landing-Page.dc.html" aria-label="PaaSOut home" style="font-size:23px;color:var(--ink);text-decoration:none"><span style="font-family:'IBM Plex Sans',var(--disp);font-weight:700;letter-spacing:-0.01em;display:inline-flex;align-items:center;line-height:1"><svg viewBox="0 0 64 64" aria-hidden="true" style="width:1em;height:1em;margin-right:.28em;flex:none"><rect width="64" height="64" rx="14" fill="#75F269"/><path d="M19 45 L44 20 M24 20 H44 V40" fill="none" stroke="#110C09" stroke-width="8"/></svg>PaaS<span style="color:var(--acc-ink)">Out</span></span></a>
-  <a href="https://github.com/hillelcoren/paasout" style="color:var(--ink);text-decoration:none;font-size:15px">GitHub</a>
+  <nav aria-label="Main" style="display:flex;align-items:center;gap:clamp(12px,2.5vw,26px);font-size:15px">
+    <a href="/docs/" style="color:var(--ink);text-decoration:none">Docs</a>
+    <a href="https://github.com/hillelcoren/paasout" style="color:var(--ink);text-decoration:none">GitHub</a>
+  </nav>
 </header>
 
 <main style="max-width:760px;margin:0 auto;padding:clamp(16px,4vw,40px) clamp(20px,5vw,48px) clamp(56px,8vw,96px)">
@@ -133,7 +136,7 @@ $ paasout cutover paasout-plan-shop.json</pre>
 </main>
 
 <footer style="border-top:1px solid var(--line);padding:24px clamp(20px,5vw,48px);font-size:13px;color:var(--mut)">
-  <div style="max-width:760px;margin:0 auto">Some provider links are affiliate links; they never change our recommendation.</div>
+  <div style="max-width:760px;margin:0 auto">Every step in detail: <a href="/docs/">the PaaSOut docs</a>. Some provider links are affiliate links; they never change our recommendation.</div>
 </footer>
 </x-dc>
 <script type="text/x-dc" data-dc-script data-props="{&quot;from&quot;:{&quot;editor&quot;:&quot;text&quot;,&quot;default&quot;:&quot;DigitalOcean App Platform&quot;,&quot;tsType&quot;:&quot;string&quot;,&quot;section&quot;:&quot;Pair&quot;},&quot;to&quot;:{&quot;editor&quot;:&quot;text&quot;,&quot;default&quot;:&quot;Hetzner&quot;,&quot;tsType&quot;:&quot;string&quot;,&quot;section&quot;:&quot;Pair&quot;},&quot;fromId&quot;:{&quot;editor&quot;:&quot;enum&quot;,&quot;options&quot;:[&quot;app-platform&quot;,&quot;heroku&quot;,&quot;render&quot;,&quot;railway&quot;,&quot;fly&quot;,&quot;vercel&quot;],&quot;default&quot;:&quot;app-platform&quot;,&quot;tsType&quot;:&quot;string&quot;,&quot;section&quot;:&quot;Calculator link&quot;},&quot;toId&quot;:{&quot;editor&quot;:&quot;enum&quot;,&quot;options&quot;:[&quot;hetzner&quot;,&quot;digitalocean&quot;,&quot;vultr&quot;,&quot;linode&quot;,&quot;lightsail&quot;,&quot;scaleway&quot;,&quot;own&quot;],&quot;default&quot;:&quot;hetzner&quot;,&quot;tsType&quot;:&quot;string&quot;,&quot;section&quot;:&quot;Calculator link&quot;}}">
