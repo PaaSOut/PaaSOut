@@ -5,10 +5,9 @@
   "currency": "USD",
   "storage_price": 5,
   "sizing": {
-    "_note": "server RAM needed = (sum of service RAM x headroom) + overhead_mb + (db_ram_mb per database moved onto the server)",
-    "headroom": 1.25,
-    "overhead_mb": 512,
-    "db_ram_mb": 1024
+    "_note": "server RAM needed, as paasout plan sizes a new server (internal/migrate: ServerOverheadMB, MinNewServerMB) = sum of service RAM + overhead_mb, at least min_mb",
+    "overhead_mb": 1024,
+    "min_mb": 2048
   },
   "platforms": [
     {

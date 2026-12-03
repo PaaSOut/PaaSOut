@@ -846,16 +846,19 @@ class Component extends DCLogic {
     const billOnly = !plat.sizes.length, mode = billOnly ? 'bill' : s.mode;
     // A size the platform doesn't offer costs what its next size up costs (you'd have to buy that).
     const priceOf = ram => { const up = [...plat.sizes].sort((a, b) => a.ram_mb - b.ram_mb).find(x => x.ram_mb >= ram); return (up || plat.sizes[plat.sizes.length - 1] || { price: 0 }).price; };
+    // Sized as `paasout plan` sizes a new server: the app's RAM plus overhead_mb (OS, Docker, Caddy,
+    // builds), at least min_mb.
+    const sized = ram => Math.max(ram + p.sizing.overhead_mb, p.sizing.min_mb || 2048);
     let current, need, keptDb = 0, webCost = 0, workerCost = 0, dbCost = 0, storageCost = 0;
     if (mode === 'bill') {
       current = parseFloat(s.bill) || 0;
-      need = s.ram * p.sizing.headroom + p.sizing.overhead_mb;
+      need = sized(s.ram);
     } else {
       webCost = s.web * priceOf(s.webSize); workerCost = s.workers * priceOf(s.workerSize); dbCost = s.dbs * plat.managed_db_price;
       // File storage (Spaces, S3, R2) stays where it is: the same on both sides of the receipt.
       storageCost = s.storage ? (p.storage_price || 0) : 0;
       current = webCost + workerCost + dbCost + storageCost;
-      need = (s.web * s.webSize + s.workers * s.workerSize) * p.sizing.headroom + p.sizing.overhead_mb + (s.moveDb ? s.dbs * p.sizing.db_ram_mb : 0);
+      need = sized(s.web * s.webSize + s.workers * s.workerSize);
       keptDb = s.moveDb ? 0 : dbCost;
     }
     const gb = mb => (mb >= 1024 ? Math.round(mb / 102.4) / 10 + ' GB' : mb + ' MB');
