@@ -355,9 +355,9 @@ func TestDataMove(t *testing.T) {
 		b    *runtimes.Bundle
 		want runtimes.DBEndpoint
 	}{
-		{blog, runtimes.DBEndpoint{Engine: model.EngineMySQL, Version: "8.4", Network: "container:9b8c7d6e5f4a", Host: "127.0.0.1", Port: "3306",
+		{blog, runtimes.DBEndpoint{Engine: model.EngineMySQL, Version: "8.4", Network: "container:dokku.mysql.blog-db", Host: "127.0.0.1", Port: "3306",
 			User: "root", Password: "rootpass555555", Database: "blog_db"}},
-		{notes, runtimes.DBEndpoint{Engine: model.EnginePostgres, Version: "16", Network: "container:3f2a9c1d0e8b", Host: "127.0.0.1", Port: "5432",
+		{notes, runtimes.DBEndpoint{Engine: model.EnginePostgres, Version: "16", Network: "container:dokku.postgres.notes-db", Host: "127.0.0.1", Port: "5432",
 			User: "postgres", Password: "pgpass333333", Database: "notes_db"}},
 	}
 	for _, c := range cases {

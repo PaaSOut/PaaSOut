@@ -131,8 +131,9 @@ func (Runtime) Stop(ctx context.Context, d *runtimes.Deployment) error {
 }
 
 // findDatabases asks the datastore plugins where each Postgres and MySQL service is. A copy
-// joins the service container's own network namespace (--network container:<id>) and connects
-// to 127.0.0.1: that works whatever networks the plugin links apps over (a docker link in the
+// joins the service container's own network namespace and connects to 127.0.0.1, naming the
+// container dokku.<plugin>.<service> rather than by id (an upgrade recreates it with a new id,
+// and the nightly backup keeps using the name). That works whatever networks the plugin links apps over (a docker link in the
 // 1.x plugins, a network per link in 2.x). Postgres connects as the DSN's user, the image's
 // superuser (postgres); MySQL as root, whose password the plugin keeps in ROOTPASSWORD in the
 // service's directory (`info` only shows its fingerprint).
@@ -177,7 +178,7 @@ func findDatabases(ctx context.Context, d *runtimes.Deployment) error {
 		}
 		pw, _ := u.User.Password()
 		found := runtimes.DBEndpoint{Engine: ep.Engine, Version: selfhosted.ImageVersion(ep.Engine, field(i, "VERSION")),
-			Network: "container:" + id, Host: "127.0.0.1", Port: u.Port(), User: u.User.Username(), Password: pw,
+			Network: "container:dokku." + pluginFor(ep.Engine) + "." + ep.Host, Host: "127.0.0.1", Port: u.Port(), User: u.User.Username(), Password: pw,
 			Database: strings.TrimPrefix(u.Path, "/")}
 		if ep.Engine == model.EngineMySQL {
 			found.User, found.Password = "root", field(i, "ROOT")

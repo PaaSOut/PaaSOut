@@ -229,13 +229,14 @@ func runWithEnv(ctx context.Context, srv Server, dst runtimes.DBEndpoint, env ma
 	if err := srv.Upload(ctx, file, []byte(b.String()), 0o600); err != nil {
 		return err
 	}
-	image := clientImage(dst)
+	image := ClientImage(dst)
 	q := "'" + strings.ReplaceAll(script, "'", `'\''`) + "'"
 	run := fmt.Sprintf("trap 'rm -f %s' EXIT\nset -e\ndocker run --rm --network %s --env-file %s %s bash -c %s\n", file, dst.Network, file, image, q)
 	return srv.Run(ctx, run, out)
 }
 
-func clientImage(dst runtimes.DBEndpoint) string {
+// ClientImage is the engine's official image at the database's major version, for its client tools.
+func ClientImage(dst runtimes.DBEndpoint) string {
 	switch dst.Engine {
 	case model.EnginePostgres:
 		return "postgres:" + orDefault(dst.Version, "17")
