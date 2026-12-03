@@ -155,7 +155,7 @@ func ParseTOML(data []byte, ref string, repo *gitinfo.Repo) (*model.App, error) 
 		}
 	}
 	if spec.Lockfile == "" && pkg.Name != "" {
-		spec.Lockfile = "npm"
+		spec.Lockfile = "none" // a checkout, but no lockfile for npm ci: npm install
 	}
 	spec.Framework = vercel.DetectFramework(base, pkg.Dependencies, pkg.DevDependencies)
 	for _, deps := range []map[string]string{pkg.Dependencies, pkg.DevDependencies} {

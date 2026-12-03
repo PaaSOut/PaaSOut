@@ -319,7 +319,7 @@ func ParseJSON(data []byte, ref string, repo *gitinfo.Repo) (*model.App, error) 
 		}
 	}
 	if spec.Lockfile == "" && pkg.Name != "" {
-		spec.Lockfile = "npm"
+		spec.Lockfile = "none" // a checkout, but no lockfile for npm ci: npm install
 	}
 	if vj.Framework != nil {
 		spec.Framework = *vj.Framework

@@ -320,3 +320,25 @@ func TestDeployable(t *testing.T) {
 		}
 	}
 }
+
+// A package.json with no lockfile: npm ci refuses to run without package-lock.json.
+func TestJSONNoLockfile(t *testing.T) {
+	root := t.TempDir()
+	gittest.Init(t, root, "git@github.com:acme/web.git", "main")
+	for name, content := range map[string]string{
+		"vercel.json":  `{"outputDirectory":"dist"}`,
+		"package.json": `{"name":"acme-web","dependencies":{"vite":"5"}}`,
+	} {
+		if err := os.WriteFile(filepath.Join(root, name), []byte(content), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	app, err := jsonFile{}.Load(context.Background(), filepath.Join(root, "vercel.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	cmd := app.Component("site").Build.Command
+	if strings.Contains(cmd, "npm ci") || !strings.Contains(cmd, "npm install && npm run build") {
+		t.Errorf("no package-lock.json, so not npm ci: %q", cmd)
+	}
+}
