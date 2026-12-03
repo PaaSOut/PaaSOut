@@ -52,6 +52,9 @@ type Inputs struct {
 	DBEngine string `json:"db_engine,omitempty"`
 	// Keep names components and databases that stay where they are (--keep), sorted.
 	Keep []string `json:"keep,omitempty"`
+	// Skip names features PaaSOut would add on the server that this plan opts out of (--skip;
+	// see Features), sorted.
+	Skip []string `json:"skip,omitempty"`
 }
 
 // DataCopy is one database whose data apply copies onto the server.
@@ -157,6 +160,11 @@ func buildPlan(ctx context.Context, in Inputs, progress func(string), forceNew b
 		in.Runtime = "compose"
 	}
 	in.Keep = KeepNames(in.Keep)
+	skip, err := SkipNames(in.Skip)
+	if err != nil {
+		return nil, err
+	}
+	in.Skip = skip
 	rt, ok := runtimes.Get(in.Runtime)
 	if !ok {
 		return nil, commands.Errorf("UNKNOWN_RUNTIME", commands.ExitUsage, "available: "+strings.Join(runtimes.Names(), ", ")+"; see `paasout targets`", "runtime %q isn't available", in.Runtime)

@@ -47,6 +47,7 @@ type targetFlags struct {
 	Databases   string   `json:"databases,omitempty" jsonschema:"attach (default: managed databases stay where they are) or move (recreate Postgres/MySQL/Redis on the server and copy the data; the old connection comes from your env file)"`
 	DBEngine    string   `json:"db_engine,omitempty" jsonschema:"mysql or postgres, when PaaSOut can't tell which engine a DB_HOST-style database is"`
 	Keep        []string `json:"keep,omitempty" jsonschema:"a component to leave on the old platform, or a database to leave where it is, while the rest moves; repeat it for more (names as analyze shows them). File storage such as Spaces always stays; a kept database stays attached even with --databases move"`
+	Skip        []string `json:"skip,omitempty" jsonschema:"a feature PaaSOut would add on the server to leave out (e.g. backups, deploy-on-push, security-updates); repeat it for more. paasout docs getting-started lists them"`
 }
 
 type planIn struct {
@@ -442,7 +443,7 @@ func approved(e *commands.Env, p *migrate.Plan, cliYes bool, planPath string) er
 func toInputs(source string, f targetFlags) migrate.Inputs {
 	return migrate.Inputs{Source: absRef(source), Runtime: f.Runtime, Name: f.Name, Server: f.Server, Host: f.Host, New: f.New,
 		Provider: f.Provider, Region: f.Region, Size: f.Size, SSHKey: absPath(f.SSHKey), VPC: f.VPC, EnvFile: absPath(f.EnvFile), Repo: absPath(f.Repo), CurrentCost: f.CurrentCost,
-		Databases: f.Databases, DBEngine: f.DBEngine, Keep: migrate.KeepNames(f.Keep)}
+		Databases: f.Databases, DBEngine: f.DBEngine, Keep: migrate.KeepNames(f.Keep), Skip: f.Skip}
 }
 
 func absPath(p string) string {
