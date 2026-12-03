@@ -147,6 +147,9 @@ type GitSource struct {
 	URL          string `json:"url"`                // clone URL
 	Branch       string `json:"branch,omitempty"`
 	DeployOnPush bool   `json:"deploy_on_push,omitempty"`
+	// DeployOnPushUnknown: the source can't tell whether pushes deployed the app (DeployOnPush
+	// is then false).
+	DeployOnPushUnknown bool `json:"deploy_on_push_unknown,omitempty"`
 }
 
 // ImageRef is a prebuilt container image.

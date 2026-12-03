@@ -113,6 +113,7 @@ func ParseConfig(data []byte, ref string, repo *gitinfo.Repo) (*model.App, error
 		return nil, fmt.Errorf("%s isn't in a git repository with an origin remote: push the repo somewhere the server can clone it from", dir)
 	}
 	git := *repo.Source
+	git.DeployOnPushUnknown = true // railway.json doesn't say whether the service deploys on push
 	c := model.Component{Name: "web", Kind: model.KindService, HTTPPort: 8080, Instances: 1, Command: strings.TrimSpace(deploy.StartCommand)}
 	c.Build = model.Build{Git: &git, SourceDir: repo.Rel(dir), Command: strings.TrimSpace(build.BuildCommand)}
 	switch strings.ToUpper(build.Builder) {

@@ -348,7 +348,7 @@ func TestConfigToml(t *testing.T) {
 	if web.Kind != model.KindService || web.Command != "node server.js" || web.Instances != 3 || web.HealthCheck.Path != "/health" {
 		t.Errorf("web (production override wins): %+v", web)
 	}
-	if web.Build.Git.Repo != "acme/store" || web.Build.SourceDir != "services/web" || web.Build.Dockerfile != "services/web/docker/web.Dockerfile" {
+	if web.Build.Git.Repo != "acme/store" || web.Build.SourceDir != "services/web" || web.Build.Dockerfile != "services/web/docker/web.Dockerfile" || !web.Build.Git.DeployOnPushUnknown {
 		t.Errorf("build: %+v", web.Build)
 	}
 	if pre := app.Components[1]; pre.Trigger != model.TriggerPreDeploy || pre.Command != "npm run db:migrate && npm run cache:warm" {

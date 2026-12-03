@@ -159,6 +159,7 @@ func (Repo) Load(_ context.Context, ref string) (*model.App, error) {
 		git = &model.GitSource{Provider: "git", Repo: "(unknown)", Branch: "main"}
 		app.Extra["needs_repo"] = "1"
 	}
+	git.DeployOnPushUnknown = true // app.json doesn't say whether GitHub pushes deployed it
 	base := model.Build{Git: git, SourceDir: sourceDir}
 	var bps []string
 	for _, b := range aj.Buildpacks {

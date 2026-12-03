@@ -173,6 +173,8 @@ func (s API) Load(ctx context.Context, ref string) (*model.App, error) {
 		build.Git = &model.GitSource{Provider: "heroku", Repo: ha.Name, URL: ha.GitURL, Branch: "main"}
 		app.Extra["needs_repo"] = "1"
 	}
+	// Heroku's GitHub auto-deploys aren't in its Platform API.
+	build.Git.DeployOnPushUnknown = true
 	if ha.Stack.Name == "container" {
 		// heroku.yml isn't readable from the API: assume a Dockerfile at the repo root.
 		build.Dockerfile = "Dockerfile"

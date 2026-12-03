@@ -82,7 +82,7 @@ func TestAPIContract(t *testing.T) {
 	if web == nil || web.Kind != model.KindService || web.Instances != 2 || web.MemoryMB != 1024 || web.HTTPPort != WebPort || web.Command != "bundle exec puma -C config/puma.rb" {
 		t.Fatalf("web: %+v", web)
 	}
-	if g := web.Build.Git; g.Repo != "acme/api" || g.Branch != "production" || g.URL != "https://github.com/acme/api.git" {
+	if g := web.Build.Git; g.Repo != "acme/api" || g.Branch != "production" || g.URL != "https://github.com/acme/api.git" || g.DeployOnPush || !g.DeployOnPushUnknown {
 		t.Errorf("git: %+v", g)
 	}
 	if web.Build.Buildpack != "heroku/nodejs,heroku/ruby" || web.Build.Dockerfile != "" {
@@ -261,7 +261,7 @@ func TestRepoContract(t *testing.T) {
 		t.Errorf("web: %+v", web)
 	}
 	// No git checkout: app.json's repository.
-	if g := web.Build.Git; g == nil || g.URL != "https://github.com/acme/web.git" || g.Branch != "main" {
+	if g := web.Build.Git; g == nil || g.URL != "https://github.com/acme/web.git" || g.Branch != "main" || !g.DeployOnPushUnknown {
 		t.Errorf("repository from app.json: %+v", g)
 	}
 	if w := app.Component("worker"); w.Kind != model.KindWorker || w.MemoryMB != 512 || w.Instances != 1 {
