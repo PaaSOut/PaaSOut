@@ -26,6 +26,7 @@
 //	https://dokku.com/docs/processes/scheduled-cron-tasks/        app.json cron
 //	https://dokku.com/docs/networking/port-management/            ports:set
 //	https://dokku.com/docs/configuration/domains/                 domains:set
+//	https://dokku.com/docs/advanced-usage/persistent-storage/     storage:ensure-directory, :mount, :list
 //	https://github.com/dokku/dokku-postgres (and -mysql, -redis)  create, link --env-var, info --dsn
 //	https://github.com/dokku/dokku-letsencrypt                    letsencrypt:set email, :enable
 package dokku
@@ -304,6 +305,31 @@ func (g *gen) plan() error {
 	g.planDatabases()
 	g.planEnv()
 	return nil
+}
+
+// StorageDir is Dokku's directory for persistent storage (storage:ensure-directory).
+const StorageDir = "/var/lib/dokku/data/storage"
+
+// mounts are the app's persistent volumes as host:container bind mounts, once per path: those
+// of every process and job Dokku runs (a Dokku app's mounts reach all of them). Each volume
+// is a directory StorageDir/<app>-<volume>.
+func (g *gen) mounts() []string {
+	var comps []*model.Component
+	for _, p := range g.procs {
+		comps = append(comps, p.Comp)
+	}
+	comps = append(append(append(comps, g.pre...), g.post...), g.crons...)
+	var out []string
+	seen := map[string]bool{}
+	for _, c := range comps {
+		for _, v := range c.Volumes {
+			if !seen[v.Path] {
+				seen[v.Path] = true
+				out = append(out, StorageDir+"/"+model.VolumeName(g.name, v.Name)+":"+v.Path)
+			}
+		}
+	}
+	return out
 }
 
 // note records something that isn't carried over (once, however often it's found).

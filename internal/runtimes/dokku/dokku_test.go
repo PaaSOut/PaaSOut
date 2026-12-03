@@ -181,6 +181,22 @@ func TestBindingsToDatabase(t *testing.T) {
 	}
 }
 
+func TestVolumes(t *testing.T) {
+	d := file(t, adaptertest.Runtime(t, Runtime{}, adaptertest.VolumesApp()), "deploy.sh")
+	for _, want := range []string{
+		`[ -d '/var/lib/dokku/data/storage/acme-shop-uploads' ] || dokku storage:ensure-directory 'acme-shop-uploads'`,
+		`dokku storage:list "$APP" | grep -qF -- '/var/lib/dokku/data/storage/acme-shop-uploads:/app/uploads' || dokku storage:mount "$APP" '/var/lib/dokku/data/storage/acme-shop-uploads:/app/uploads'`,
+		`dokku storage:mount "$APP" '/var/lib/dokku/data/storage/acme-shop-acme-db:/data'`,
+	} {
+		if !strings.Contains(d, want) {
+			t.Errorf("deploy.sh lacks %q", want)
+		}
+	}
+	if strings.Count(d, "storage:mount") != 2 || strings.Index(d, "storage:mount") > strings.Index(d, "dokku git:sync --build") {
+		t.Error("each volume is mounted once, before the deploy")
+	}
+}
+
 func TestScriptsParse(t *testing.T) {
 	if _, err := exec.LookPath("bash"); err != nil {
 		t.Skip("no bash")

@@ -97,6 +97,16 @@ func (g *gen) deployScript() string {
 	if len(scale) > 0 {
 		w(`dokku ps:scale --skip-deploy "$APP" %s >/dev/null`, strings.Join(scale, " "))
 	}
+	if mounts := g.mounts(); len(mounts) > 0 {
+		w("")
+		w("# Persistent volumes: directories in Dokku's storage, mounted into every process of the app.")
+		w("# Deploys and rollbacks keep them; the new containers of this deploy get the mounts.")
+		for _, m := range mounts {
+			dir, _, _ := strings.Cut(m, ":")
+			w(`[ -d %s ] || dokku storage:ensure-directory %s >/dev/null`, shq(dir), shq(strings.TrimPrefix(dir, StorageDir+"/")))
+			w(`dokku storage:list "$APP" | grep -qF -- %s || dokku storage:mount "$APP" %s >/dev/null`, shq(m), shq(m))
+		}
+	}
 	g.writeDatabases(w)
 	g.writeEnv(w)
 	g.writeSource(w)
