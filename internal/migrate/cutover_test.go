@@ -9,6 +9,7 @@ import (
 
 	"github.com/hillelcoren/paasout/internal/commands"
 	"github.com/hillelcoren/paasout/internal/model"
+	"github.com/hillelcoren/paasout/internal/pricing"
 	"github.com/hillelcoren/paasout/internal/runtimes"
 	"github.com/hillelcoren/paasout/internal/state"
 )
@@ -20,7 +21,11 @@ func (dataRuntime) Info() runtimes.Info {
 	return runtimes.Info{Name: "fakedata", Title: "Fake data runtime", Notes: "test only", DataMove: true}
 }
 func (dataRuntime) Generate(app *model.App, _ runtimes.Options) (*runtimes.Bundle, error) {
-	return &runtimes.Bundle{Runtime: "fakedata", App: app.Name, Dir: runtimes.AppDir(app.Name), Manifest: runtimes.Manifest{App: app.Name, Runtime: "fakedata"}}, nil
+	var domains []string
+	for _, d := range app.Domains {
+		domains = append(domains, d.Name)
+	}
+	return &runtimes.Bundle{Runtime: "fakedata", App: app.Name, Dir: runtimes.AppDir(app.Name), Manifest: runtimes.Manifest{App: app.Name, Runtime: "fakedata", Domains: domains}}, nil
 }
 func (dataRuntime) PlanServer(runtimes.ServerState) runtimes.ServerPlan { return runtimes.ServerPlan{} }
 func (r dataRuntime) Deploy(ctx context.Context, d *runtimes.Deployment) error {
@@ -37,6 +42,9 @@ func (r dataRuntime) Restart(context.Context, *runtimes.Deployment) error { retu
 func cutoverSetup(t *testing.T) (p *Plan, restartErr *error, servers map[string]*fakeServer, facts map[string]*runtimes.Facts) {
 	t.Helper()
 	servers, facts = setup(t)
+	orig := lookupDNS
+	t.Cleanup(func() { lookupDNS = orig })
+	lookupDNS = func(context.Context, string) (string, []string, error) { return "", nil, errors.New("no such host") }
 	restartErr = new(error)
 	runtimes.Register(dataRuntime{restartErr: restartErr})
 	facts["root@203.0.113.5"] = readyFacts(8192)
@@ -71,6 +79,43 @@ func TestCutoverMarksBeforeRestart(t *testing.T) {
 }
 
 func allow(CutoverBinding) error { return nil }
+
+// Cutover ends with the plan's savings and how to roll back: the DNS values to restore (when DNS
+// still showed them) and that newer data on the server isn't in the old database.
+func TestCutoverSavingsAndRollback(t *testing.T) {
+	p, _, _, _ := cutoverSetup(t)
+	p.Savings = pricing.Compare(&pricing.Current{MonthlyUSD: 40, Basis: "your bill"}, 25, "your existing server")
+	lookupDNS = func(_ context.Context, d string) (string, []string, error) {
+		if d != "shop.example.com" {
+			return "", nil, errors.New("no such host")
+		}
+		return "acme-shop-x1y2.ondigitalocean.app", []string{"192.0.2.80"}, nil
+	}
+	env, _ := testEnv()
+	out, err := Cutover(context.Background(), env, p, false, allow)
+	if err != nil {
+		t.Fatal(err)
+	}
+	text := out.Text()
+	for _, want := range []string{"Now set DNS: shop.example.com A → 203.0.113.5 (currently CNAME acme-shop-x1y2.ondigitalocean.app)",
+		"point DNS back to the old platform (shop.example.com CNAME acme-shop-x1y2.ondigitalocean.app)",
+		"isn't in the old database", "paasout docs cutover", "\nacme-shop: $40 → $25/mo, about $180/yr saved (38%)."} {
+		if !strings.Contains(text, want) {
+			t.Errorf("cutover text lacks %q:\n%s", want, text)
+		}
+	}
+	if !strings.HasSuffix(text, "(38%).") || out.Savings == nil || out.DNS[0].Previous != "CNAME acme-shop-x1y2.ondigitalocean.app" {
+		t.Errorf("the savings line must end the output, and the result carry it: %+v", out)
+	}
+
+	// DNS already switched: the old values are unknown. No data copied: nothing to copy back.
+	// No known cost: no savings line.
+	o := &CutoverOutcome{App: "acme-shop", DNS: []DNSRecord{{Domain: "shop.example.com", Type: "A", Value: "203.0.113.5", PointsHere: true}}}
+	o.Rollback = rollback(o)
+	if text := o.Text(); !strings.Contains(text, "point DNS back to the values your DNS had before.") || strings.Contains(text, "old database") || strings.Contains(text, "$") {
+		t.Errorf("text:\n%s", text)
+	}
+}
 
 // A cutover approval is for what the cutover does: the server it copies onto, where the data
 // comes from and the env file. Re-pointing the inventory server, editing the plan file's inputs

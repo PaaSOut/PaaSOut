@@ -12,6 +12,7 @@ import (
 
 	"github.com/hillelcoren/paasout/internal/commands"
 	"github.com/hillelcoren/paasout/internal/datamove"
+	"github.com/hillelcoren/paasout/internal/pricing"
 	"github.com/hillelcoren/paasout/internal/runtimes"
 	"github.com/hillelcoren/paasout/internal/secrets"
 	"github.com/hillelcoren/paasout/internal/state"
@@ -27,6 +28,9 @@ type DNSRecord struct {
 	Value      string   `json:"value"`
 	Current    []string `json:"current,omitempty"`
 	PointsHere bool     `json:"points_here"`
+	// Previous is the record to restore to roll back (e.g. "CNAME acme-shop.ondigitalocean.app"),
+	// read from DNS before it points here; "" when unknown.
+	Previous string `json:"previous,omitempty"`
 }
 
 // CutoverOutcome is what a cutover did and what's left for the person.
@@ -37,6 +41,19 @@ type CutoverOutcome struct {
 	Restarted bool               `json:"restarted"`
 	DNS       []DNSRecord        `json:"dns,omitempty"`
 	Rollback  string             `json:"rollback"`
+	// Savings is the plan's estimate (nil when today's cost is unknown).
+	Savings *pricing.Savings `json:"savings,omitempty"`
+}
+
+// lookupDNS returns what a domain resolves to now: its CNAME target ("" for none) and addresses.
+var lookupDNS = func(ctx context.Context, domain string) (cname string, ips []string, err error) {
+	if ips, err = net.DefaultResolver.LookupHost(ctx, domain); err != nil {
+		return "", nil, err
+	}
+	if c, err := net.DefaultResolver.LookupCNAME(ctx, domain); err == nil && !strings.EqualFold(strings.TrimSuffix(c, "."), domain) {
+		cname = strings.TrimSuffix(c, ".")
+	}
+	return cname, ips, nil
 }
 
 // CutoverKey marks that an app's data was cut over on a server: from then on the server holds
@@ -216,17 +233,49 @@ func Cutover(ctx context.Context, e *commands.Env, p *Plan, repeat bool, approve
 		if strings.HasPrefix(d, "*.") {
 			lookup = "paasout-check" + d[1:]
 		}
-		if ips, err := net.DefaultResolver.LookupHost(ctx, lookup); err == nil {
+		if cname, ips, err := lookupDNS(ctx, lookup); err == nil {
 			r.Current = ips
 			for _, ip := range ips {
 				r.PointsHere = r.PointsHere || ip == srvState.Address
 			}
+			switch {
+			case r.PointsHere:
+			case cname != "":
+				r.Previous = "CNAME " + cname
+			case len(ips) > 0:
+				r.Previous = "A " + strings.Join(ips, ", ")
+			}
 		}
 		out.DNS = append(out.DNS, r)
 	}
-	out.Rollback = "To roll back: point the DNS records back where they were and take the old app out of maintenance. " +
-		"Anything written on the new server after now stays there only: copy it back before rolling back if it matters."
+	out.Savings = p.Savings
+	out.Rollback = rollback(out)
 	return out, nil
+}
+
+// rollback says how to go back to the old platform after a cutover.
+func rollback(o *CutoverOutcome) string {
+	var prev []string
+	for _, r := range o.DNS {
+		if r.Previous == "" {
+			prev = nil // one unknown: don't list a partial set
+			break
+		}
+		prev = append(prev, r.Domain+" "+r.Previous)
+	}
+	s := "To roll back: take the old app out of maintenance"
+	switch {
+	case len(o.DNS) == 0:
+	case len(prev) > 0:
+		s += " and point DNS back to the old platform (" + strings.Join(prev, "; ") + ")"
+	default:
+		s += " and point DNS back to the values your DNS had before"
+	}
+	s += "."
+	if len(o.Data) > 0 {
+		s += " Data written to the server's databases after cutover isn't in the old database: copy it back first if it matters (`paasout docs cutover` shows how)."
+	}
+	return s
 }
 
 // sameCopies checks the copies a cutover would make are the ones in the approved plan: same
@@ -266,10 +315,17 @@ func (o *CutoverOutcome) Text() string {
 		if r.PointsHere {
 			fmt.Fprintf(&b, "DNS %s already points here (%s).\n", r.Domain, r.Value)
 		} else {
-			fmt.Fprintf(&b, "Now set DNS: %s %s → %s (currently %s).\n", r.Domain, r.Type, r.Value, orDash(r.Current))
+			now := r.Previous
+			if now == "" {
+				now = orDash(r.Current)
+			}
+			fmt.Fprintf(&b, "Now set DNS: %s %s → %s (currently %s).\n", r.Domain, r.Type, r.Value, now)
 		}
 	}
 	b.WriteString(o.Rollback)
+	if line := o.Savings.Line(o.App); line != "" {
+		b.WriteString("\n" + line + ".")
+	}
 	return b.String()
 }
 

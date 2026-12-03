@@ -38,7 +38,8 @@ neither. A dev database can't be kept: it lives inside the app on the platform.
 that's deleted afterwards. The old database must accept connections from the server during the copy.
 
 **Rollback:** point DNS back and take the old app out of maintenance. Anything written on the new
-server after cutover exists only there: copy it back first if it matters.
+server after cutover exists only there: copy it back first if it matters (`paasout docs cutover`
+shows the reverse copy).
 
 **Not copied:** users and grants (the new database has its own), MySQL DEFINER clauses (stripped),
 Redis data, files on a platform's disks or volumes. File storage such as Spaces, S3 or R2 isn't a

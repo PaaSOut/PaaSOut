@@ -331,6 +331,10 @@ func init() {
 					break
 				}
 			}
+			next = append(next, commands.Next{Why: "If you need to go back: DNS, and copying newer data back to the old database", CLI: "paasout docs cutover", Tool: "docs", Args: map[string]any{"topic": "cutover"}})
+			if out.Savings.Line(out.App) != "" {
+				next = append(next, commands.Next{Why: "A short text to share what you saved", CLI: "paasout savings " + quote(in.Plan), Tool: "savings", Args: map[string]any{"plan": in.Plan}})
+			}
 			return &commands.Result{OK: true, Summary: out.Text(), Data: out, Next: next}, nil
 		},
 	})

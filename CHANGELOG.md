@@ -22,7 +22,10 @@ First public release.
 - **Keep parts where they are:** `--keep NAME` leaves a component on the old platform or a
   database where it is (even with `--databases move`); plans list what moves and what stays.
   File storage (Spaces, S3, R2) always stays, CDN included.
-- **Savings:** today's cost (App Platform prices or `--current-cost`) next to the new server's.
+- **Savings:** today's cost (App Platform prices or `--current-cost`) next to the new server's;
+  cutover ends with the saving, and `paasout savings <plan>` prints a short text to share it.
+- **Rollback guide:** cutover lists each DNS record's old value next to the new one and says how
+  to go back; `paasout docs cutover` shows how to copy newer data back to the old database.
 - **Server security:** new servers get automatic security updates (no automatic reboots) and
   key-only SSH (`--skip security-updates` leaves them out); existing servers are only inspected
   for both, with the commands to fix them.

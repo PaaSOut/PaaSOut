@@ -90,3 +90,5 @@ that changes it.
 
 Plans show what the app costs today (App Platform's own prices, or `--current-cost` with your bill)
 next to the new server's price.
+Cutover ends with the saving, and `paasout savings <plan>` prints a short text to share it. With
+no known current cost, neither claims one. Rolling back: `paasout docs cutover`.
