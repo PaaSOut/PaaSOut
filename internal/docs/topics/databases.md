@@ -1,5 +1,8 @@
 # Databases: keep them where they are, or move them
 
+For each database, you choose: keep it where it is and connect the server to it (the default),
+or move it onto the server with a copy PaaSOut checks table by table.
+
 PaaSOut finds an app's databases whether the platform declared them (App Platform `databases:`,
 Render databases, Heroku add-ons) or the app reaches them through its own variables
 (`DATABASE_URL`, `POSTGRES_URL`, `MYSQL_URL`, `DB_URL`, ..., or Laravel-style `DB_HOST`,
