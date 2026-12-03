@@ -134,4 +134,5 @@ curl -fsSL https://PaaSOut.com/install.sh | sh
 
 ## License
 
-Apache-2.0.
+Apache-2.0 (see `LICENSE` and `NOTICE`). The name and logo are covered by the
+[trademark policy](TRADEMARKS.md): forks are welcome, under their own name.

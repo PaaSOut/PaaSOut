@@ -12,6 +12,14 @@ archives:
     format_overrides:
       - goos: windows
         formats: [zip]
+    # LICENSE, README and CHANGELOG are included by default; NOTICE (which Apache-2.0 asks
+    # redistributions to keep) and the trademark policy are added here.
+    files:
+      - LICENSE
+      - NOTICE
+      - README.md
+      - CHANGELOG.md
+      - TRADEMARKS.md
 checksum:
   name_template: checksums.txt
 changelog:
