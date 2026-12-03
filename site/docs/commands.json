@@ -344,6 +344,189 @@
     "fields": null
   },
   {
+    "name": "migrate",
+    "summary": "Move an app in one guided run: analyze, plan, your approval, apply and verify (cutover stays a separate step)",
+    "description": "Runs analyze, plan, approve, apply and verify in turn, with the same flags as plan, and stops at the first thing that needs you: a blocker, a missing secret, or your approval of the plan (a y/N prompt, or --yes). It records the same approval as `paasout approve`, so like approve it's CLI only and never an MCP tool: an agent runs analyze, plan and apply, and a person approves. Without a terminal (--json, --events, --non-interactive) and without --yes it stops after the plan (NEEDS_APPROVAL). Safe to run again after a failed apply; once the app is deployed it says so instead of applying again. It never runs cutover.",
+    "effect": "approve",
+    "examples": [
+      {
+        "description": "Move an app to a new droplet, asking before anything is created",
+        "cli": "paasout migrate do:acme-shop --new --server apps-1 --env-file shop.env"
+      },
+      {
+        "description": "Add an app to a server you already have",
+        "cli": "paasout migrate ../blog/.do/app.yaml --server apps-1 --env-file blog.env"
+      },
+      {
+        "description": "A person scripting it, approving up front",
+        "cli": "paasout migrate .do/app.yaml --host root@203.0.113.10 --env-file shop.env --yes"
+      }
+    ],
+    "cli_only": true,
+    "fields": [
+      {
+        "name": "source",
+        "flag": "source",
+        "positional": true,
+        "type": "string",
+        "required": true,
+        "doc": "the app to move: a spec file, a repo directory or an API reference such as do:\u003capp\u003e or heroku:\u003capp\u003e; see paasout sources"
+      },
+      {
+        "name": "runtime",
+        "flag": "runtime",
+        "positional": false,
+        "type": "string",
+        "required": false,
+        "doc": "what the app runs on afterwards: compose (default: plain Docker Compose + Caddy), coolify, dokploy, kamal or dokku; see paasout targets"
+      },
+      {
+        "name": "server",
+        "flag": "server",
+        "positional": false,
+        "type": "string",
+        "required": false,
+        "doc": "a server from your inventory (paasout servers list); with --new, the name for the new server; with --host, the name to save it under"
+      },
+      {
+        "name": "host",
+        "flag": "host",
+        "positional": false,
+        "type": "string",
+        "required": false,
+        "doc": "an existing server as user@address (ssh with your own keys)"
+      },
+      {
+        "name": "new",
+        "flag": "new",
+        "positional": false,
+        "type": "bool",
+        "required": false,
+        "doc": "create a new server for the app at a cloud provider (DigitalOcean unless --provider says otherwise; needs that provider's token)"
+      },
+      {
+        "name": "provider",
+        "flag": "provider",
+        "positional": false,
+        "type": "string",
+        "required": false,
+        "doc": "provider for --new: digitalocean (default), hetzner, vultr, linode, lightsail or scaleway; see paasout targets"
+      },
+      {
+        "name": "region",
+        "flag": "region",
+        "positional": false,
+        "type": "string",
+        "required": false,
+        "doc": "region for --new in the provider's own naming, e.g. nyc1 on DigitalOcean (default: nearest to the app's current region)"
+      },
+      {
+        "name": "size",
+        "flag": "size",
+        "positional": false,
+        "type": "string",
+        "required": false,
+        "doc": "size for --new in the provider's own naming, e.g. s-2vcpu-4gb on DigitalOcean (default: the cheapest shared-CPU size that fits)"
+      },
+      {
+        "name": "ssh_key",
+        "flag": "ssh-key",
+        "positional": false,
+        "type": "string",
+        "required": false,
+        "doc": "public key for --new (default ~/.ssh/id_ed25519.pub)"
+      },
+      {
+        "name": "vpc",
+        "flag": "vpc",
+        "positional": false,
+        "type": "string",
+        "required": false,
+        "doc": "for --new: the provider's VPC/private network id to join (default: the app's own VPC, when the spec has one)"
+      },
+      {
+        "name": "name",
+        "flag": "name",
+        "positional": false,
+        "type": "string",
+        "required": false,
+        "doc": "the app's name on the server (default: its name on the platform)"
+      },
+      {
+        "name": "env_file",
+        "flag": "env-file",
+        "positional": false,
+        "type": "string",
+        "required": false,
+        "doc": "path to a .env file with the secret values; values go only to the server and are never shown"
+      },
+      {
+        "name": "repo",
+        "flag": "repo",
+        "positional": false,
+        "type": "string",
+        "required": false,
+        "doc": "path to a local checkout of the app's code, for code-level gotcha checks"
+      },
+      {
+        "name": "current_cost",
+        "flag": "current-cost",
+        "positional": false,
+        "type": "float64",
+        "required": false,
+        "doc": "what the app costs per month on its PaaS today, in USD (from your bill), for the savings line; otherwise estimated when the PaaS publishes prices"
+      },
+      {
+        "name": "databases",
+        "flag": "databases",
+        "positional": false,
+        "type": "string",
+        "required": false,
+        "doc": "attach (default: managed databases stay where they are) or move (recreate Postgres/MySQL/Redis on the server and copy the data; the old connection comes from your env file)"
+      },
+      {
+        "name": "db_engine",
+        "flag": "db-engine",
+        "positional": false,
+        "type": "string",
+        "required": false,
+        "doc": "mysql or postgres, when PaaSOut can't tell which engine a DB_HOST-style database is"
+      },
+      {
+        "name": "keep",
+        "flag": "keep",
+        "positional": false,
+        "type": "[]string",
+        "required": false,
+        "doc": "a component to leave on the old platform, or a database to leave where it is, while the rest moves; repeat it for more (names as analyze shows them). File storage such as Spaces always stays; a kept database stays attached even with --databases move"
+      },
+      {
+        "name": "skip",
+        "flag": "skip",
+        "positional": false,
+        "type": "[]string",
+        "required": false,
+        "doc": "a feature PaaSOut would add on the server to leave out (e.g. backups, deploy-on-push, security-updates); repeat it for more. paasout docs getting-started lists them"
+      },
+      {
+        "name": "out",
+        "flag": "out",
+        "positional": false,
+        "type": "string",
+        "required": false,
+        "doc": "where to write the plan file (default paasout-plan-\u003capp\u003e.json)"
+      },
+      {
+        "name": "yes",
+        "flag": "yes",
+        "positional": false,
+        "type": "bool",
+        "required": false,
+        "doc": "approve the plan without the prompt (for a person scripting it). Without it migrate asks in a terminal, and anywhere else stops after the plan"
+      }
+    ]
+  },
+  {
     "name": "plan",
     "summary": "Plan moving an app to a server (new or existing, alone or next to other apps) and write a reviewable plan file",
     "description": "Reads the app, then either inspects an existing server (read-only: Docker, free ports, RAM, apps already there) or prices a new droplet. Writes a plan with every action, the monthly cost of anything new, capacity, clashes and gotchas, identified by a plan_id. Nothing on any server changes.",
