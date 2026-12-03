@@ -132,3 +132,30 @@ func TestPlanDeployOnPush(t *testing.T) {
 		}
 	}
 }
+
+// With --name the app has another name on the server: the volume gotcha must name the volume the
+// runtime mounts (<name>--<volume>), so its restore command fills that one and not another app's.
+func TestVolumeGotchaUsesNameOnServer(t *testing.T) {
+	_, facts := setup(t)
+	facts["root@203.0.113.5"] = readyFacts(8192)
+	src := filepath.Join(t.TempDir(), "acme-web", "render.yaml")
+	os.MkdirAll(filepath.Dir(src), 0o755)
+	os.WriteFile(src, []byte("services:\n  - type: web\n    name: acme-web\n    runtime: image\n    image:\n      url: docker.io/acme/web:1\n"+
+		"    disk:\n      name: uploads\n      mountPath: /var/data\n"), 0o644)
+	for _, rt := range []string{"compose", "kamal", "dokku"} {
+		b, err := BuildPlan(context.Background(), Inputs{Source: src, Host: "root@203.0.113.5", Name: "acme-staging", Runtime: rt}, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var text string
+		for _, g := range b.Plan.Gotchas {
+			if g.Rule == "render-persistent-disks" {
+				text += g.Detail + g.Fix
+			}
+		}
+		want := map[string]string{"compose": "acme-staging--uploads", "kamal": "/opt/paasout/volumes/acme-staging/uploads", "dokku": "/var/lib/dokku/data/storage/acme-staging--uploads"}[rt]
+		if !strings.Contains(text, want) || strings.Contains(text, "acme-web--uploads") || strings.Contains(text, "volumes/acme-web/") {
+			t.Errorf("%s: the volume gotcha doesn't name %s:\n%s", rt, want, text)
+		}
+	}
+}

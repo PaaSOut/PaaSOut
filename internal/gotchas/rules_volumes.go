@@ -14,17 +14,20 @@ func volumeArchive(v model.Volume) string { return model.Slug(v.Name) + ".tgz" }
 // serverVolume says where a volume lives on the server with the target runtime, and the command
 // that restores its archive into it there.
 func serverVolume(in Input, v model.Volume) (where, restore string) {
-	dir := ""
+	dir, app := "", in.Name
+	if app == "" {
+		app = in.App.Name
+	}
 	switch in.Runtime {
 	case "kamal":
-		dir = "/opt/paasout/volumes/" + model.Slug(in.App.Name) + "/" + model.Slug(v.Name)
+		dir = "/opt/paasout/volumes/" + model.Slug(app) + "/" + model.Slug(v.Name)
 	case "dokku":
-		dir = "/var/lib/dokku/data/storage/" + model.VolumeName(in.App.Name, v.Name)
+		dir = "/var/lib/dokku/data/storage/" + model.VolumeName(app, v.Name)
 	}
 	if dir != "" {
 		return "directory " + dir, "ssh root@<server> 'mkdir -p " + dir + " && tar xz -C " + dir + "' < " + volumeArchive(v)
 	}
-	name := model.VolumeName(in.App.Name, v.Name) // compose, coolify and dokploy: a Docker volume
+	name := model.VolumeName(app, v.Name) // compose, coolify and dokploy: a Docker volume
 	return "Docker volume " + name, "ssh root@<server> 'docker run --rm -i -v " + name + ":/v alpine tar xz -C /v' < " + volumeArchive(v)
 }
 

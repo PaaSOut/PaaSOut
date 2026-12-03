@@ -61,9 +61,10 @@ func Load(ctx context.Context, source string) (*model.App, error) {
 	return sources.Load(ctx, source)
 }
 
-// Analyze builds a report. envKeys are the keys of a supplied env file (nil if none); skip names
-// the features the plan leaves out (--skip).
-func Analyze(app *model.App, runtime, repoDir string, envKeys, secretKeys, skip []string) *Report {
+// Analyze builds a report. name is the app's name on the server (the bundle's; "" for the app's
+// own); envKeys are the keys of a supplied env file (nil if none); skip names the features the
+// plan leaves out (--skip).
+func Analyze(app *model.App, name, runtime, repoDir string, envKeys, secretKeys, skip []string) *Report {
 	r := &Report{App: app.Name, Source: app.Source, Region: app.Region, Databases: app.Databases, Unmapped: app.Unmapped,
 		Placement: placements(app, nil)}
 	for _, c := range app.Components {
@@ -95,7 +96,7 @@ func Analyze(app *model.App, runtime, repoDir string, envKeys, secretKeys, skip 
 			r.MissingSecrets = append(r.MissingSecrets, k)
 		}
 	}
-	r.Gotchas = gotchas.Check(gotchas.Input{App: app, Runtime: runtime, RepoDir: repoDir, Skip: skip})
+	r.Gotchas = gotchas.Check(gotchas.Input{App: app, Name: name, Runtime: runtime, RepoDir: repoDir, Skip: skip})
 	r.Counts = gotchas.Count(r.Gotchas)
 	r.MemoryMB = app.TotalMemoryMB()
 	r.SuggestedServerMB = r.MemoryMB + ServerOverheadMB

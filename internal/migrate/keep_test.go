@@ -340,7 +340,7 @@ func TestPlacementWithoutKeep(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	r := Analyze(app, "compose", "", nil, nil, nil)
+	r := Analyze(app, "", "compose", "", nil, nil, nil)
 	if !strings.Contains(r.Text(), ": moves to the server (--keep web leaves it on App Platform)") {
 		t.Errorf("analyze text:\n%s", r.Text())
 	}

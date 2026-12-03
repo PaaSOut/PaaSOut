@@ -125,7 +125,7 @@ func init() {
 			if err != nil {
 				return nil, err
 			}
-			r := migrate.Analyze(kept.App, runtime, in.Repo, keys, b.SecretKeys, nil)
+			r := migrate.Analyze(kept.App, b.App, runtime, in.Repo, keys, b.SecretKeys, nil)
 			r.Place(kept)
 			r.CurrentCost = pricing.Estimate(ctx, app, in.CurrentCost)
 			text := r.Text()

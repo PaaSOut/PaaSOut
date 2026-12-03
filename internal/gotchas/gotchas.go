@@ -46,6 +46,9 @@ type Finding struct {
 // Input is what rules look at.
 type Input struct {
 	App *model.App
+	// Name is the app's name on the server (--name, or the runtime's form of App.Name); "" means
+	// App.Name.
+	Name string
 	// Runtime is the target runtime ("compose", "coolify", ...), "" when not chosen yet.
 	Runtime string
 	// RepoDir is a local checkout of the app's code, when available, for code checks.

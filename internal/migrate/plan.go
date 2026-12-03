@@ -202,7 +202,7 @@ func buildPlan(ctx context.Context, in Inputs, progress func(string), forceNew b
 	if err != nil {
 		return nil, commands.Errorf("ENV_FILE", commands.ExitUsage, "check the path and KEY=VALUE format", "cannot read the env file: %v", err)
 	}
-	report := Analyze(app, in.Runtime, in.Repo, envKeys, bundle.SecretKeys, in.Skip)
+	report := Analyze(app, bundle.App, in.Runtime, in.Repo, envKeys, bundle.SecretKeys, in.Skip)
 	report.Place(kept)
 
 	p := &Plan{
