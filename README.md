@@ -60,6 +60,14 @@ buildpack apps (Cloud Native Buildpacks), static sites, custom domains with auto
 several apps sharing one server with capacity and clash checks. `paasout gotchas` lists every
 rule it checks, from managed databases on private networks to apps that call the PaaS's own API.
 
+### Database backups
+
+A managed database came with daily backups; on your server, PaaSOut sets them up. Every Postgres
+and MySQL database it runs there (moved or dev) gets a nightly gzipped dump, 7 days kept on the
+server, and a copy in any S3-compatible bucket (Spaces, S3, R2) when you set
+`PAASOUT_BACKUP_S3_*` in the env file. `paasout backup <app> --server <name>` runs one now and
+lists the dumps; `paasout docs backups` shows how to restore. `--skip backups` opts out.
+
 ### Keep parts where they are
 
 Opt out part by part. `--keep NAME` leaves a component (a service, worker, job or static site) on

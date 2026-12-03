@@ -44,3 +44,6 @@ shows the reverse copy).
 **Not copied:** users and grants (the new database has its own), MySQL DEFINER clauses (stripped),
 Redis data, files on a platform's disks or volumes. File storage such as Spaces, S3 or R2 isn't a
 database and isn't moved: it stays where it is, CDN included, and the app keeps its credentials.
+
+**Backups:** databases PaaSOut runs on the server (moved or dev Postgres and MySQL) get a nightly
+backup, optionally copied to a bucket: see `paasout docs backups` (restore steps included).

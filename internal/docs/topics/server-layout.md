@@ -12,6 +12,8 @@
       src/                             git checkouts used for builds
       releases.log                     one line per deploy
 
+    /opt/paasout/backups/<app>/          nightly database dumps (paasout docs backups)
+
 Redeploy: `ssh <server> /opt/paasout/apps/<app>/deploy.sh`. Logs: `docker compose logs -f` in
 the app's directory. Scheduled jobs: `/etc/cron.d/paasout-<app>`. Docker network: `paasout`.
 Nothing here depends on PaaSOut staying installed.
