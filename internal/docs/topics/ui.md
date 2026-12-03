@@ -21,7 +21,7 @@ The page walks through nine steps, each one a command you could run yourself:
 |---|---|---|
 | 01 Source | Pick the spec file, repo folder or reference, or list a platform account's apps | `analyze`, `sources apps` |
 | 02 Analyze | See what moves and what stays, the gotchas, the secret names and today's cost | `analyze --keep` |
-| 03 Target | Choose a new server, one you have, or one PaaSOut set up; the runtime; what to skip | (choices for `plan`) |
+| 03 Target | Choose a new server (with its provider token and size), one you have, or one PaaSOut set up; the runtime; what to skip | `targets sizes` (choices for `plan`) |
 | 04 Secrets | Choose your env file, or write a new one | `analyze --env-file` |
 | 05 Plan | Read every action, the cost before and after, the capacity; download the plan file | `plan` |
 | 06 Approve | Approve the plan | `approve <plan-file>` |
@@ -66,8 +66,12 @@ The page shows secret names, never values. Values reach PaaSOut in two ways only
 - **The env file.** Pick a file you have, or fill the form to write a new one. The form creates
   the file with permissions 0600, never overwrites an existing file, and clears the values from
   the page once it's saved.
-- **A platform token**, to list an account's apps. It's set for this paasout process only, as if
-  you had exported it before running `paasout ui`, and never saved.
+- **A platform token**, to list an account's apps, or **a provider token**, on the Target step
+  for a new server (one field per variable the provider needs, such as Lightsail's two AWS keys).
+  It's set for this paasout process only, as if you had exported it before running
+  `paasout ui`, and never saved: restarting `paasout ui` forgets it. Once it's set, the step
+  lists the provider's sizes (`targets sizes`), cheapest first, marking the one plan picks. A
+  token you exported before starting `paasout ui` works as it is.
 
 No result, progress event, error or log line carries a value: they are redacted like every other
 PaaSOut output (`paasout docs secrets`).

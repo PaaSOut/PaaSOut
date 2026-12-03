@@ -38,7 +38,8 @@ function fresh() {
     source: { mode: 'file', ref: '', platform: 'do', apps: [], tokenSet: false, read: false },
     report: null, keep: [], dbMove: null,
     target: { mode: 'new', provider: 'hetzner', region: '', size: '', host: '', server: '', name: '', runtime: 'compose', skip: [], current_cost: 0 },
-    sizes: [], env: { mode: 'existing', file: '', keys: [], written: false }, missing: null,
+    sizes: [], sizesFor: '', sizesError: null, provTokens: {},
+    env: { mode: 'existing', file: '', keys: [], written: false }, missing: null,
     plan: null, planFile: '', approved: false, readPlan: false,
     run: null, outcome: null, verify: null,
     oldStopped: false, cutoverApproved: false, cutoverRun: null, cutover: null, share: '',
@@ -444,6 +445,43 @@ async function loadTargets() {
   render();
 }
 
+// newServerNeed is the RAM plan sizes a new server for: the report's suggestion, at least 2 GB.
+function newServerNeed() {
+  return Math.max(S.report?.suggested_server_memory_mb || 0, 2048);
+}
+
+// loadSizes fills the Target step's size choices from `targets sizes` (live only: the demo
+// brings its own), once per provider, region and need. Without the provider's token it
+// answers an error, and the token fields say what to set.
+async function loadSizes() {
+  const t = S.target, need = newServerNeed();
+  const key = `${t.provider}|${t.region}|${need}`;
+  if (info.demo || t.mode !== 'new' || busy['targets sizes'] || S.sizesFor === key) return;
+  S.sizesFor = key;
+  const { result, error } = await api('targets sizes', { provider: t.provider, region: t.region, near: S.report?.region || '', memory_mb: need });
+  if (S.sizesFor !== key) return; // the choice changed meanwhile
+  S.sizes = error ? [] : result.data.sizes || [];
+  S.sizesError = error || null;
+  save(); render();
+}
+
+// setProviderTokens sends the provider token fields' values to this paasout process (never
+// back to the page), clears them, and reloads the sizes with them.
+async function setProviderTokens() {
+  for (const el of document.querySelectorAll('input[data-provider-token]')) {
+    if (!el.value) continue;
+    const env = el.dataset.providerToken;
+    let j;
+    try { j = await post('/api/token', { env, value: el.value }); } catch (e) { j = { ok: false, error: { code: 'UI_OFFLINE', message: e.message } }; }
+    el.value = '';
+    if (j.ok === false) { S.error = j.error; render(); return; }
+    S.provTokens[env] = j.set;
+  }
+  S.error = null;
+  S.sizesFor = '';
+  save(); render();
+}
+
 /* ---------- chrome ---------- */
 
 function topBar() {
@@ -665,6 +703,17 @@ function choice(pressed, onclick, title, desc, extra) {
   return h('button', { class: 'choice', type: 'button', 'aria-pressed': String(!!pressed), onclick }, h('span', { class: 't' }, title), desc ? h('span', { class: 'd' }, desc) : null, extra);
 }
 
+// shownSizes keeps the size list short: the largest too-small size, then the cheapest that fit
+// (the first of them is plan's pick), plus the chosen one.
+function shownSizes(list, chosen) {
+  const first = list.findIndex(z => z.fits);
+  const from = first < 0 ? Math.max(0, list.length - 3) : Math.max(0, first - 1);
+  const out = list.slice(from, from + 5);
+  const pick = list.find(z => z.slug === chosen);
+  if (pick && !out.includes(pick)) out.push(pick);
+  return out;
+}
+
 function screenTarget() {
   const t = S.target, r = S.report;
   if (!targets) loadTargets();
@@ -677,17 +726,30 @@ function screenTarget() {
     choice(t.mode === 'server', () => set('mode', 'server'), 'One of your PaaSOut servers', servers.length ? `${plural(servers.length, 'server')}, next to the apps already there` : 'None yet'));
   let detail;
   if (t.mode === 'new') {
-    const need = r ? Math.max(r.suggested_server_memory_mb + 1024 * dbMoves().length, 2048) : 2048;
+    const need = newServerNeed();
+    const prov = provs.find(p => p.name === t.provider);
+    // Alternatives need one of them; a provider that needs every one (an id and a secret) gets a field each.
+    const envs = prov ? (prov.token_all_required ? prov.token_env : prov.token_env.slice(0, 1)) : [];
+    // Sizes listed means the token works: it was exported before `paasout ui` (or set by the demo).
+    const sizesOK = info.demo || (!!S.sizesFor && !S.sizesError && !busy['targets sizes']);
+    setTimeout(loadSizes);
     detail = [
       h('div', { class: 'grid3' },
-        h('label', { class: 'field' }, h('span', { class: 'label' }, 'Provider'), h('select', { onchange: e => set('provider', e.target.value) },
+        h('label', { class: 'field' }, h('span', { class: 'label' }, 'Provider'), h('select', { onchange: e => { t.size = ''; set('provider', e.target.value); } },
           (provs.length ? provs : [{ name: 'hetzner', title: 'Hetzner Cloud' }]).map(p => h('option', { value: p.name, selected: p.name === t.provider ? 'selected' : null }, p.title)))),
-        h('label', { class: 'field' }, h('span', { class: 'label' }, 'Region'), h('input', { type: 'text', class: 'mono', value: t.region, placeholder: 'nearest to the app', oninput: e => { t.region = e.target.value; save(); } })),
+        h('label', { class: 'field' }, h('span', { class: 'label' }, 'Region'), h('input', { type: 'text', class: 'mono', value: t.region, placeholder: 'nearest to the app', oninput: e => { t.region = e.target.value; save(); }, onchange: () => render() })),
         h('label', { class: 'field' }, h('span', { class: 'label' }, 'Server name'), h('input', { type: 'text', class: 'mono', value: t.server, placeholder: 'apps-1', oninput: e => { t.server = e.target.value; save(); } }))),
-      h('div', { class: 'field' }, h('span', { class: 'label' }, 'Size'), h('small', {}, `With what moves, the app needs about ${gb(need)}.`)),
+      envs.length ? h('div', { class: 'field' }, h('span', { class: 'label' }, `${prov.title} ${envs.length > 1 ? 'credentials' : 'token'} `, h('code', { class: 'muted' }, prov.token_env.join(prov.token_all_required ? ' and ' : ' or '))),
+        h('div', { class: 'inline' }, envs.map(env => h('input', { id: 'ptok-' + env, type: 'password', 'data-provider-token': env, 'aria-label': env, autocomplete: 'off', spellcheck: 'false',
+          placeholder: S.provTokens[env] ? 'set for this session' : sizesOK ? 'set in your environment' : envs.length > 1 ? env : 'paste a token',
+          onkeydown: e => { if (e.key === 'Enter') setProviderTokens(); } })),
+          primary('Set', setProviderTokens)),
+        h('small', {}, (prov.token_help ? prov.token_help.replace(/,? then export [A-Z_]+=\.\.\.$/, '.') + ' ' : '') + 'Set for this paasout process only: never saved, never shown again. Planning only reads sizes; the server is created on apply.')) : null,
+      h('div', { class: 'field' }, h('span', { class: 'label' }, 'Size'), h('small', {}, `The app needs about ${gb(need)}, with room for builds.`,
+        busy['targets sizes'] ? ' Reading sizes…' : S.sizesError ? ` Sizes appear here once the token is set (${S.sizesError.message}).` : '')),
       h('div', { class: 'choices' },
         choice(!t.size, () => set('size', ''), 'Cheapest that fits', 'PaaSOut picks the smallest shared-CPU size with room for the app and its builds', h('span', { class: 'p' }, 'auto')),
-        (S.sizes || []).map(z => choice(t.size === z.slug, () => set('size', z.slug), z.slug, `${gb(z.memory_mb)} RAM · ${z.vcpus} vCPU · ${z.disk_gb} GB disk`,
+        shownSizes(S.sizes || [], t.size).map(z => choice(t.size === z.slug, () => set('size', z.slug), z.slug, `${gb(z.memory_mb)} RAM · ${z.vcpus} vCPU · ${z.disk_gb} GB disk`,
           [h('span', { class: 'p' }, `${usd(z.price_monthly_usd)}/month`), z.suggested ? h('span', { class: 'flag' }, badge('ok', 'picked')) : !z.fits ? h('span', { class: 'flag' }, badge('warning', 'too small')) : null]))),
     ];
   } else if (t.mode === 'host') {

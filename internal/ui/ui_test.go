@@ -15,6 +15,8 @@ import (
 	"time"
 
 	_ "github.com/hillelcoren/paasout/internal/cmds"
+	"github.com/hillelcoren/paasout/internal/providers"
+	"github.com/hillelcoren/paasout/internal/providers/hetzner"
 	"github.com/hillelcoren/paasout/internal/state"
 	"github.com/hillelcoren/paasout/internal/ui"
 )
@@ -280,10 +282,32 @@ func TestSecretsNeverLeave(t *testing.T) {
 		t.Errorf("error not redacted: %s", errBody)
 	}
 	out.WriteString(errBody)
+
+	// A provider token, from the Target step's field: set for this process, and scrubbed from a
+	// provider error that echoes it (as a refusing API might).
+	const hcloud = "hcloud-tok-secret-77"
+	rec = do(t, s, "POST", "/api/token", `{"env":"HCLOUD_TOKEN","value":"`+hcloud+`"}`, nil)
+	if rec.Code != 200 || strings.Contains(rec.Body.String(), hcloud) || !strings.Contains(rec.Body.String(), `"set":true`) || os.Getenv("HCLOUD_TOKEN") != hcloud {
+		t.Fatalf("provider token: %d %s", rec.Code, rec.Body)
+	}
+	out.WriteString(rec.Body.String())
+	refuse := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusUnauthorized)
+		_ = json.NewEncoder(w).Encode(map[string]any{"error": map[string]string{"code": "unauthorized", "message": "bad token " + strings.TrimPrefix(r.Header.Get("Authorization"), "Bearer ")}})
+	}))
+	defer refuse.Close()
+	providers.Register(hetzner.Provider{BaseURL: refuse.URL})
+	defer providers.Register(hetzner.Provider{})
+	sizesBody := do(t, s, "POST", "/api/run/targets_sizes", `{"provider":"hetzner","region":"fsn1","memory_mb":2048}`, nil).Body.String()
+	if !strings.Contains(sizesBody, "refused the token") || !strings.Contains(sizesBody, "[redacted]") {
+		t.Errorf("provider error: %s", sizesBody)
+	}
+	out.WriteString(sizesBody)
+
 	s.Close()
 	resp.Body.Close()
 	out.WriteString(<-stream)
-	for _, secret := range []string{value, token} {
+	for _, secret := range []string{value, token, hcloud} {
 		if strings.Contains(out.String(), secret) {
 			t.Errorf("%q reached the page", secret)
 		}
