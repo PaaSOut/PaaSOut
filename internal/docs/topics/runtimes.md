@@ -1,6 +1,6 @@
 # Runtimes: what the app runs on afterwards
 
-Pick one with `--runtime` on `plan` (and `export`); `paasout targets` lists them. Every runtime
+A runtime is the software on the server that builds, runs and routes your app. Pick one with `--runtime` on `plan` (and `export`); `paasout targets` lists them. Every runtime
 keeps the app's `paasout.json` in `/opt/paasout/apps/<app>` so later plans see every app on the
 server, whatever deployed it. One server runs one runtime that owns ports 80/443: a plan
 refuses to put Compose next to Coolify, Coolify next to Dokploy, and so on.
@@ -20,7 +20,17 @@ Every runtime can move databases (`paasout docs databases`), mount persistent vo
 (`paasout docs volumes`), back up databases (`paasout docs backups`) and remove an app
 (`paasout docs remove`).
 
-## compose (default)
+## Which runtime to pick
+
+- **compose** (the default) if you want plain files and nothing to log in to.
+  You redeploy with one script, and the server checks the branch for pushes.
+- **coolify** or **dokploy** if you want a web dashboard for logs, deploys and settings.
+- **dokku** if you like a Heroku-style CLI on the server (`dokku logs`, `dokku run`).
+- **kamal** if you want to deploy from your laptop or CI later with Kamal 2.
+
+You can switch later by moving the app to another server (see the end of this page).
+
+## Compose (default)
 
 Plain files, nothing to log in to: one Compose project per app and one shared Caddy with
 automatic HTTPS. Redeploy with `/opt/paasout/apps/<app>/deploy.sh`. See
@@ -33,7 +43,7 @@ checks the branch every minute and runs deploy.sh when it moves. See
 A new release that crash-loops or doesn't answer HTTP is replaced by the previous one
 automatically.
 
-## coolify
+## Coolify
 
 Hands the app to [Coolify v4](https://coolify.io) through its
 [API](https://coolify.io/docs/api-reference/authorization). PaaSOut calls the API from the
@@ -84,7 +94,7 @@ elsewhere it passes the token as Coolify's HTTPS credentials. Deploy on push nee
 call Coolify: add each application's webhook (Coolify > the application > Webhooks) or connect a
 GitHub App. `coolify.json` in the app's files records every API call, without secrets.
 
-## dokploy
+## Dokploy
 
 Hands the app to [Dokploy](https://dokploy.com) through its
 [API](https://docs.dokploy.com/docs/api), called from the server itself (`curl` over ssh to
@@ -212,7 +222,7 @@ from a laptop or CI later.
   `kamal deploy` from your checkout with the generated config, or the generated GitHub Action.
   Nothing watches the repo. Rollback: `bin/kamal rollback <commit>`.
 
-## Data moves (`--databases move`)
+## Moving databases
 
 Every runtime can recreate the app's Postgres or MySQL database on the server and copy its data
 in (a test copy at `apply`, the final one at `cutover`, then the app restarts). How each runtime
@@ -226,7 +236,7 @@ Coolify and Dokploy, `/opt/paasout/volumes/<app>/<volume>` on Kamal, and
 `/var/lib/dokku/data/storage/<app>--<volume>` on Dokku. The data isn't copied. See
 `paasout docs volumes`.
 
-## Moving between runtimes
+## Switch runtimes later
 
 A plan for an app already on the server with another runtime is blocked, and one server runs one
 runtime. To switch, plan the app onto another server with the new `--runtime`, check it on its

@@ -44,7 +44,7 @@ Download `paasout_<version>_windows_amd64.zip` (or `_arm64`) from the GitHub rel
 `hillelcoren/paasout` and put `paasout.exe` on your `PATH`. The install script doesn't run on
 Windows.
 
-## Check it works
+## Check that it works
 
     paasout version
 
@@ -53,6 +53,8 @@ prints `paasout <version>` (`paasout --version` does the same). Then:
     paasout                     # every command, with a one-line summary
     paasout docs                # these docs, offline
     paasout docs getting-started
+
+Next: move your first app with `paasout docs getting-started`.
 
 ## What else you need
 
@@ -63,7 +65,7 @@ prints `paasout <version>` (`paasout --version` does the same). Then:
 - For an API source or a new server, a token in an environment variable (`paasout docs sources`,
   `paasout docs servers`).
 
-## Updating
+## Update
 
 - Install script: run it again. It installs the latest release over the old binary.
 - Homebrew: `brew upgrade paasout`.
@@ -72,7 +74,7 @@ prints `paasout <version>` (`paasout --version` does the same). Then:
 The files a plan generates record the PaaSOut version, so a plan made before an update is stale
 after it: `apply` refuses with PLAN_STALE. Plan again, and approve the new plan.
 
-## Uninstalling
+## Uninstall
 
 Delete the binary (`rm /usr/local/bin/paasout` or `rm ~/.local/bin/paasout`), or
 `brew uninstall paasout`.

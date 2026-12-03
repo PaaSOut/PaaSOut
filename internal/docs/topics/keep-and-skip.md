@@ -1,6 +1,6 @@
-# Keep parts where they are, skip features
+# Move only part of an app
 
-Two flags let you move less than everything:
+You don't have to move everything at once. Two flags on `plan` let you move less:
 
 - `--keep NAME` leaves a part of the app where it is: a component stays on the old platform, a
   database stays where it is. On `analyze`, `plan` and `export`.
@@ -9,7 +9,7 @@ Two flags let you move less than everything:
 
 Both can be repeated, or given a comma list: `--keep docs --keep cache` is `--keep docs,cache`.
 
-## --keep: components
+## Keep a component on the old platform
 
 A component is a service, worker, job or static site, named as `paasout analyze` lists it.
 Every analyze and plan says, for each component and database, whether it moves or stays and the
@@ -39,7 +39,7 @@ The plan warns about the links between what stays and what moves:
 
 At least one component must move: keeping every component is refused.
 
-## --keep: databases
+## Keep a database where it is
 
 A kept database stays where it is and attached, even with `--databases move`:
 
@@ -61,7 +61,7 @@ cache where it is:
     paasout plan do:acme-shop --new --server apps-1 --databases move --keep docs --keep cache \
       --env-file shop.env
 
-## --skip: features PaaSOut adds
+## Leave out a feature PaaSOut adds
 
 `--skip NAME` on `plan` leaves out one of these. `--skip` refuses any other name, and lists the
 valid ones.
@@ -73,7 +73,7 @@ valid ones.
 | `security-updates` | Automatic security updates and key-only SSH on a server PaaSOut creates | `paasout docs servers` |
 | `volumes` | Persistent volumes at the paths the app used on its platform | `paasout docs volumes` |
 
-What each one does, exactly:
+### What each skip does
 
 - **backups**: no nightly backup job is installed, and the plan warns that nothing backs the
   databases up. Applying such a plan removes a nightly job an earlier apply installed, with its

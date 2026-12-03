@@ -1,6 +1,6 @@
 # Servers: new, existing, and many apps on one
 
-Every plan needs a target server. There are three ways to give one:
+Every plan needs a server to move the app to. Give it one of three ways:
 
 | Flags on `plan` | What it means |
 |---|---|
@@ -15,7 +15,7 @@ Every plan needs a target server. There are three ways to give one:
 Planning only reads: it prices a new server, or inspects an existing one read-only. Nothing is
 created or changed until `apply` runs an approved plan (`paasout docs approvals`).
 
-## New servers
+## Create a new server
 
 `--new` creates an Ubuntu 24.04 server at a cloud provider. The plan shows the size, the region
 and the monthly price before anything is created; creating it is a `costs-money` action.
@@ -101,7 +101,7 @@ If an apply fails after the server was created, run the same plan again: PaaSOut
 server it created (same plan, provider, region and size) and reuses it instead of creating a
 second one.
 
-## Existing servers
+## Use a server you already have
 
 `--host user@address` uses a server you already run, over ssh with your own keys and
 `~/.ssh/config`. The user must be root or have passwordless sudo. For a non-standard port or a
@@ -133,7 +133,7 @@ PaaSOut never changes security settings on a server it didn't create. The plan a
 The first apply to a `--host` server saves it in your inventory, under `--server NAME` or, without
 it, under its address.
 
-## The inventory
+## The server inventory
 
 PaaSOut remembers servers in `~/.paasout/servers.json` (or `$PAASOUT_HOME`): the ones it created
 and the ones you used or added. It holds names, hosts, provider, size and app names; no secrets.
@@ -152,7 +152,7 @@ and the ones you used or added. It holds names, hosts, provider, size and app na
 - `servers remove NAME` forgets the server. The machine, and every app on it, is untouched. To
   take an app off a server, use `paasout remove` (`paasout docs remove`).
 
-## Many apps on one server
+## Put many apps on one server
 
 Move the first app with `--new --server apps-1`, and the next ones with `--server apps-1`:
 
@@ -181,7 +181,7 @@ With the compose runtime, each app is its own Compose project and one shared Cad
 app's domains with automatic HTTPS. With Coolify, Dokploy, Kamal or Dokku, each app is one more
 app there.
 
-## Preview URL
+## The preview URL
 
 After apply, every app answers on `https://<app>.<server-ip>.sslip.io` with a real certificate,
 before DNS changes. `paasout verify <app> --server <name>` checks it, the health check, and

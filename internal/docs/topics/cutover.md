@@ -1,7 +1,21 @@
 # Cutover, savings and rolling back
 
-`paasout cutover <plan>` is the switch, run after `apply` once the preview URL looks right. With
-the old app stopped (maintenance mode, or scaled to zero), it:
+Cutover is the switch from the old app to the one on your server. Run it after `apply`, once the
+app works on its preview URL. This page covers the steps, what to do if it fails, DNS, the
+savings, and how to roll back.
+
+## Cut over, step by step
+
+1. A day ahead, lower the TTL of the app's DNS records.
+2. Stop the old app's writes: turn on maintenance mode, or scale it to zero.
+3. Approve the cutover: `paasout approve paasout-plan-acme-shop.json --cutover`.
+4. Run it: `paasout cutover paasout-plan-acme-shop.json`.
+5. Change the DNS records it lists.
+6. Run `paasout verify <app> --server <name>` until each domain points at the server.
+
+## What cutover does
+
+When you run `paasout cutover <plan-file>`, it:
 
 1. stops the app on the server, so nothing writes to its database during the copy;
 2. makes the final data copy of every database you moved (`--databases move`), replacing the test
@@ -13,19 +27,16 @@ the old app stopped (maintenance mode, or scaled to zero), it:
 It never changes DNS or the old platform for you. With databases that stayed where they were
 (`--databases attach`, the default) there's nothing to copy: cutover only lists the DNS records.
 
-    paasout approve paasout-plan-acme-shop.json --cutover
-    paasout cutover paasout-plan-acme-shop.json
-
-## Approval
+## Approve the cutover
 
 Cutover replaces the server's data, so it needs a person's approval each time: answer yes when
 `paasout cutover` asks in a terminal, pass `--yes` on the CLI, or run
-`paasout approve <plan> --cutover` (in a terminal) so an agent can run it. The approval is bound
+`paasout approve <plan-file> --cutover` (in a terminal) so an agent can run it. The approval is bound
 to the server (its host and address), the databases being copied and where they come from, and
 the env file. If any of them changes, cutover refuses and asks for a new approval. It's used up
 when the cutover succeeds.
 
-## When something doesn't match
+## If cutover fails
 
 - **A table's row count differs** after the final copy (DATA_MISMATCH): the old app is probably
   still writing. Cutover starts the app on the server again and stops; DNS hasn't been touched.
@@ -40,7 +51,7 @@ when the cutover succeeds.
 After cutover, applying the same plan again (a redeploy) never copies data over the server's
 database.
 
-## DNS
+## Change DNS
 
 The result lists, for each domain, an A record pointing at the server's address, next to what
 DNS shows today (for App Platform usually a CNAME to the app's `ondigitalocean.app` hostname).
@@ -52,6 +63,8 @@ the server and the site answers there. A domain proxied through Cloudflare shows
 addresses: check the origin in Cloudflare's DNS settings.
 
 ## Savings
+
+What the move saves, in the plan and after cutover.
 
 Plans show what the app costs today next to the new cost:
 
@@ -66,14 +79,14 @@ The plan prints a line like:
     Savings: $40.00/month now (your bill) → $25.00/month (a new DigitalOcean s-2vcpu-4gb): about $180 a year (38% less).
 
 Cutover ends with the saving, e.g. `acme-shop: $40 → $25/mo, about $180/yr saved (38%)`.
-`paasout savings <plan>` prints a short text to share:
+`paasout savings <plan-file>` prints a short text to share:
 
     Moved acme-shop off App Platform with PaaSOut: $40 → $25 a month. https://PaaSOut.com
 
 Without a known current cost, or when the move doesn't lower it, neither shows a number. The
 estimate isn't part of the plan id, so prices changing never makes a plan stale.
 
-## Rolling back
+## Roll back
 
 1. Take the old app out of maintenance (or scale it back up). It was never deleted.
 2. Point each DNS record back to the value cutover listed as current (if DNS already pointed at
@@ -87,7 +100,7 @@ same database and there's nothing to copy.
 
 To take the app off the server afterwards: `paasout docs remove`.
 
-## Copying newer data back to the old database
+## Copy newer data back to the old database
 
 It's the cutover copy in the other direction: the server's database replaces the old one's
 contents. Stop the app on the server first so nothing writes during the copy, run it on the server

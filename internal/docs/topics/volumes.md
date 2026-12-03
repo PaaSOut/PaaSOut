@@ -43,7 +43,7 @@ keeps two apps' volumes apart). Components that named the same volume share it.
 
 Kamal's directory is created by root: if the app runs as another user, `chown` it once.
 
-## Copying the files across
+## Copy the files across
 
 Each copy is two commands: archive on the old platform into `<volume>.tgz` on your machine, then
 restore it on the server. The gotcha prints them with the real app, component, path and volume
@@ -80,13 +80,13 @@ Restore, by runtime:
 
 Then check the app on its preview URL with the restored files, and change DNS.
 
-## Leaving volumes out
+## Leave volumes out
 
 `--skip volumes` on `plan` mounts nothing. Use it when the files moved to object storage (S3, R2,
 Spaces). Otherwise files written at those paths are lost on every redeploy, and the plan warns
 about that. See `paasout docs keep-and-skip`.
 
-## Removing an app
+## When you remove the app
 
 `paasout remove` keeps the app's volumes, and says where each one is and how to delete it.
 `--delete-data` deletes them too (`paasout docs remove`).

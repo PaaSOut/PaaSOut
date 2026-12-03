@@ -1,7 +1,8 @@
-# Secrets
+# Secrets and the env file
 
-Secret values (API keys, passwords, database URLs) never appear in a report, plan, result, event
-or log. PaaSOut shows their names only.
+Secret values (API keys, passwords, database URLs) go from your env file to the server, and
+nowhere else. They never appear in a report, plan, result, event or log: PaaSOut shows their
+names only.
 
 ## The env file
 

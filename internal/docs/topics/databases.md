@@ -11,16 +11,17 @@ engine, whether it's a managed database or a dev database, and whether it moves.
 - A **dev** database lives inside the app on the platform. PaaSOut recreates it on the server,
   empty, whatever you choose.
 
-## --databases attach (default)
+## Keep the database where it is (default)
 
-A managed database stays where it is; the new server connects to it. Put its connection values in
+With `--databases attach`, the default, a managed database stays where it is and the new server
+connects to it. Put its connection values in
 your env file and add the server to the database's trusted sources (or put the server in the same
 VPC: an App Platform app moving to a new DigitalOcean droplet joins the app's VPC by default,
 `paasout docs servers`). Nothing is copied.
 
-## --databases move
+## Move the database to the server
 
-PaaSOut recreates Postgres, MySQL, Redis and Valkey on the server, points the app at them, and
+With `--databases move`, PaaSOut recreates Postgres, MySQL, Redis and Valkey on the server, points the app at them, and
 copies the data of Postgres and MySQL (Redis and Valkey start empty: they usually hold cache or
 queue entries, so let queued jobs drain on the old platform before cutover). Other engines (a
 managed MongoDB, say) stay attached. Every runtime can do it.
@@ -31,6 +32,8 @@ connection values come from your env file). A component you keep on the old plat
 database you move would write to the old one after cutover: the plan warns, so keep both or
 neither. A dev database can't be kept: it lives inside the app on the platform. See
 `paasout docs keep-and-skip`.
+
+### Step by step
 
 1. `paasout plan ... --databases move --env-file app.env`: the env file holds the OLD database's
    connection (the app's own `DATABASE_URL` or `DB_*` values); the plan shows `copy-data` actions.
@@ -53,24 +56,34 @@ Example:
     paasout approve paasout-plan-acme-shop.json --cutover
     paasout cutover paasout-plan-acme-shop.json
 
-**How the copy runs:** on the server, in the engine's official client image (`pg_dump | psql`,
+### How the copy runs
+
+On the server, in the engine's official client image (`pg_dump | psql`,
 `mysqldump | mysql`), so data never passes through your machine. Credentials travel in a 0600 file
 that's deleted afterwards. The old database must accept connections from the server during the copy.
 
-**Rollback:** point DNS back and take the old app out of maintenance. Anything written on the new
+### Roll back
+
+Point DNS back and take the old app out of maintenance. Anything written on the new
 server after cutover exists only there: copy it back first if it matters (`paasout docs cutover`
 shows the reverse copy).
 
-**Not copied:** users and grants (the new database has its own), MySQL DEFINER clauses (stripped),
+### What isn't copied
+
+Users and grants (the new database has its own), MySQL DEFINER clauses (stripped),
 Redis and Valkey data, files on a platform's disks or volumes. File storage such as Spaces, S3 or
 R2 isn't a database and isn't moved: it stays where it is, CDN included, and the app keeps its
 credentials.
 
-**TLS settings:** variables that pointed at the managed database's CA certificate or TLS mode
+### TLS settings
+
+Variables that pointed at the managed database's CA certificate or TLS mode
 (`DB_CA_CERT`, `MYSQL_ATTR_SSL_CA`, `DB_SSLMODE`, `PGSSLMODE`, `DATABASE_CA_CERT`, `DB_SSL_CA`)
 are cleared: the database on the server is reached on a private Docker network.
 
-**Backups:** databases PaaSOut runs on the server (moved or dev Postgres and MySQL) get a nightly
+### Backups
+
+Databases PaaSOut runs on the server (moved or dev Postgres and MySQL) get a nightly
 backup, optionally copied to a bucket: see `paasout docs backups` (restore steps included).
 
 ## Where the database is, per runtime

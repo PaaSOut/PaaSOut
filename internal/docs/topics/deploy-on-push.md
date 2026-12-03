@@ -1,6 +1,6 @@
 # Deploy on push
 
-Most platforms redeploy an app on every push to its branch. PaaSOut reads whether they did, and
+Most platforms redeploy an app on every push to its branch. PaaSOut reads whether yours did, and
 keeps it going on the server where the runtime allows. How it works depends on the runtime.
 
 | Runtime | Deploy on push |
@@ -25,7 +25,7 @@ When the source can't tell, analyze warns "Deploy on push is off" and says how t
 hand. Only components built from a git branch take part; an app deployed from an image has
 nothing to watch.
 
-## compose: the branch check
+## Compose: the branch check
 
 `/etc/cron.d/paasout-<app>-autodeploy` runs `/opt/paasout/apps/<app>/autodeploy.sh` every
 minute, as root. The script:
@@ -73,7 +73,7 @@ Put a GitHub token in the env file as `PAASOUT_GIT_TOKEN`:
 
 Without a token, a private repo fails to fetch, and the plan's gotcha says so.
 
-## coolify and dokploy: webhooks
+## Coolify and Dokploy: add the webhook
 
 PaaSOut turns on the runtime's auto-deploy for each application that deployed on push, but the
 repo is connected as plain git, so GitHub has to tell the runtime about a push:
@@ -86,7 +86,7 @@ repo is connected as plain git, so GitHub has to tell the runtime about a push:
 The plan warns with these steps. Dokploy doesn't run pre- or post-deploy jobs for deploys started
 by a push (`paasout docs runtimes`).
 
-## kamal and dokku: redeploying
+## Kamal and Dokku: redeploy by hand
 
 Nothing watches the repo. Redeploy after a push with:
 
@@ -96,7 +96,7 @@ or, with Kamal, `kamal deploy` from your checkout with the generated `config/dep
 `.kamal/` copied in. With Dokku a plain `git push dokku` deploys too, but without the generated
 app.json and Procfile.
 
-## The GitHub Action
+## Use the GitHub Action
 
 For compose, kamal and dokku, when the app deployed on push, PaaSOut also writes
 `extras/github-actions-deploy.yml` in the app's files (`paasout export` writes it locally). It
@@ -109,7 +109,7 @@ deploys over SSH on every push to the branch, by running `deploy.sh` on the serv
 With compose you usually don't need it: the branch check does the same without any secret in
 GitHub.
 
-## Turning it off
+## Turn it off
 
 `--skip deploy-on-push` on `plan` leaves the compose branch check out, and applying removes it
 from an app that had it. Or delete `/etc/cron.d/paasout-<app>-autodeploy` on the server. On

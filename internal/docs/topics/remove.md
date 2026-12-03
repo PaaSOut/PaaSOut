@@ -59,7 +59,7 @@ deploy's own record. Coolify and Dokploy need their API to remove: when the depl
 `COOLIFY_API_TOKEN`, `DOKPLOY_API_KEY`, `COOLIFY_URL` or `DOKPLOY_URL`, pass the same env file
 with `--env-file` (only PaaSOut and runtime settings are read from it).
 
-## Approval
+## Approve a removal
 
 Removing is a person's step each time. Any one of these approves it:
 

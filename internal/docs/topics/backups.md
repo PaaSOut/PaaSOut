@@ -9,7 +9,7 @@ their platform's backups.
 The plan lists it as an action ("Nightly backup of db, keeps 7 days on the server"). Every runtime
 gets the same job, reaching each database the way a data copy does.
 
-## What runs
+## What apply installs
 
     /etc/cron.d/paasout-backup-<app>       once a night, between 03:00 and 03:59 server time
     /opt/paasout/backups/<app>/
@@ -40,7 +40,7 @@ works only where apply installed the job: for an app without Postgres or MySQL o
 planned with `--skip backups`, it says there are no backups. If a dump fails, the error shows the
 end of the log (the same lines are in `backup.log`) and older dumps are kept.
 
-## A copy off the server
+## Copy backups to a bucket
 
 A backup on the same server is lost with the server. Add these to the env file and plan again,
 and each dump is also uploaded to an S3-compatible bucket (DigitalOcean Spaces, AWS S3,
@@ -63,7 +63,7 @@ the same server. If the app already keeps files in a bucket, a prefix in it (or 
 it) is the simplest choice. A failed upload is logged; the dump stays on the server. Values stay
 out of plans and output; only the keys are shown.
 
-## Restore
+## Restore a backup
 
 Restoring replaces the database's contents with the dump, so stop the app's own containers first
 (nothing should write during the restore), then on the server:
@@ -90,7 +90,7 @@ A dump that's only in the bucket: fetch it into `dumps/` first.
 
 Then start the app's containers again.
 
-## Opting out
+## Turn backups off
 
 `paasout plan ... --skip backups` leaves backups out; the plan warns that nothing backs the
 databases up. Applying such a plan removes a nightly job an earlier apply installed, with its

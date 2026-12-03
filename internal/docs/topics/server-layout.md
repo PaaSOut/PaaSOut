@@ -1,5 +1,8 @@
 # What PaaSOut puts on a server (compose runtime)
 
+With the compose runtime, everything PaaSOut sets up is plain files, containers and cron jobs
+you can read and change. Here is every one of them.
+
     /opt/paasout/edge/compose.yml      one Caddy for the whole server, ports 80/443
     /opt/paasout/edge/Caddyfile        imports /opt/paasout/apps/*/Caddyfile
     /opt/paasout/apps/<app>/
