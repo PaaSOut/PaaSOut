@@ -93,6 +93,10 @@ type Bundle struct {
 // its paasout.json manifest) in Root/apps/<app>.
 const Root = "/opt/paasout"
 
+// GitHubHeaderKey is the git setting that carries PAASOUT_GIT_TOKEN (a GitHub token, sent as
+// x-access-token) in an HTTP header: scoped to github.com, so no other git host ever gets it.
+const GitHubHeaderKey = "http.https://github.com/.extraHeader"
+
 // AppDir is an app's directory on the server.
 func AppDir(app string) string { return Root + "/apps/" + app }
 

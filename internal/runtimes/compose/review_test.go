@@ -1,0 +1,93 @@
+package compose
+
+import (
+	"context"
+	"io"
+	"os"
+	"os/exec"
+	"strings"
+	"testing"
+
+	"github.com/hillelcoren/paasout/internal/model"
+	"github.com/hillelcoren/paasout/internal/runtimes"
+)
+
+// runBash runs a script with bash, stub commands first on PATH. It returns the combined output.
+func runBash(t *testing.T, script string, env ...string) (string, error) {
+	t.Helper()
+	if _, err := exec.LookPath("bash"); err != nil {
+		t.Skip("no bash")
+	}
+	cmd := exec.Command("bash", "-c", script)
+	cmd.Env = append(os.Environ(), env...)
+	out, err := cmd.CombinedOutput()
+	return string(out), err
+}
+
+// section returns the lines of s from the first line containing from to the first line after
+// it containing to (both included).
+func section(t *testing.T, s, from, to string) string {
+	t.Helper()
+	i := strings.Index(s, from)
+	if i < 0 {
+		t.Fatalf("no %q in:\n%s", from, s)
+	}
+	i = strings.LastIndex(s[:i], "\n") + 1
+	j := strings.Index(s[i:], to)
+	if j < 0 {
+		t.Fatalf("no %q after %q in:\n%s", to, from, s)
+	}
+	j += i + len(to)
+	if k := strings.Index(s[j:], "\n"); k >= 0 && !strings.HasSuffix(to, "\n") {
+		j += k + 1
+	}
+	return s[i:j]
+}
+
+func genApp(t *testing.T, app *model.App) *runtimes.Bundle {
+	t.Helper()
+	b, err := Runtime{}.Generate(app, runtimes.Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return b
+}
+
+func gitBuild() model.Build {
+	return model.Build{Git: &model.GitSource{URL: "https://github.com/acme/site.git", Repo: "acme/site", Branch: "main"}, Dockerfile: "Dockerfile"}
+}
+
+// Finding: the git token went into git's argv (-c http.extraHeader=...), visible in ps, and to
+// whatever host the repo is on.
+func TestGitTokenStaysOutOfArgvAndOffOtherHosts(t *testing.T) {
+	d := file(t, generate(t, "laravel-multi.yaml"), "deploy.sh")
+	fetch := section(t, d, "fetch() {", "\n}\n")
+	stub := `git() { printf 'ARGV %s\n' "$*"; env | grep '^GIT_CONFIG' || true; }` + "\n"
+	out, err := runBash(t, stub+fetch+"\nfetch /nonexistent/dir https://github.com/acme/app.git main\n", "PAASOUT_GIT_TOKEN=tok-123-secret")
+	if err != nil {
+		t.Fatalf("%v\n%s", err, out)
+	}
+	for _, l := range strings.Split(out, "\n") {
+		if strings.HasPrefix(l, "ARGV") && strings.Contains(l, "Authorization") {
+			t.Errorf("the token is on git's command line: %s", l)
+		}
+	}
+	if !strings.Contains(out, "GIT_CONFIG_KEY_0=http.https://github.com/.extraHeader") || !strings.Contains(out, "GIT_CONFIG_VALUE_0=Authorization: Basic ") {
+		t.Errorf("the token must reach git through its environment, for github.com only:\n%s", out)
+	}
+	out, _ = runBash(t, stub+fetch+"\nfetch /nonexistent/dir https://github.com/acme/app.git main\nenv | grep -c '^GIT_CONFIG' || true\n", "PAASOUT_GIT_TOKEN=tok")
+	if !strings.HasSuffix(strings.TrimSpace(out), "0") {
+		t.Errorf("the token's git settings must not outlive the fetch:\n%s", out)
+	}
+}
+
+type localServer struct{ path string }
+
+func (s localServer) Run(_ context.Context, script string, out io.Writer) error {
+	cmd := exec.Command("bash", "-c", script)
+	cmd.Env = append(os.Environ(), "PATH="+s.path+":"+os.Getenv("PATH"))
+	cmd.Stdout, cmd.Stderr = out, out
+	return cmd.Run()
+}
+func (localServer) Upload(context.Context, string, []byte, uint32) error { return nil }
+func (localServer) Host() string                                         { return "root@localhost" }
