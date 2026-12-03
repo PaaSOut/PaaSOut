@@ -56,6 +56,8 @@ const (
 	Image = "ghcr.io/basecamp/kamal:v2.12.0"
 	// Registry is the server's own registry, bound to loopback.
 	Registry = "127.0.0.1:5555"
+	// Network is the Docker network Kamal runs the app and its accessories on (Kamal's default).
+	Network = "kamal"
 	// KeyDir holds the key Kamal uses to ssh from the server to itself.
 	KeyDir = runtimes.Root + "/kamal/ssh"
 	// PackVersion is the Cloud Native Buildpacks CLI added to the Kamal image for buildpack apps.
@@ -76,7 +78,7 @@ type Runtime struct{}
 
 func (Runtime) Info() runtimes.Info {
 	return runtimes.Info{
-		Name: "kamal", Title: "Kamal 2",
+		Name: "kamal", Title: "Kamal 2", DataMove: true,
 		Notes: "A standard Kamal 2 setup (config/deploy.yml, .kamal/secrets, hooks). Kamal runs on the server from its official image " +
 			"against the server itself, with a registry on 127.0.0.1: nothing to install locally. kamal-proxy gives automatic HTTPS. Redeploy with deploy.sh.",
 		Needs: []string{"PAASOUT_GIT_TOKEN (private repos)", "PAASOUT_REGISTRY_USER / PAASOUT_REGISTRY_PASSWORD (private base images)"},
@@ -113,6 +115,7 @@ type accessory struct {
 	Name    string // accessory name
 	Host    string // its container name on the kamal network: <service>-<name>
 	PassVar string // the generated password's name in .kamal/secrets
+	RootVar string // MySQL: the generated root password's name (restoring a full dump needs root)
 }
 
 // Generate builds the files for one app.
@@ -200,6 +203,7 @@ func (Runtime) Generate(app *model.App, opts runtimes.Options) (*runtimes.Bundle
 	add("paasout.json", append(manifest, '\n'), 0o644)
 	add("README.md", []byte(g.readme(b)), 0o644)
 	b.Summary = g.summary()
+	g.endpoints(b)
 	return b, nil
 }
 
@@ -308,7 +312,11 @@ func (g *gen) plan() error {
 		if used[n] {
 			n += "-db"
 		}
-		g.dbs = append(g.dbs, &accessory{DB: d, Name: n, Host: g.name + "-" + n, PassVar: "PAASOUT_DB_" + envName(d.Name) + "_PASSWORD"})
+		a := &accessory{DB: d, Name: n, Host: g.name + "-" + n, PassVar: "PAASOUT_DB_" + envName(d.Name) + "_PASSWORD"}
+		if d.Engine == model.EngineMySQL {
+			a.RootVar = "PAASOUT_DB_" + envName(d.Name) + "_ROOT_PASSWORD"
+		}
+		g.dbs = append(g.dbs, a)
 	}
 	return nil
 }
@@ -661,8 +669,10 @@ func (g *gen) accessory(a *accessory) *yaml.Node {
 		secret = []string{"POSTGRES_PASSWORD:" + a.PassVar}
 	case model.EngineMySQL:
 		image, dir = "mysql:"+orDefault(d.Version, "8.4"), "data:/var/lib/mysql"
-		clear.Content = append(clear.Content, str("MYSQL_USER"), quoted("app"), str("MYSQL_DATABASE"), quoted("app"), str("MYSQL_RANDOM_ROOT_PASSWORD"), quoted("yes"))
-		secret = []string{"MYSQL_PASSWORD:" + a.PassVar}
+		// A known root password (not MYSQL_RANDOM_ROOT_PASSWORD): copying data in needs root,
+		// since an ordinary user can't create triggers or routines with binary logging on.
+		clear.Content = append(clear.Content, str("MYSQL_USER"), quoted("app"), str("MYSQL_DATABASE"), quoted("app"))
+		secret = []string{"MYSQL_PASSWORD:" + a.PassVar, "MYSQL_ROOT_PASSWORD:" + a.RootVar}
 	case model.EngineValkey:
 		image, dir = "valkey/valkey:"+orDefault(majorVersion(d.Version), "8"), "data:/data"
 	default:
@@ -690,8 +700,34 @@ func (g *gen) passwordVars() []string {
 		if a.DB.Engine == model.EnginePostgres || a.DB.Engine == model.EngineMySQL {
 			out = append(out, a.PassVar)
 		}
+		if a.RootVar != "" {
+			out = append(out, a.RootVar)
+		}
 	}
 	return out
+}
+
+// endpoints records how a container reaches each Postgres and MySQL accessory: Kamal runs
+// accessories on its "kamal" network under the name <service>-<accessory>. The Postgres user is
+// the image's superuser (POSTGRES_USER); MySQL uses root. Passwords stay in generated.env on
+// the server: DBPasswordVars names them.
+func (g *gen) endpoints(b *runtimes.Bundle) {
+	for _, a := range g.dbs {
+		ep := runtimes.DBEndpoint{Engine: a.DB.Engine, Network: Network, Host: a.Host, Database: "app"}
+		var pwVar string
+		switch a.DB.Engine {
+		case model.EnginePostgres:
+			ep.Version, ep.Port, ep.User, pwVar = orDefault(majorVersion(a.DB.Version), "17"), "5432", "app", a.PassVar
+		case model.EngineMySQL:
+			ep.Version, ep.Port, ep.User, pwVar = orDefault(a.DB.Version, "8.4"), "3306", "root", a.RootVar
+		default:
+			continue
+		}
+		if b.DBEndpoints == nil {
+			b.DBEndpoints, b.DBPasswordVars = map[string]runtimes.DBEndpoint{}, map[string]string{}
+		}
+		b.DBEndpoints[a.DB.Name], b.DBPasswordVars[a.DB.Name] = ep, pwVar
+	}
 }
 
 // secretsTemplate is .kamal/secrets as it belongs in a repo: names read from the environment.

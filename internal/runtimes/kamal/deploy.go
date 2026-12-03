@@ -1,6 +1,7 @@
 package kamal
 
 import (
+	"bytes"
 	"context"
 	"fmt"
 	"strings"
@@ -107,5 +108,50 @@ func (Runtime) Deploy(ctx context.Context, d *runtimes.Deployment) error {
 		}
 	}
 	d.Progress("deploy", "deploying "+b.App+" with Kamal on the server (the first build takes a few minutes)")
-	return srv.Run(ctx, b.Dir+"/deploy.sh\n", d.Output)
+	if err := srv.Run(ctx, b.Dir+"/deploy.sh\n", d.Output); err != nil {
+		return err
+	}
+	return reportDatabases(ctx, d)
+}
+
+// reportDatabases tells PaaSOut how to reach the app's database accessories (for --databases
+// move), reading their passwords from generated.env, where deploy.sh made them.
+func reportDatabases(ctx context.Context, d *runtimes.Deployment) error {
+	b := d.Bundle
+	if len(b.DBEndpoints) == 0 {
+		return nil
+	}
+	var out bytes.Buffer
+	if err := d.Server.Run(ctx, "cat "+shq(b.Dir+"/generated.env")+"\n", &out); err != nil {
+		return fmt.Errorf("reading the databases' passwords on the server failed (was %s deployed?): %w", b.App, err)
+	}
+	values, err := secrets.ParseEnv(out.String())
+	if err != nil {
+		return err
+	}
+	if d.DBEndpoints == nil {
+		d.DBEndpoints = map[string]runtimes.DBEndpoint{}
+	}
+	for name, ep := range b.DBEndpoints {
+		ep.Password = values[b.DBPasswordVars[name]]
+		if ep.Password == "" {
+			return fmt.Errorf("no password for database %s in %s/generated.env", name, b.Dir)
+		}
+		if d.AddSecret != nil {
+			d.AddSecret(ep.Password)
+		}
+		d.DBEndpoints[name] = ep
+	}
+	return nil
+}
+
+// FindDatabases reports the deployed app's database accessories (runtimes.DataRuntime).
+func (Runtime) FindDatabases(ctx context.Context, d *runtimes.Deployment) error {
+	return reportDatabases(ctx, d)
+}
+
+// Restart reboots the app's roles with the running version (`kamal app boot`), leaving the
+// accessories (its databases) alone (runtimes.DataRuntime).
+func (Runtime) Restart(ctx context.Context, d *runtimes.Deployment) error {
+	return d.Server.Run(ctx, "cd "+shq(d.Bundle.Dir)+" && bin/kamal app boot\n", d.Output)
 }

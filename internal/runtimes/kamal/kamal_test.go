@@ -11,6 +11,7 @@ import (
 	"testing"
 
 	"github.com/hillelcoren/paasout/internal/adaptertest"
+	"github.com/hillelcoren/paasout/internal/dbenv"
 	"github.com/hillelcoren/paasout/internal/gotchas"
 	"github.com/hillelcoren/paasout/internal/model"
 	"github.com/hillelcoren/paasout/internal/runtimes"
@@ -306,12 +307,109 @@ type fakeServer struct {
 	uploads map[string][]byte
 	modes   map[string]uint32
 	scripts []string
+	reads   int // reads of generated.env
 }
 
+// generatedEnv is what deploy.sh leaves in generated.env on the fake server.
+const generatedEnv = "KAMAL_REGISTRY_PASSWORD=regpass000000\nPAASOUT_DB_DB_PASSWORD=apppass111111\nPAASOUT_DB_DB_ROOT_PASSWORD=rootpass222222\n"
+
 func (s *fakeServer) Run(ctx context.Context, script string, out io.Writer) error {
+	if strings.HasPrefix(script, "cat ") && strings.Contains(script, "/generated.env") {
+		s.reads++
+		_, _ = io.WriteString(out, generatedEnv)
+		return nil
+	}
 	s.scripts = append(s.scripts, script)
 	_, _ = io.WriteString(out, "==> deployed\n")
 	return nil
+}
+
+// movedApp is an app whose MySQL database (reached through DB_HOST-style variables) is moved
+// onto the server, as `--databases move` does.
+func movedApp(t *testing.T) *model.App {
+	t.Helper()
+	spec := `name: blog
+services:
+  - name: web
+    git: { repo_clone_url: 'https://example.com/acme/blog.git', branch: main }
+    dockerfile_path: Dockerfile
+    http_port: 8080
+envs:
+  - { key: DB_CONNECTION, value: mysql }
+  - { key: DB_HOST, type: SECRET }
+  - { key: DB_PASSWORD, type: SECRET }
+`
+	app, err := digitalocean.ParseSpec([]byte(spec), "blog.yaml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if dbenv.Infer(app, map[string]string{"DB_HOST": "db-mysql-acme.example.com", "DB_PORT": "25060"}) == nil {
+		t.Fatal("no database inferred")
+	}
+	dbenv.Move(app)
+	return app
+}
+
+func TestDataMove(t *testing.T) {
+	b, err := Runtime{}.Generate(movedApp(t), runtimes.Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !(Runtime{}).Info().DataMove {
+		t.Error("DataMove off")
+	}
+	want := runtimes.DBEndpoint{Engine: model.EngineMySQL, Version: "8.4", Network: "kamal", Host: "blog-db", Port: "3306", User: "root", Database: "app"}
+	if b.DBEndpoints["db"] != want || b.DBPasswordVars["db"] != "PAASOUT_DB_DB_ROOT_PASSWORD" {
+		t.Fatalf("bundle endpoints %+v %v", b.DBEndpoints, b.DBPasswordVars)
+	}
+	c := parse(t, b)
+	acc := c.Accessories["db"]
+	if strings.Join(acc.Env.Secret, ",") != "MYSQL_PASSWORD:PAASOUT_DB_DB_PASSWORD,MYSQL_ROOT_PASSWORD:PAASOUT_DB_DB_ROOT_PASSWORD" || acc.Env.Clear["MYSQL_RANDOM_ROOT_PASSWORD"] != "" {
+		t.Errorf("accessory env %+v", acc.Env)
+	}
+	if !strings.Contains(file(t, b, "deploy.sh"), "gen PAASOUT_DB_DB_ROOT_PASSWORD\n") {
+		t.Error("deploy.sh doesn't make the root password")
+	}
+	// The app's rewired variables point at the accessory.
+	web := c.Servers["web"].Env
+	for k, v := range map[string]string{"DB_HOST": "blog-db", "DB_PORT": "3306", "DB_DATABASE": "app", "DB_USERNAME": "app"} {
+		if c.Env.Clear[k] != v && web.Clear[k] != v {
+			t.Errorf("%s: %q / %q, want %q", k, c.Env.Clear[k], web.Clear[k], v)
+		}
+	}
+	if d := file(t, b, "secrets.derived"); !strings.Contains(d, "DB_PASSWORD=\"${PAASOUT_DB_DB_PASSWORD}\"") {
+		t.Errorf("secrets.derived: %q", d)
+	}
+
+	srv := &fakeServer{uploads: map[string][]byte{}, modes: map[string]uint32{}}
+	var out bytes.Buffer
+	var added []string
+	d := &runtimes.Deployment{Server: srv, Bundle: b, Address: "203.0.113.9", Progress: func(string, string) {}, Output: &out,
+		AddSecret: func(v ...string) { added = append(added, v...) }}
+	if err := (Runtime{}).Deploy(context.Background(), d); err != nil {
+		t.Fatal(err)
+	}
+	want.Password = "rootpass222222"
+	if d.DBEndpoints["db"] != want || len(added) != 1 || added[0] != want.Password {
+		t.Errorf("deploy reported %+v, secrets %v", d.DBEndpoints, added)
+	}
+	// Cutover finds them again without redeploying, as often as it likes.
+	for i := 0; i < 2; i++ {
+		again := &runtimes.Deployment{Server: srv, Bundle: b, Output: &out}
+		if err := (Runtime{}).FindDatabases(context.Background(), again); err != nil || again.DBEndpoints["db"] != want {
+			t.Errorf("find %d: %+v %v", i, again.DBEndpoints, err)
+		}
+	}
+	srv.scripts = nil
+	if err := (Runtime{}).Restart(context.Background(), d); err != nil {
+		t.Fatal(err)
+	}
+	if len(srv.scripts) != 1 || srv.scripts[0] != "cd '/opt/paasout/apps/blog' && bin/kamal app boot\n" {
+		t.Errorf("restart ran %q", srv.scripts)
+	}
+	if strings.Contains(out.String(), "pass") {
+		t.Errorf("a password reached the output:\n%s", out.String())
+	}
 }
 
 func (s *fakeServer) Upload(ctx context.Context, path string, content []byte, mode uint32) error {
