@@ -32,6 +32,53 @@ def write(rel, text):
         f.write(text)
 
 
+# Link previews (X, Facebook, LinkedIn, Slack) and search engines read the HTML as served,
+# without running support.js, so these tags must be in the static <head>, not only in <helmet>.
+HOIST = re.compile(r'[ \t]*(<title>.*?</title>|<meta (?:name|property)="[^"]+"[^>]*>|<link rel="(?:icon|apple-touch-icon|canonical)"[^>]*>)\n?', re.S)
+
+
+def hoist(text):
+    m = re.search(r"<helmet>(.*?)</helmet>", text, re.S)
+    if not m:
+        return text
+    tags = [t.strip() for t in HOIST.findall(m.group(1))]
+    helmet = HOIST.sub("", m.group(1))
+    text = text[:m.start(1)] + helmet + text[m.end(1):]
+    return text.replace("</head>", "".join(t + "\n" for t in tags) + "</head>", 1)
+
+
+def social(title, description, url, kind):
+    """The link-preview tags for one page (X falls back to og: for what twitter: leaves out)."""
+    e = lambda v: html.escape(v, quote=True)
+    return "\n".join([
+        '<meta property="og:site_name" content="PaaSOut">',
+        '<meta property="og:type" content="%s">' % kind,
+        '<meta property="og:title" content="%s">' % e(title),
+        '<meta property="og:description" content="%s">' % e(description),
+        '<meta property="og:url" content="%s">' % e(url),
+        '<meta property="og:image" content="%s/og.png">' % ORIGIN,
+        '<meta property="og:image:width" content="1200">',
+        '<meta property="og:image:height" content="630">',
+        '<meta property="og:image:type" content="image/png">',
+        '<meta property="og:image:alt" content="PaaSOut: Get off your PaaS. Keep the app, lose the bill. Free, open source.">',
+        '<meta name="twitter:card" content="summary_large_image">',
+        '<meta name="twitter:title" content="%s">' % e(title),
+        '<meta name="twitter:description" content="%s">' % e(description),
+        '<meta name="twitter:image" content="%s/og.png">' % ORIGIN,
+        '<meta name="twitter:image:alt" content="PaaSOut: Get off your PaaS. Keep the app, lose the bill. Free, open source.">',
+        '<link rel="canonical" href="%s">' % e(url),
+    ])
+
+
+SOCIAL_TAGS = re.compile(r'[ \t]*<(?:meta property="og:[^"]*"|meta name="twitter:[^"]*"|link rel="canonical")[^>]*>\n?')
+
+
+def with_social(text, title, description, url, kind):
+    """Replaces the template's own og:/twitter:/canonical tags with the full set for this page."""
+    text = SOCIAL_TAGS.sub("", text)
+    return text.replace("</helmet>", social(title, description, url, kind) + "\n</helmet>", 1)
+
+
 def links(text):
     text = text.replace('href="Landing-Page.dc.html"', 'href="/"')
     text = text.replace("'Landing-Page.dc.html?", "'/?")
@@ -47,7 +94,10 @@ def guide(template, src, tgt):
     out = out.replace("&quot;default&quot;:&quot;hetzner&quot;", "&quot;default&quot;:&quot;%s&quot;" % tgt["id"])
     title = "Migrate from %s to %s, step by step | PaaSOut" % (src["name"], tgt["name"])
     out = re.sub(r"<title>.*?</title>", "<title>%s</title>" % html.escape(title), out, count=1, flags=re.S)
-    return links(out)
+    desc = re.search(r'<meta name="description" content="([^"]*)"', out).group(1)
+    url = "%s/migrate/%s-to-%s/" % (ORIGIN, SOURCE_SLUGS[src["id"]], TARGET_SLUGS[tgt["id"]])
+    out = with_social(out, "Migrate from %s to %s, step by step" % (src["name"], tgt["name"]), html.unescape(desc), url, "article")
+    return hoist(links(out))
 
 
 def main():
@@ -60,7 +110,10 @@ def main():
     landing = landing.replace('href="Migration-Guide.dc.html">Render to DigitalOcean', 'href="/migrate/render-to-digitalocean/">Render to DigitalOcean')
     landing = landing.replace('href="Migration-Guide.dc.html">Railway to Vultr', 'href="/migrate/railway-to-vultr/">Railway to Vultr')
     landing = landing.replace('href="Migration-Guide.dc.html"', 'href="/migrate/digitalocean-app-platform-to-hetzner/"')
-    write("index.html", landing)
+    og_title = re.search(r'<meta property="og:title" content="([^"]*)"', landing).group(1)
+    og_desc = re.search(r'<meta property="og:description" content="([^"]*)"', landing).group(1)
+    landing = with_social(landing, html.unescape(og_title), html.unescape(og_desc), ORIGIN + "/", "website")
+    write("index.html", hoist(landing))
     for f in ["support.js", "prices.json", "llms.txt", "icon.svg", "og.png"]:
         shutil.copy(os.path.join(SITE, f), os.path.join(DIST, f))
     shutil.copytree(os.path.join(SITE, "brand"), os.path.join(DIST, "brand"))
