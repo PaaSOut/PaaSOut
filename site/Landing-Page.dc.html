@@ -8,10 +8,10 @@
 <body>
 <x-dc>
 <helmet>
-<title>PaaSOut: get off your PaaS. Keep the app, lose the bill.</title>
-<meta name="description" content="PaaSOut is a free, open-source CLI and MCP server that moves your app off Heroku, Render, Railway, Fly.io, Vercel or DigitalOcean App Platform onto a cheap server you control, in one step.">
+<title>PaaSOut: move off Heroku, Render or App Platform to your own VPS</title>
+<meta name="description" content="Free, open-source CLI that moves your app off Heroku, Render, Railway, Fly.io, Vercel or DigitalOcean App Platform onto a VPS you control. You approve every step.">
 <meta property="og:title" content="PaaSOut: get off your PaaS. Keep the app, lose the bill.">
-<meta property="og:description" content="Move your app from a PaaS to a server you control, in one step. Free and open source.">
+<meta property="og:description" content="Move your app off Heroku, Render, Railway, Fly.io, Vercel or App Platform onto a server you control. Plan first, you approve, the old app stays up until you switch DNS. Free and open source.">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://paasout.com/">
 <link rel="icon" href="/icon.svg" type="image/svg+xml">
@@ -42,6 +42,7 @@ summary{cursor:pointer}
   <nav aria-label="Main" style="display:flex;align-items:center;gap:clamp(12px,2.5vw,26px);font-size:15px">
     <a href="#calculator" style="color:var(--ink);text-decoration:none">Calculator</a>
     <a href="#how" style="color:var(--ink);text-decoration:none">How it works</a>
+    <a href="#safe" style="color:var(--ink);text-decoration:none">Safety</a>
     <a href="https://github.com/hillelcoren/paasout" style="color:var(--ink);text-decoration:none">GitHub</a>
     <button type="button" onClick="{{ toggleTheme }}" aria-label="Switch between light and dark mode" style="font:inherit;font-size:14px;min-height:36px;padding:6px 12px;border:1px solid var(--line);border-radius:999px;background:transparent;color:var(--ink);cursor:pointer">{{ themeLabel }}</button>
   </nav>
@@ -53,15 +54,16 @@ summary{cursor:pointer}
     <div style="display:flex;flex-direction:column;justify-content:center">
       <p style="font-family:var(--mono);font-size:13.5px;color:var(--mut);margin:0 0 18px">free · open source · Apache-2.0</p>
       <h1 style="font-family:var(--disp);font-size:clamp(46px,7.2vw,92px);line-height:0.94;letter-spacing:-0.045em;font-weight:800;margin:0 0 22px;text-wrap:balance">Get off your PaaS. Keep the app, lose the bill.</h1>
-      <p style="font-size:clamp(18px,2vw,21px);color:var(--mut);margin:0 0 26px;max-width:32em;text-wrap:pretty">PaaSOut moves your app from a PaaS onto a server you control, in one step. Move your database too and a typical app costs 30–40% less. Several apps on one server save more.</p>
+      <p style="font-size:clamp(18px,2vw,21px);color:var(--mut);margin:0 0 26px;max-width:32em;text-wrap:pretty">PaaSOut moves your app off Heroku, Render, Railway, Fly.io, Vercel or DigitalOcean App Platform onto a cheap server you control. A typical small App Platform app, database included, costs about 38% less on Hetzner. Heroku apps often save 70% or more.</p>
       <div style="display:flex;gap:12px;flex-wrap:wrap;margin-bottom:22px">
         <button type="button" onClick="{{ goCalc }}" style="font:inherit;font-weight:700;min-height:50px;padding:12px 24px;border:0;border-radius:8px;background:var(--ink);color:var(--bg);cursor:pointer" style-hover="opacity:0.88">See your savings</button>
-        <a href="https://github.com/hillelcoren/paasout" style="display:inline-flex;align-items:center;font-weight:700;min-height:50px;padding:0 24px;border:1.5px solid var(--ink);border-radius:8px;color:var(--ink);text-decoration:none;box-sizing:border-box" style-hover="background:var(--bg2)">View on GitHub</a>
+        <a href="https://github.com/hillelcoren/paasout" style="display:inline-flex;align-items:center;font-weight:700;min-height:50px;padding:0 24px;border:1.5px solid var(--ink);border-radius:8px;color:var(--ink);text-decoration:none;box-sizing:border-box" style-hover="background:var(--bg2)">Read the code on GitHub</a>
       </div>
       <div style="display:flex;align-items:stretch;background:var(--band);border-radius:8px;overflow:hidden;max-width:640px">
         <code style="flex:1;min-width:0;overflow-x:auto;scrollbar-width:none;white-space:nowrap;padding:14px 16px;font-family:var(--mono);font-size:13px;color:var(--band-ink)"><span style="color:var(--band-mut)" aria-hidden="true">$ </span>go install github.com/hillelcoren/paasout/cmd/paasout@latest</code>
         <button type="button" onClick="{{ copyInstall }}" aria-label="Copy install command" style="font:inherit;font-size:14px;font-weight:700;min-width:76px;padding:0 14px;border:0;border-left:1px solid var(--band-line);background:transparent;color:var(--band-ink);cursor:pointer">{{ installCopyLabel }}</button>
       </div>
+      <p style="margin:10px 0 0;font-size:14.5px;color:var(--mut)">Then run <code style="font-family:var(--mono)">paasout analyze</code>. It's read-only, so it can't break anything.</p>
     </div>
 
     <div aria-live="polite" style="background:var(--acc);color:var(--on-acc);border-radius:20px;padding:clamp(22px,3.5vw,40px);display:flex;flex-direction:column;justify-content:space-between;gap:20px;min-height:min(440px,70vw)">
@@ -78,7 +80,8 @@ summary{cursor:pointer}
   </div>
   <ul style="list-style:none;max-width:1200px;margin:clamp(24px,4vw,40px) auto 0;padding:16px 0 0;border-top:1px solid var(--line);display:flex;flex-wrap:wrap;gap:8px clamp(20px,4vw,48px);font-size:15px;color:var(--mut)">
     <li><strong style="color:var(--ink)">Open source.</strong> Read every line.</li>
-    <li><strong style="color:var(--ink)">Runs on your machine.</strong> Tokens never leave it.</li>
+    <li><strong style="color:var(--ink)">Runs on your machine.</strong> No account. Tokens stay with you.</li>
+    <li><strong style="color:var(--ink)">You approve every change.</strong> Cost included.</li>
     <li><strong style="color:var(--ink)">Old platform untouched.</strong> Switch DNS when you're ready.</li>
   </ul>
 </section>
