@@ -520,6 +520,31 @@ Next: a person approves it, then <span style="color:var(--acc)">paasout apply</s
     <p style="margin:14px 0 0;font-size:14.5px">Or <code style="font-family:var(--mono);white-space:nowrap">brew install hillelcoren/tap/paasout</code>, or <a href="https://github.com/hillelcoren/paasout#readme" style="color:inherit"><code style="font-family:var(--mono)">go install</code> it</a>. Then <a href="/docs/" style="color:inherit">read the docs</a>.</p>
   </div>
 </section>
+
+<section id="sponsor" aria-labelledby="sponsor-h" style="padding:clamp(56px,9vw,120px) clamp(20px,5vw,48px);background:var(--bg2)">
+  <div style="max-width:1200px;margin:0 auto;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,360px),1fr));gap:clamp(32px,5vw,72px);align-items:center">
+    <div>
+      <h2 id="sponsor-h" style="font-family:var(--disp);font-size:clamp(34px,5vw,64px);line-height:0.98;letter-spacing:-0.032em;margin:0 0 14px;text-wrap:balance">Sponsor PaaSOut.</h2>
+      <p style="font-size:clamp(18px,2vw,21px);color:var(--ink);margin:0 0 16px;max-width:30em;text-wrap:pretty">PaaSOut is free and open source. <span style="display:block">Sponsors help keep it that way.</span></p>
+      <p style="color:var(--mut);margin:0;max-width:32em;text-wrap:pretty">Its users are developers moving apps off Heroku, Render, Railway, Fly.io, Vercel and App&nbsp;Platform onto servers of their own. If your company hosts those servers or builds tools for running them, sponsoring puts your name in front of the people choosing them.</p>
+    </div>
+    <div style="background:var(--bg);border-radius:10px;padding:clamp(20px,3vw,32px);box-shadow:8px 8px 0 var(--acc);margin-right:8px">
+      <h3 class="wk-h" style="margin-bottom:14px">A good fit for</h3>
+      <ul style="list-style:none;margin:0;padding:0;display:grid;gap:10px;font-size:16px;line-height:1.45">
+        <li style="display:flex;gap:10px"><span aria-hidden="true" style="color:var(--acc-ink);font-weight:700">✓</span><span>Hosting and VPS providers</span></li>
+        <li style="display:flex;gap:10px"><span aria-hidden="true" style="color:var(--acc-ink);font-weight:700">✓</span><span>Tools for deploying, backing up and monitoring servers</span></li>
+        <li style="display:flex;gap:10px"><span aria-hidden="true" style="color:var(--acc-ink);font-weight:700">✓</span><span>Anyone who wants to back an <span style="white-space:nowrap">open-source</span> project</span></li>
+      </ul>
+      <p style="margin:18px 0 22px;padding-top:16px;border-top:1px solid var(--line);font-size:14.5px;color:var(--mut);text-wrap:pretty">Sponsors are named as sponsors, not recommendations. Sponsoring never changes what a plan suggests or which providers PaaSOut supports.</p>
+      <a href="mailto:contact@paasout.com?subject=Sponsoring%20PaaSOut" style="display:flex;align-items:center;justify-content:center;min-height:50px;padding:12px 24px;box-sizing:border-box;border-radius:8px;background:var(--ink);color:var(--bg);font-weight:700;text-decoration:none;text-align:center" style-hover="opacity:0.88;color:var(--bg)">Email us about sponsoring</a>
+      <p style="margin:16px 0 8px;font-size:12.5px;color:var(--mut);font-family:var(--mono)">Or write to</p>
+      <div style="display:flex;align-items:stretch;background:var(--band);border-radius:8px;overflow:hidden">
+        <code style="flex:1;min-width:0;overflow-wrap:anywhere;padding:14px 16px;font-family:var(--mono);font-size:14px;color:var(--band-ink);user-select:all">contact@paasout.com</code>
+        <button type="button" onClick="{{ copyEmail }}" aria-label="Copy email address" style="font:inherit;font-size:14px;font-weight:700;min-width:76px;padding:0 14px;border:0;border-left:1px solid var(--band-line);background:transparent;color:var(--band-ink);cursor:pointer">{{ emailCopyLabel }}</button>
+      </div>
+    </div>
+  </div>
+</section>
 </main>
 
 <footer style="padding:clamp(40px,6vw,72px) clamp(20px,5vw,48px)">
@@ -533,6 +558,7 @@ Next: a person approves it, then <span style="color:var(--acc)">paasout apply</s
       <a href="https://github.com/hillelcoren/paasout">GitHub</a>
       <a href="/docs/">Documentation</a>
       <a href="llms.txt">llms.txt</a>
+      <a href="#sponsor">Sponsor PaaSOut</a>
     </nav>
     <nav aria-label="Migration guides" style="display:grid;gap:8px;align-content:start">
       <div style="font-weight:700">Migration guides</div>
@@ -657,6 +683,8 @@ class Component extends DCLogic {
       install2CopyLabel: s.copied === 'install2' ? 'Copied' : 'Copy',
       mcpCopyLabel: s.copied === 'mcp' ? 'Copied' : 'Copy',
       pluginCopyLabel: s.copied === 'plugin' ? 'Copied' : 'Copy',
+      copyEmail: () => this.copy('email', 'contact@paasout.com'),
+      emailCopyLabel: s.copied === 'email' ? 'Copied' : 'Copy',
       shareLabel: s.copied === 'share' ? 'Link copied' : 'Copy link to this result',
       copyShare: () => this.copy('share', location.origin + location.pathname + '?' + this.query()),
       web: s.web, workers: s.workers, dbs: s.dbs, moveDb: s.moveDb, storage: s.storage, bill: s.bill, ram: s.ram, to: s.to, webSize: s.webSize, workerSize: s.workerSize,

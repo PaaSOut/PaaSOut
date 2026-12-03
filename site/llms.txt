@@ -41,3 +41,4 @@ Pre-deploy and release commands, workers and cron, secrets held by the platform,
 - Source and docs: https://github.com/hillelcoren/paasout
 - Site and savings calculator: https://PaaSOut.com
 - Migration guides: https://PaaSOut.com/migrate/{source}-to-{provider}/, e.g. /migrate/heroku-to-hetzner/ or /migrate/digitalocean-app-platform-to-your-own-server/
+- Sponsoring: companies can ask to sponsor the project at contact@paasout.com (https://PaaSOut.com/#sponsor). Sponsors never change what a plan recommends.

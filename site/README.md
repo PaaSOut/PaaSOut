@@ -93,3 +93,15 @@ After changing a command, a flag or a gotcha rule, regenerate them and commit:
   use `rel="nofollow noopener noreferrer"`; the logo grid also opens them in a new tab.
 - An affiliate or paid link must use `rel="sponsored nofollow noopener"` and be labelled as one
   on the page (the footer's provider links carry "Some provider links are affiliate links").
+
+## Sponsors
+
+The landing page's `#sponsor` section (just before the footer, linked from the footer's Project
+column) asks companies to email contact@paasout.com, subject "Sponsoring PaaSOut". It lists no
+sponsors, tiers or prices yet; don't add placeholder logos or names. When a real sponsor is added:
+
+- Its link uses `rel="sponsored nofollow noopener"` and sits under a "Sponsors" label, so it reads
+  as paid placement.
+- Frame it as a sponsor only, never as an endorsement of PaaSOut or a claim about compatibility,
+  and never let it change the calculator, a plan's recommendation or the provider list.
+- Use the sponsor's own logo file with their permission, monochrome like the logo grid.
