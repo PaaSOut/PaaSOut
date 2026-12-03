@@ -198,6 +198,9 @@ func buildPlan(ctx context.Context, in Inputs, progress func(string), forceNew b
 	if err != nil {
 		return nil, err
 	}
+	if err := checkAppName(bundle.App, in.Name != ""); err != nil {
+		return nil, err
+	}
 	envKeys, err := EnvKeys(in.EnvFile)
 	if err != nil {
 		return nil, commands.Errorf("ENV_FILE", commands.ExitUsage, "check the path and KEY=VALUE format", "cannot read the env file: %v", err)
@@ -272,6 +275,21 @@ func savings(ctx context.Context, app *model.App, p *Plan) *pricing.Savings {
 		basis += " and shared with " + strings.Join(p.Capacity.OtherApps, ", ")
 	}
 	return pricing.Compare(cur, 0, basis)
+}
+
+// checkAppName refuses an app name on the server that model.ValidAppName doesn't take (runs of
+// hyphens: acme---staging would share acme-staging's volumes), suggesting one it does. fromFlag
+// says the name came from --name rather than the source.
+func checkAppName(name string, fromFlag bool) error {
+	if model.ValidAppName(name) {
+		return nil
+	}
+	code, what := "BAD_APP", "the app's name"
+	if fromFlag {
+		code, what = "BAD_FLAG", "--name"
+	}
+	return commands.Errorf(code, commands.ExitUsage, "pass --name "+model.Slug(name)+" (or another name of that form)",
+		"%s %q can't be the app's name on the server: it takes lowercase letters, digits and single hyphens, so that no two apps share a volume or a cron file", what, name)
 }
 
 func sourceError(err error) error {

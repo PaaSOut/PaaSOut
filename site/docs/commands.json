@@ -458,7 +458,7 @@
         "positional": false,
         "type": "string",
         "required": false,
-        "doc": "the app's name on the server (default: its name on the platform)"
+        "doc": "the app's name on the server, in lowercase letters, digits and single hyphens (default: its name on the platform)"
       },
       {
         "name": "env_file",
@@ -645,7 +645,7 @@
         "positional": false,
         "type": "string",
         "required": false,
-        "doc": "the app's name on the server (default: its name on the platform)"
+        "doc": "the app's name on the server, in lowercase letters, digits and single hyphens (default: its name on the platform)"
       },
       {
         "name": "env_file",

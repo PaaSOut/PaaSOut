@@ -40,7 +40,7 @@ type targetFlags struct {
 	Size        string   `json:"size,omitempty" jsonschema:"size for --new in the provider's own naming, e.g. s-2vcpu-4gb on DigitalOcean (default: the cheapest shared-CPU size that fits)"`
 	SSHKey      string   `json:"ssh_key,omitempty" jsonschema:"public key for --new (default ~/.ssh/id_ed25519.pub)"`
 	VPC         string   `json:"vpc,omitempty" jsonschema:"for --new: the provider's VPC/private network id to join (default: the app's own VPC, when the spec has one)"`
-	Name        string   `json:"name,omitempty" jsonschema:"the app's name on the server (default: its name on the platform)"`
+	Name        string   `json:"name,omitempty" jsonschema:"the app's name on the server, in lowercase letters, digits and single hyphens (default: its name on the platform)"`
 	EnvFile     string   `json:"env_file,omitempty" jsonschema:"path to a .env file with the secret values; values go only to the server and are never shown"`
 	Repo        string   `json:"repo,omitempty" jsonschema:"path to a local checkout of the app's code, for code-level gotcha checks"`
 	CurrentCost float64  `json:"current_cost,omitempty" jsonschema:"what the app costs per month on its PaaS today, in USD (from your bill), for the savings line; otherwise estimated when the PaaS publishes prices"`

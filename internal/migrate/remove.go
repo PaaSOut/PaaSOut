@@ -10,6 +10,7 @@ import (
 
 	"github.com/hillelcoren/paasout/internal/backup"
 	"github.com/hillelcoren/paasout/internal/commands"
+	"github.com/hillelcoren/paasout/internal/model"
 	"github.com/hillelcoren/paasout/internal/runtimes"
 	"github.com/hillelcoren/paasout/internal/runtimes/compose"
 	"github.com/hillelcoren/paasout/internal/state"
@@ -57,6 +58,12 @@ type RemoveOutcome struct {
 func Remove(ctx context.Context, e *commands.Env, server, app string, deleteData bool, settings map[string]string, approve func(Binding) error) (*RemoveOutcome, error) {
 	if app == "" || strings.ContainsAny(app, "/. ") {
 		return nil, commands.Errorf("BAD_APP", commands.ExitUsage, "", "%q isn't an app name", app)
+	}
+	if !model.ValidAppName(app) {
+		// It can't be an app PaaSOut deployed, and its cron files could be another app's
+		// (paasout-shop--backup is shop's).
+		return nil, commands.Errorf("BAD_APP", commands.ExitUsage, "`paasout servers inspect <server>` lists the apps PaaSOut deployed there",
+			"%q isn't an app name PaaSOut deploys: app names are lowercase letters, digits and single hyphens", app)
 	}
 	s, err := state.FindServer(server)
 	if err != nil {

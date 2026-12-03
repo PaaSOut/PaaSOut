@@ -112,6 +112,14 @@ func VolumeName(app, volume string) string { return Slug(app) + "--" + Slug(volu
 
 var slugRe = regexp.MustCompile(`[^a-z0-9]+`)
 
+var appNameRe = regexp.MustCompile(`^[a-z0-9]+(-[a-z0-9]+)*$`)
+
+// ValidAppName reports whether s can be an app's name on a server: lowercase letters, digits
+// and single hyphens, not starting or ending with one. It is then its own Slug, so no two apps
+// share a volume (VolumeName), and never contains "--", the separator of PaaSOut's per-app
+// names (volumes, cron files).
+func ValidAppName(s string) bool { return appNameRe.MatchString(s) }
+
 // Slug is s in lowercase letters, digits and single hyphens.
 func Slug(s string) string {
 	return strings.Trim(slugRe.ReplaceAllString(strings.ToLower(s), "-"), "-")

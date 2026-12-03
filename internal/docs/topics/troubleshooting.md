@@ -27,7 +27,7 @@ Two rules cover most failures:
 
 | Error | What it means | What to do |
 |---|---|---|
-| `BAD_FLAG` | A flag or its value is wrong: an unknown flag, `--databases` other than `attach` or `move`, a `--keep` name the app doesn't have, a `--skip` feature that doesn't exist, or `--approve` other than `terminal`, `plan-file` or `auto` | The message names the flag and the hint lists the values it takes. `paasout <command> --help` shows every flag |
+| `BAD_FLAG` | A flag or its value is wrong: an unknown flag, `--databases` other than `attach` or `move`, a `--keep` name the app doesn't have, a `--skip` feature that doesn't exist, a `--name` with a run of hyphens (`acme---staging`), or `--approve` other than `terminal`, `plan-file` or `auto` | The message names the flag and the hint lists the values it takes. `paasout <command> --help` shows every flag |
 | `MISSING_INPUT` | `approve` got neither a plan file nor `--remove <app> --server <name>` | Pass one of them |
 | `BAD_INPUT` | Over MCP: the tool's arguments don't match its input schema | Call the `schema` tool with the command's name and fix the arguments |
 | `UNKNOWN_COMMAND` | `schema` doesn't know that command | `paasout commands` lists them |
@@ -112,7 +112,7 @@ More on each: `paasout docs cutover`.
 |---|---|---|
 | `NO_BACKUPS` | The app has no backup job on that server | Backups come with apply, for Postgres and MySQL the app runs on the server, unless the plan has `--skip backups` |
 | `APP_NOT_FOUND` | PaaSOut didn't deploy that app on that server | `paasout servers inspect <server>` lists the apps there |
-| `BAD_APP` | That isn't an app name: it's empty, or has a slash, a dot or a space | Pass the app's name as `paasout servers inspect <server>` lists it |
+| `BAD_APP` | That isn't an app name: it's empty, has a slash, a dot or a space, or a run of hyphens. From `plan`: the app's name on its platform has a run of hyphens, which would share another app's volumes | Pass the app's name as `paasout servers inspect <server>` lists it; for `plan`, pick a name with `--name` (the hint suggests one) |
 | `CANT_REMOVE` | The app runs on a runtime this PaaSOut can't remove apps from | Update PaaSOut. Every built-in runtime supports `remove` |
 | `REMOVE_FAILED` | A removal step failed on the server | Fix the cause the message shows, then run `paasout remove` again. It's safe to repeat, and the approval holds until it succeeds |
 | `SERVER_EXISTS` | `servers add` with a name that points at another host | Choose another name, or pass `--replace` if the name really is that host now |

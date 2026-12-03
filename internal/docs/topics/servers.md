@@ -178,6 +178,9 @@ every app on the server, whatever deployed it, and checks:
 - **The same app again**: planning an app that's already there warns that apply replaces and
   redeploys it. Deploying it with a different runtime is a blocker. `--name` deploys a second
   copy under another name.
+- **App names**: an app's name on the server is lowercase letters, digits and single hyphens
+  (capitals, spaces and other characters become hyphens). A name with a run of hyphens, such as
+  `acme---staging`, is refused: it would share `acme-staging`'s volumes. Pick another with `--name`.
 - **Savings**: on a server you already pay for, the new cost is $0 (shared with the apps there).
 
 With the compose runtime, each app is its own Compose project and one shared Caddy routes every
