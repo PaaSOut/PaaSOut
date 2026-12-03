@@ -78,6 +78,8 @@ kbd{font-size:11.5px;line-height:1;padding:3px 5px;border:1px solid var(--hair);
 .doc a.ref{text-decoration:none}
 .doc a.ref code{border-color:color-mix(in oklch,var(--acc-ink) 35%,var(--hair));color:var(--acc-ink)}
 .doc a.ref:hover code{border-color:var(--acc-ink)}
+.doc a.ref.doc{text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:3px;text-decoration-color:color-mix(in oklch,var(--acc-ink) 45%,transparent);font-weight:550}
+.doc a.ref.doc:hover{text-decoration-color:currentColor}
 
 /* Terminal code blocks */
 .term{margin:0 0 20px;background:var(--term);color:var(--term-ink);border:1px solid var(--term-line);border-radius:10px;overflow:hidden;color-scheme:dark}
@@ -186,6 +188,13 @@ kbd{font-size:11.5px;line-height:1;padding:3px 5px;border:1px solid var(--hair);
 .tabs .after{margin:0;padding:2px 16px 16px;font-size:13px;line-height:1.65;overflow-x:auto;border-top:1px dashed var(--term-line);padding-top:12px}
 .tabs .ln{display:block}
 .tabs .copy{margin-left:auto}
+.facts{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));margin:28px 0 0;border:1px solid var(--hair);border-radius:12px;background:var(--bg);overflow:hidden}
+.facts div{padding:14px 16px;border-left:1px solid var(--hair)}
+.facts div:first-child{border-left:0}
+.facts dt{font-family:var(--mono);font-size:11px;font-weight:600;letter-spacing:.09em;text-transform:uppercase;color:var(--mut);margin:0 0 6px}
+.facts dd{margin:0;font-size:14px;line-height:1.5}
+.facts a{display:block;margin-top:6px;font-family:var(--mono);font-size:12px;text-decoration:none}
+.facts a::after{content:' →'}
 .home h2{font-size:24px;letter-spacing:-0.02em;font-weight:750;margin:0 0 6px}
 .home section{padding:48px 0 0}
 .home .sec-intro{color:var(--mut);margin:0 0 20px;max-width:64ch}
@@ -213,7 +222,10 @@ kbd{font-size:11.5px;line-height:1;padding:3px 5px;border:1px solid var(--hair);
 .sdlg input{flex:1;font:inherit;font-size:16px;padding:16px 0;border:0;background:transparent;color:var(--ink);outline:none}
 .sdlg ul{list-style:none;margin:0;padding:8px;overflow-y:auto;max-height:440px}
 .sdlg li a{display:block;padding:9px 12px;border-radius:8px;text-decoration:none;color:var(--ink)}
+.sdlg li a .st{display:block;font-weight:550}
 .sdlg li a small{display:block;font-family:var(--mono);font-size:11.5px;color:var(--mut)}
+.sdlg li a .sn{display:block;font-size:13px;line-height:1.45;color:var(--mut);margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sdlg .empty code{font-size:12.5px;padding:.1em .35em;border:1px solid var(--hair);border-radius:4px}
 .sdlg li a[aria-selected=true]{background:color-mix(in srgb,var(--acc) 15%,var(--bg))}
 .sdlg mark{background:none;color:var(--acc-ink);font-weight:650}
 .sdlg .empty{padding:18px 14px;color:var(--mut);font-size:14px}
@@ -229,6 +241,11 @@ kbd{font-size:11.5px;line-height:1;padding:3px 5px;border:1px solid var(--hair);
   .toc{display:none}
   .mtoc{display:block}
   .home{grid-column:2}
+  .facts{grid-template-columns:1fr 1fr}
+  .facts div{border-left:0;border-top:1px solid var(--hair)}
+  .facts div:nth-child(even){border-left:1px solid var(--hair)}
+  .facts div:nth-child(-n+2){border-top:0}
+  .facts div:last-child{grid-column:1 / -1}
 }
 @media (max-width:860px){
   .shell{display:block}
@@ -242,6 +259,9 @@ kbd{font-size:11.5px;line-height:1;padding:3px 5px;border:1px solid var(--hair);
   .main{padding:28px 20px 64px}
   .hero{margin:-28px -20px 0;padding:40px 20px 36px}
   .hero-grid{grid-template-columns:1fr}
+  .facts{grid-template-columns:1fr}
+  .facts div,.facts div:nth-child(even){border-left:0;border-top:1px solid var(--hair)}
+  .facts div:first-child{border-top:0}
   .flow{grid-template-columns:repeat(2,minmax(0,1fr))}
   .flow li:nth-child(odd){border-left:0}
   .flow li:nth-child(n+3){border-top:1px solid var(--hair)}

@@ -18,37 +18,39 @@ REPO = "https://github.com/hillelcoren/paasout"
 
 # Sidebar order. "commands" is the generated reference; topics not listed here go under Reference.
 GROUPS = [
-    ("Start", ["install", "getting-started"]),
+    ("Start", ["install", "getting-started", "troubleshooting"]),
     ("Moving an app", ["sources", "servers", "runtimes", "keep-and-skip", "databases", "volumes", "cutover"]),
     ("On the server", ["backups", "deploy-on-push", "server-layout", "remove"]),
     ("Safety", ["approvals", "secrets", "gotchas"]),
-    ("Reference", ["agents", "commands", "writing-an-adapter"]),
+    ("Reference", ["commands", "agents", "writing-an-adapter"]),
 ]
 LABELS = {
-    "install": "Install", "getting-started": "Getting started", "sources": "Sources",
-    "servers": "Servers and providers", "runtimes": "Runtimes", "keep-and-skip": "Keep and skip",
-    "databases": "Databases", "volumes": "Persistent volumes", "cutover": "Cutover and rollback",
-    "backups": "Backups", "deploy-on-push": "Deploy on push", "server-layout": "Server layout",
-    "remove": "Removing an app", "approvals": "Approvals", "secrets": "Secrets", "gotchas": "Gotchas",
-    "agents": "Agents (MCP)", "commands": "Commands", "writing-an-adapter": "Writing an adapter",
+    "install": "Install", "getting-started": "Getting started", "troubleshooting": "Troubleshooting",
+    "sources": "Sources", "servers": "Servers and providers", "runtimes": "Runtimes",
+    "keep-and-skip": "Move only part of an app", "databases": "Databases", "volumes": "Persistent volumes",
+    "cutover": "Cutover and rollback", "backups": "Backups", "deploy-on-push": "Deploy on push",
+    "server-layout": "Files on the server", "remove": "Remove an app", "approvals": "Approvals",
+    "secrets": "Secrets and the env file", "gotchas": "Gotchas", "agents": "Agents (MCP)",
+    "commands": "Commands", "writing-an-adapter": "Writing an adapter",
 }
 BLURBS = {
     "install": "One command on macOS or Linux: the install script, Homebrew or go install.",
-    "getting-started": "The whole move in five commands, from analyze to cutover.",
+    "getting-started": "Move one app from start to finish: analyze, plan, approve, apply, verify, cut over.",
+    "troubleshooting": "Every error code, what it means and what to do next.",
     "sources": "Spec files, repos and platform APIs PaaSOut reads apps from, with their tokens.",
-    "servers": "New or existing servers, cloud providers and their credentials, many apps per server.",
-    "runtimes": "Compose, Coolify, Dokploy, Dokku or Kamal: what each one sets up.",
-    "keep-and-skip": "Leave parts on the old platform and features off the server.",
-    "databases": "Keep managed databases attached, or move them with a verified copy.",
-    "volumes": "Disks and volumes become volumes on the server. Copying the old files over.",
-    "cutover": "The final copy and DNS switch, the savings, and how to roll back.",
-    "backups": "Nightly dumps on the server, an optional bucket copy, and restore steps.",
+    "servers": "Create a server at a cloud provider or use your own. Many apps per server.",
+    "runtimes": "Compose, Coolify, Dokploy, Dokku or Kamal: what each one sets up, and how to pick.",
+    "keep-and-skip": "Leave a component or database where it is. Leave out backups or deploy on push.",
+    "databases": "Keep a managed database attached, or move it with a verified copy.",
+    "volumes": "Disks and volumes become volumes on the server. How to copy the files over.",
+    "cutover": "The final copy and the DNS switch, what you save, and how to roll back.",
+    "backups": "Nightly dumps on the server, an optional bucket copy, and how to restore.",
     "deploy-on-push": "Keep deploying on every push, per runtime.",
     "server-layout": "Every file PaaSOut puts on a server, in plain sight.",
     "remove": "Take an app off a server: what goes and what stays.",
     "approvals": "Plans, plan ids, and what a person's approval covers.",
     "secrets": "Values go from your env file to the server and nowhere else.",
-    "gotchas": "Everything a platform did for you silently, checked before you move.",
+    "gotchas": "What a platform did for you silently, checked before you move.",
     "agents": "Every command as an MCP tool, with the same approvals.",
     "commands": "Every command with its flags, effect and examples.",
     "writing-an-adapter": "Add a source, runtime or provider.",
@@ -124,7 +126,12 @@ class Converter:
             body = m.group(1).strip() if m.group(1).strip() else m.group(1)
             h = "<code>%s</code>" % esc(body)
             target = self.ref(body) if link else None
-            if target:
+            if target and target.startswith("/docs/") and "#" not in target:
+                # `paasout docs X` is how the CLI reader opens a topic; on the web it reads as
+                # a plain link to that page, under its sidebar name.
+                slug = target[len("/docs/"):-1]
+                h = '<a class="ref doc" href="%s">%s</a>' % (target, esc(LABELS.get(slug, slug)))
+            elif target:
                 h = '<a class="ref" href="%s">%s</a>' % (target, h)
             spans.append(h)
             return "\x00%d\x00" % (len(spans) - 1)
@@ -471,8 +478,8 @@ def footer():
 
 def search_dialog():
     return """<dialog class="sdlg" aria-label="Search the docs">
-  <form method="dialog" role="search">%s<input type="search" placeholder="Search titles and headings" aria-label="Search" autocomplete="off" spellcheck="false"><kbd>esc</kbd></form>
-  <ul role="listbox"></ul>
+  <form method="dialog" role="search">%s<input type="search" placeholder="Search the docs: a command, a platform, a task" aria-label="Search the docs" role="combobox" aria-expanded="true" aria-controls="sres" aria-autocomplete="list" autocomplete="off" spellcheck="false"><kbd>esc</kbd></form>
+  <ul role="listbox" id="sres" aria-label="Results"></ul>
   <div class="hint"><span><kbd>↑</kbd> <kbd>↓</kbd> to move</span><span><kbd>↵</kbd> to open</span><span><kbd>/</kbd> or <kbd>⌘K</kbd> to search</span></div>
 </dialog>
 """ % SEARCH_ICON
@@ -517,7 +524,13 @@ def describe(md_body):
 def article(slug, label, title_html, body_html, headings, edit_url, offline):
     crumbs = '<div class="crumbs"><a href="/docs/">docs</a><span>/</span><span>%s</span></div>' % esc(slug)
     meta = '<div class="page-meta"><a href="%s">Edit on GitHub</a><span>Offline: <code>%s</code></span></div>' % (esc(edit_url), esc(offline))
-    return '<article class="doc%s">%s%s%s%s%s</article>' % (" wide" if slug == "commands" else "", crumbs, title_html, mobile_toc(headings), body_html, meta)
+    mt = mobile_toc(headings)
+    if body_html.startswith('<p class="lede">'):  # what the page is for comes first, then its contents
+        end = body_html.index("</p>") + 4
+        body_html = body_html[:end] + mt + body_html[end:]
+    else:
+        body_html = mt + body_html
+    return '<article class="doc%s">%s%s%s%s</article>' % (" wide" if slug == "commands" else "", crumbs, title_html, body_html, meta)
 
 
 # ---------- Commands reference ----------
@@ -654,7 +667,7 @@ def install_tabs():
     panels = "".join('<div class="panel p-%s">%s</div>' % (k, terminal([c], "inst-" + k)) for k, _l, c in tabs)
     bar = ('<div class="term-bar"><span class="dots" aria-hidden="true"><i></i><i></i><i></i></span>%s'
            '<button type="button" class="copy" data-copy-tab hidden>Copy</button></div>') % labels
-    return ('<div class="tabs" role="group" aria-label="Install PaaSOut">%s%s%s<pre class="after"><code><span class="ln cm"># then check it, and take a read-only look at your app</span><span class="ln pr">paasout version</span><span class="ln pr">paasout analyze .do/app.yaml</span><span class="ln pr">paasout docs getting-started</span></code></pre></div>'
+    return ('<div class="tabs" role="group" aria-label="Install PaaSOut">%s%s%s<pre class="after"><code><span class="ln cm"># then, in your app\'s repo: a read-only look at what moves</span><span class="ln pr">paasout analyze .</span><span class="ln cm"># or straight from the platform: do:&lt;app&gt;, heroku:&lt;app&gt;, render:&lt;service&gt;, ...</span><span class="ln pr">paasout sources</span></code></pre></div>'
             % (radios, bar, panels))
 
 
@@ -678,9 +691,16 @@ def home_page(order, flat, topics_meta):
   <h1>Move the app. <span>Keep every detail.</span></h1>
   <p>PaaSOut is a free, open-source CLI that moves an app off Heroku, Render, Railway, Fly.io, Vercel or DigitalOcean App Platform onto a server you control. These pages explain every command and every file it puts on the server. The same text ships inside the CLI: <code>paasout docs &lt;topic&gt;</code> reads it offline.</p>
   <div class="hero-grid">
-    <a class="start" href="/docs/getting-started/"><span class="kicker">Start here</span><strong>Getting started</strong><span class="t">The whole move in five commands, from <code>analyze</code> to <code>cutover</code>, with nothing changed until you approve a plan.</span><span class="go">Read the walkthrough →</span></a>
+    <a class="start" href="/docs/getting-started/"><span class="kicker">Start here</span><strong>Getting started</strong><span class="t">Move one app from start to finish, from <code>analyze</code> to <code>cutover</code>. Nothing changes until a person approves a plan.</span><span class="go">Read the walkthrough →</span></a>
     %s
   </div>
+  <dl class="facts">
+    <div><dt>Moves from</dt><dd>Heroku, Render, Railway, Fly.io, Vercel, DigitalOcean App Platform or Docker Compose. <a href="/docs/sources/">Sources</a></dd></div>
+    <div><dt>Moves to</dt><dd>A new server at DigitalOcean, Hetzner, Vultr, Linode, Lightsail or Scaleway, or any server you reach over SSH. <a href="/docs/servers/">Servers</a></dd></div>
+    <div><dt>Runs on</dt><dd>Docker Compose with Caddy (the default), Coolify, Dokploy, Dokku or Kamal. <a href="/docs/runtimes/">Runtimes</a></dd></div>
+    <div><dt>Costs</dt><dd>PaaSOut is free. You pay your provider for the server, and the plan shows its price first. <a href="/docs/cutover/">Savings</a></dd></div>
+    <div><dt>Safety</dt><dd>It only reads until a person approves a plan, and never deletes anything on the old platform. <a href="/docs/approvals/">Approvals</a></dd></div>
+  </dl>
 </div>
 <section aria-labelledby="flow-h">
   <h2 id="flow-h">The flow</h2>
@@ -689,10 +709,55 @@ def home_page(order, flat, topics_meta):
 </section>
 <section aria-labelledby="topics-h">
   <h2 id="topics-h">Every topic</h2>
-  <p class="sec-intro">Each page is one file in <code>internal/docs/topics</code>, rendered here and printed by <code>paasout docs</code>.</p>
+  <p class="sec-intro">In the order a move goes. Something failed? <a href="/docs/troubleshooting/">Troubleshooting</a> lists every error and what to do next.</p>
   <div class="groups">%s</div>
 </section>
 """ % (install_tabs(), steps, "".join(groups))
+
+
+# ---------- Search index ----------
+
+STOP = set("""a an and are as at be but by can do does don't each every for from has have if in into is
+isn't it it's its no not of on one or so than that the their them then there they this to too up was
+were what when where which while who will with without won't you your""".split())
+
+
+def words(text):
+    """The distinct words of some Markdown, lowercased, for the search index (docs.js stems them)."""
+    seen, out = set(), []
+    for w in re.findall(r"[a-z0-9][a-z0-9_.-]*[a-z0-9]|[a-z0-9]", plain(text).lower()):
+        if w not in STOP and w not in seen:
+            seen.add(w)
+            out.append(w)
+    return " ".join(out)
+
+
+def snippet(md):
+    """The first sentence or two of a section's prose, as plain text."""
+    para = []
+    for line in md.split("\n"):
+        if not line.strip() or line.startswith("    ") or line.lstrip().startswith("|"):
+            if para:
+                break
+            continue
+        para.append(re.sub(r"^\s*([-*]|\d+[.)])\s+", "", line.strip()))
+    text = re.sub(r"\s+", " ", plain(" ".join(para))).strip()
+    if len(text) > 150:
+        text = text[:147].rsplit(" ", 1)[0].rstrip(",;:") + "..."
+    return text
+
+
+def sections(md):
+    """Splits a topic into its intro and one chunk per ## or ### heading, in order."""
+    intro, chunks, cur = [], [], None
+    for line in md.split("\n")[1:]:
+        m = HEAD_RE.match(line)
+        if m and len(m.group(1)) in (2, 3):
+            cur = []
+            chunks.append(cur)
+            continue
+        (cur if cur is not None else intro).append(line)
+    return "\n".join(intro), ["\n".join(c) for c in chunks]
 
 
 # ---------- Build ----------
@@ -743,19 +808,31 @@ def build(write, origin, social):
             desc = describe(topics[s]) or BLURBS.get(s, "")
             edit, offline = "%s/blob/main/internal/docs/topics/%s.md" % (REPO, s), "paasout docs " + s
         rendered[s] = (title or LABELS.get(s, s), body, list(conv.headings), desc, edit, offline)
-        index.append({"p": LABELS.get(s, s), "u": "/docs/%s/" % s, "k": title + " " + BLURBS.get(s, "")})
-        for lvl, hid, text in conv.headings:
-            index.append({"p": LABELS.get(s, s), "h": text, "u": "/docs/%s/#%s" % (s, hid)})
+        # Each page and each of its sections, with its words (so a query finds a section by what it
+        # says, not only by its heading) and its first sentence to show under the result.
+        intro, chunks = sections(topics[s]) if s != "commands" else ("", [])
+        index.append({"p": LABELS.get(s, s), "u": "/docs/%s/" % s, "t": plain(title),
+                      "k": words(title + " " + BLURBS.get(s, "") + " " + intro), "s": BLURBS.get(s, "")})
+        for i, (lvl, hid, text) in enumerate(conv.headings):
+            e = {"p": LABELS.get(s, s), "h": text, "u": "/docs/%s/#%s" % (s, hid)}
+            if i < len(chunks):
+                e["k"], e["s"] = words(chunks[i]), snippet(chunks[i])
+            index.append(e)
     for c in cmds:
-        index.append({"p": "Commands", "h": "paasout " + c["name"], "u": "/docs/commands/#" + c["name"].replace(" ", "-"), "k": c["summary"]})
+        flags = " ".join("--%s %s" % (f["flag"], f["doc"]) for f in c.get("fields") or [])
+        index.append({"p": "Commands", "h": "paasout " + c["name"], "u": "/docs/commands/#" + c["name"].replace(" ", "-"),
+                      "k": words(c["summary"] + " " + (c.get("description") or "") + " " + flags), "s": c["summary"]})
     for r in rules:
-        index.append({"p": "Gotchas", "h": r["title"], "u": "/docs/gotchas/#rule-" + r["id"], "k": r["id"]})
-    # Drop the duplicates the command loop adds (the commands page already lists them as headings).
-    seen, dedup = set(), []
+        index.append({"p": "Gotchas", "h": r["title"], "u": "/docs/gotchas/#rule-" + r["id"],
+                      "k": words(r["id"].replace("-", " ")), "s": "Gotcha rule " + r["id"]})
+    # The commands page lists every command as a heading too: merge those into the richer entry.
+    seen, dedup = {}, []
     for e in index:
         key = (e["u"], e.get("h"))
-        if key not in seen:
-            seen.add(key)
+        if key in seen:
+            seen[key].update({k: v for k, v in e.items() if k in ("k", "s") and v})
+        else:
+            seen[key] = e
             dedup.append(e)
     index_js = "window.DOCS_INDEX=%s;\n" % json.dumps(dedup, ensure_ascii=False, separators=(",", ":"))
     assets = {"css": asset_hash(css), "js": asset_hash(js), "index": asset_hash(index_js)}
