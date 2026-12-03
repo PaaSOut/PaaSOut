@@ -9,12 +9,13 @@
 
 ## Commands
 - `paasout analyze <source>`: read-only report: components, secrets needed (names only), gotchas, cost today
-- `paasout plan <source> [--new --provider NAME | --host user@address] --server NAME [--databases move] [--runtime NAME] --env-file FILE`: every action, cost before/after, capacity check, preview URL; writes a plan file with a plan id
+- `paasout plan <source> [--new --provider NAME | --host user@address] --server NAME [--databases move] [--runtime NAME] [--keep NAME] [--skip FEATURE] --env-file FILE`: every action, cost before/after, capacity check, preview URL; writes a plan file with a plan id
+- `paasout targets`: runtimes and providers; `paasout targets sizes --provider NAME`: a provider's server sizes, cheapest first, with the one plan picks
 - `paasout approve <plan>`: a person approves the plan (single-use, bound to that plan; stale plans are refused)
 - `paasout apply <plan>`: sets up the server (installs the runtime if missing), deploys with a test copy of the data, preview URL https://<app>.<ip>.sslip.io
 - `paasout verify <app> --server NAME`: health, preview URL, DNS
 - `paasout approve <plan> --cutover`, then `paasout cutover <plan>`: final data copy with a row-count check per table, restarts the app, lists the DNS records to change
-- For a person: `paasout migrate <source> ...` runs analyze to verify in one guided terminal run; `paasout ui` runs the same steps as a page in their browser, on their machine only. Both are CLI only, never MCP tools.
+- For a person: `paasout migrate <source> ...` runs analyze, plan, their approval, apply and verify in one guided terminal run; `paasout ui` runs the same steps (plus cutover) as a page in their browser, on their machine only. Both are CLI only, never MCP tools, because they approve.
 
 Sources: a config file (`.do/app.yaml`, `render.yaml`, `fly.toml`, `railway.json`, `app.json`/`Procfile`, `vercel.json`, `netlify.toml`, `compose.yaml`) or an API reference (`do:<app>`, `heroku:<app>`, `render:<service>`, `railway:<project>`, `fly:<app>`, `vercel:<project>`, `netlify:<site>`) with a token, read-only where the platform offers one.
 
@@ -22,7 +23,8 @@ Sources: a config file (`.do/app.yaml`, `render.yaml`, `fly.toml`, `railway.json
 - Sources: DigitalOcean App Platform, Heroku, Render, Railway, Fly.io, Vercel (static and Node only; serverless and edge functions are flagged, not converted), Netlify (static and Node only; Netlify Functions, Edge Functions, Forms and Identity are flagged, not converted), Docker Compose files
 - Runtimes: Docker Compose + Caddy (default), Coolify, Dokploy, Kamal, Dokku. Nothing on the server depends on PaaSOut afterwards.
 - Servers: any server over SSH, or a new one on DigitalOcean, Hetzner, Vultr, Linode, Lightsail or Scaleway. Several apps can share one server; plans check RAM and domain clashes.
-- Databases: kept attached by default. With `--databases move`, Postgres and MySQL are recreated on the server and the data copied (test copy at apply, final copy at cutover); Redis is recreated empty. The copy runs on the server.
+- Databases: kept attached by default. With `--databases move`, Postgres and MySQL are recreated on the server and the data copied (test copy at apply, final copy at cutover); Redis is recreated empty. The copy runs on the server. Databases on the server are backed up nightly (7 days kept, optionally copied to an S3-compatible bucket).
+- Opt out part by part: `--keep NAME` leaves a component or database on the old platform; `--skip` leaves out backups, deploy-on-push, volumes or security updates. File storage (Spaces, S3) and CDNs stay where they are.
 
 ## Gotchas it detects
 Pre-deploy and release commands, workers and cron, secrets held by the platform, bindable/platform-provided variables, managed databases on private networks (VPCs), apps calling the PaaS's own API, real-IP headers, deploy on push, buildpack builds, volumes, scale-to-zero, edge functions, plus platform-specific checks (`paasout gotchas` lists every rule).
@@ -33,12 +35,13 @@ Pre-deploy and release commands, workers and cron, secrets held by the platform,
 - With the Compose runtime, a release that crash-loops is rolled back automatically.
 
 ## Install
-- CLI: `curl -fsSL https://PaaSOut.com/install.sh | sh` (or `go install github.com/hillelcoren/paasout/cmd/paasout@latest`
-- Claude Code plugin (MCP server plus a migration skill): `claude plugin install paasout --marketplace hillelcoren/paasout`
+- CLI: `curl -fsSL https://PaaSOut.com/install.sh | sh` (or `brew install hillelcoren/tap/paasout`, or `go install github.com/hillelcoren/paasout/cmd/paasout@latest`)
+- Claude Code plugin (MCP server plus a migration skill, `/paasout:migrate`): `/plugin marketplace add hillelcoren/paasout`, then `/plugin install paasout@paasout` (or from a shell: `claude plugin install paasout --marketplace hillelcoren/paasout`); needs the `paasout` binary on PATH
 - MCP server only: `paasout mcp` over stdio (in Claude Code: `claude mcp add paasout -- paasout mcp`)
 
 ## Links
-- Source and docs: https://github.com/hillelcoren/paasout
+- Source: https://github.com/hillelcoren/paasout
+- Docs: https://PaaSOut.com/docs/ (the same topics offline: `paasout docs`)
 - Site and savings calculator: https://PaaSOut.com
 - Migration guides: https://PaaSOut.com/migrate/{source}-to-{provider}/, e.g. /migrate/heroku-to-hetzner/ or /migrate/digitalocean-app-platform-to-your-own-server/
 - Sponsoring: companies can ask to sponsor the project at contact@PaaSOut.com (https://PaaSOut.com/#sponsor). Sponsors never change what a plan recommends.
