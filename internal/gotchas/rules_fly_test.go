@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/hillelcoren/paasout/internal/model"
@@ -87,5 +88,14 @@ func TestFlyEnvInCode(t *testing.T) {
 	got := byRule(Check(Input{App: flyToml(t, "minimal"), RepoDir: dir}))
 	if got["fly-platform-env"] != Warning {
 		t.Errorf("fly-platform-env with code reading FLY_REGION: %q", got["fly-platform-env"])
+	}
+}
+
+func TestFlyAutoStopWording(t *testing.T) {
+	for mode, want := range map[string]string{"stop": "Fly stopped idle Machines", "suspend": "Fly suspended idle Machines"} {
+		fs := checkFlyAutoStop(Input{App: &model.App{Extra: map[string]string{"auto_stop": mode}}})
+		if len(fs) != 1 || !strings.HasPrefix(fs[0].Detail, want) {
+			t.Errorf("%s: %+v", mode, fs)
+		}
 	}
 }

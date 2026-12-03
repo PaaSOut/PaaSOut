@@ -34,8 +34,12 @@ func checkFlyAutoStop(in Input) []Finding {
 	if mode == "" {
 		return nil
 	}
+	did := "stopped"
+	if mode == "suspend" {
+		did = "suspended"
+	}
 	return []Finding{{Severity: Warning,
-		Detail: "Fly " + mode + "ped idle Machines and started them again on the next request (auto_stop_machines). On the server every container runs all the time, so the memory and CPU are always in use, and the server must be sized for all of them.",
+		Detail: "Fly " + did + " idle Machines and started them again on the next request (auto_stop_machines). On the server every container runs all the time, so the memory and CPU are always in use, and the server must be sized for all of them.",
 		Fix:    "Nothing to do for most apps: no cold starts any more. Check the suggested server size covers every component running at once.",
 	}}
 }
