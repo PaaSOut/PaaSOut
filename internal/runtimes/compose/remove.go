@@ -12,7 +12,9 @@ import (
 // Remove takes the app off the server (runtimes.Remover): its routes leave the shared edge
 // (checked by Caddy with every other app's routes before the reload, as deploy.sh does), then
 // `docker compose down` removes its containers and network, and its own images go. Its volumes
-// (databases, persistent data) stay unless deleteData; the edge and other apps are untouched.
+// (databases, and persistent volumes named <app>--<volume>) stay unless deleteData: they are the
+// volumes labelled with the app's Compose project, an exact match. The edge and other apps are
+// untouched.
 func (Runtime) Remove(ctx context.Context, d *runtimes.Deployment, deleteData bool) ([]string, error) {
 	if err := d.Server.Run(ctx, removeScript(d.Bundle.App, deleteData), d.Output); err != nil {
 		return nil, err

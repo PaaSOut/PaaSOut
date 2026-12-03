@@ -18,7 +18,8 @@ func TestRemove(t *testing.T) {
 		srv.Handle = func(script string, out io.Writer) error {
 			if strings.HasPrefix(script, "cat ") {
 				// What this app created; a line that isn't "<plugin> <service>" is ignored.
-				fmt.Fprintln(out, "postgres shop-db\nredis shop-cache\n$(reboot) x")
+				fmt.Fprintln(out, "postgres shop-db\nredis shop-cache\n$(reboot) x\nPAASOUT_STORAGE\n=====> shop volume bind-mounts:\n"+
+					"     /var/lib/dokku/data/storage/shop--uploads:/app/uploads\n     /var/lib/dokku/data/storage/shop-api--data:/data\n     /srv/shared:/shared")
 			}
 			return nil
 		}
@@ -44,13 +45,17 @@ func TestRemove(t *testing.T) {
 		if strings.Count(script, ":destroy") != map[bool]int{false: 1, true: 3}[deleteData] {
 			t.Errorf("destroys something else: %s", script)
 		}
+		// Only the app's own volume directory, by its exact name.
+		if got := strings.Contains(script, "rm -rf '/var/lib/dokku/data/storage/shop--uploads'\n"); got != deleteData || strings.Count(script, "rm -rf") != map[bool]int{false: 0, true: 1}[deleteData] {
+			t.Errorf("deleteData %v: volumes %s", deleteData, script)
+		}
 		if deleteData {
 			if kept != nil {
 				t.Errorf("kept %v", kept)
 			}
 			continue
 		}
-		if len(kept) != 2 || !strings.Contains(kept[0], "/var/lib/dokku/services/postgres/shop-db") {
+		if len(kept) != 3 || !strings.Contains(kept[0], "/var/lib/dokku/services/postgres/shop-db") || !strings.HasPrefix(kept[2], "Persistent volume /var/lib/dokku/data/storage/shop--uploads ") {
 			t.Errorf("kept %q", kept)
 		}
 	}

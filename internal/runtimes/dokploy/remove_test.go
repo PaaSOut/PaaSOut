@@ -18,7 +18,10 @@ import (
 
 func TestRemoveFromFakeDokploy(t *testing.T) {
 	b := generate(t, "node-buildpack.yaml")
-	spec := selfhosted.ReadRecord(b, RecordFile).Spec
+	rec := selfhosted.ReadRecord(b, RecordFile)
+	spec := rec.Spec
+	// A persistent volume (model.VolumeName) on the first application.
+	spec.Applications[0].Volumes = []selfhosted.Volume{{Name: b.App + "--uploads", Path: "/app/uploads"}}
 	if len(spec.Databases) == 0 {
 		t.Fatal("the fixture has no database")
 	}
@@ -63,11 +66,7 @@ func TestRemoveFromFakeDokploy(t *testing.T) {
 		}))
 		srv := fake.New()
 		ctx := context.Background()
-		for _, f := range b.Files {
-			if f.Path == RecordFile {
-				_ = srv.Upload(ctx, b.Dir+"/"+f.Path, f.Content, f.Mode)
-			}
-		}
+		_ = srv.Upload(ctx, b.Dir+"/"+RecordFile, selfhosted.JSON(rec), 0o644)
 		d := &runtimes.Deployment{Server: srv, Bundle: &runtimes.Bundle{App: b.App, Dir: b.Dir},
 			Settings: map[string]string{"DOKPLOY_URL": ts.URL, "DOKPLOY_API_KEY": "dokploykey"}, Output: io.Discard}
 		kept, err := Runtime{}.Remove(ctx, d, deleteData)
@@ -87,7 +86,11 @@ func TestRemoveFromFakeDokploy(t *testing.T) {
 		if strings.Join(changes, "; ") != strings.Join(want, "; ") {
 			t.Errorf("deleteData %v: %q, want %q", deleteData, changes, want)
 		}
-		if deleteData != (len(kept) == 0) {
+		volumeGone := srv.RanScript("docker volume rm '" + b.App + "--uploads'")
+		if volumeGone != deleteData || srv.RanScript("volume rm 'other") {
+			t.Errorf("deleteData %v: volume removed %v", deleteData, volumeGone)
+		}
+		if deleteData != (len(kept) == 0) || (!deleteData && !strings.HasPrefix(kept[0], "Docker volume "+b.App+"--uploads ")) {
 			t.Errorf("deleteData %v: kept %q", deleteData, kept)
 		}
 	}

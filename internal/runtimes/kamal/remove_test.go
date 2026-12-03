@@ -17,7 +17,7 @@ func TestRemove(t *testing.T) {
 		srv := fake.New()
 		srv.Handle = func(script string, out io.Writer) error {
 			if strings.Contains(script, "docker inspect") {
-				fmt.Fprintln(out, "PAASOUT_DATA=/root/shop-db/data")
+				fmt.Fprintln(out, "PAASOUT_DATA=/root/shop-db/data\nPAASOUT_VOLUME=/opt/paasout/volumes/shop/uploads")
 			}
 			return nil
 		}
@@ -45,6 +45,13 @@ func TestRemove(t *testing.T) {
 		if got := strings.Contains(script, "bin/kamal accessory remove all -y"); got != deleteData {
 			t.Errorf("deleteData %v: accessories' data removed %v", deleteData, got)
 		}
+		// The app's own volume directory, by its exact name.
+		if got := strings.Contains(script, "rm -rf '/opt/paasout/volumes/shop'\n"); got != deleteData || strings.Contains(script, "volumes/shop*") {
+			t.Errorf("deleteData %v: volumes removed %v", deleteData, got)
+		}
+		if !strings.Contains(srv.Scripts[0], "'/opt/paasout/volumes/shop'/*") {
+			t.Errorf("volumes not listed: %s", srv.Scripts[0])
+		}
 		if deleteData {
 			if kept != nil {
 				t.Errorf("kept %v", kept)
@@ -54,7 +61,7 @@ func TestRemove(t *testing.T) {
 		if !strings.Contains(script, `for c in $(cat accessories); do docker rm -f "$c"`) {
 			t.Errorf("accessory containers stay: %s", script)
 		}
-		if len(kept) != 1 || !strings.HasPrefix(kept[0], "Database files in /root/shop-db/data ") {
+		if len(kept) != 2 || !strings.HasPrefix(kept[0], "Database files in /root/shop-db/data ") || !strings.HasPrefix(kept[1], "Persistent volume /opt/paasout/volumes/shop/uploads ") {
 			t.Errorf("kept %q", kept)
 		}
 	}

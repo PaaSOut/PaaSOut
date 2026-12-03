@@ -9,7 +9,8 @@ import (
 )
 
 // Remove deletes the app's applications from Coolify (their containers, routes and scheduled
-// tasks) and, with deleteData, its databases and every volume (runtimes.Remover). Only the
+// tasks) and, with deleteData, their persistent storages (delete_volumes), its databases and
+// their volumes (runtimes.Remover). Only the
 // resources the deploy record names, in the app's own project and environment, are touched;
 // the project itself stays (it holds the kept databases), and so does Coolify.
 func (Runtime) Remove(ctx context.Context, d *runtimes.Deployment, deleteData bool) ([]string, error) {
@@ -48,6 +49,13 @@ func (Runtime) Remove(ctx context.Context, d *runtimes.Deployment, deleteData bo
 		return nil, err
 	}
 	var kept []string
+	if !deleteData {
+		for _, a := range dp.spec.Applications {
+			for _, v := range a.Volumes {
+				kept = append(kept, fmt.Sprintf("Persistent storage %s of %s (mounted at %s), kept as a Docker volume (find it with: docker volume ls | grep %s)", v.Name, a.Name, v.Path, v.Name))
+			}
+		}
+	}
 	for _, db := range dp.spec.Databases {
 		for _, x := range dbs {
 			if x.Name != db.Name || x.EnvironmentID != dp.envID {

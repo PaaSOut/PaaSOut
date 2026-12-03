@@ -23,7 +23,7 @@ func TestRemove(t *testing.T) {
 		srv := fake.New()
 		srv.Handle = func(script string, out io.Writer) error {
 			if strings.HasPrefix(script, "docker volume ls") {
-				fmt.Fprintln(out, "paasout-shop_db_data\npaasout-shop_uploads")
+				fmt.Fprintln(out, "paasout-shop_db_data\nshop--uploads")
 			}
 			return nil
 		}
@@ -57,7 +57,8 @@ func TestRemove(t *testing.T) {
 			}
 			continue
 		}
-		if len(kept) != 2 || kept[0] != "Docker volume paasout-shop_db_data (delete it with: docker volume rm paasout-shop_db_data)" {
+		// The database's volume and a persistent volume (model.VolumeName), both of the project.
+		if len(kept) != 2 || kept[0] != "Docker volume paasout-shop_db_data (delete it with: docker volume rm paasout-shop_db_data)" || !strings.HasPrefix(kept[1], "Docker volume shop--uploads ") {
 			t.Errorf("kept %q", kept)
 		}
 		if !strings.Contains(srv.Scripts[1], "label=com.docker.compose.project='paasout-shop'") {

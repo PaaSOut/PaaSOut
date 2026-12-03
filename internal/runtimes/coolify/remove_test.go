@@ -10,12 +10,16 @@ import (
 	"testing"
 
 	"github.com/hillelcoren/paasout/internal/runtimes"
+	"github.com/hillelcoren/paasout/internal/runtimes/selfhosted"
 	"github.com/hillelcoren/paasout/internal/runtimes/selfhosted/fake"
 )
 
 func TestRemoveFromFakeCoolify(t *testing.T) {
 	b := generate(t, "node-buildpack.yaml")
-	spec := record(t, b).Spec
+	rec := record(t, b)
+	spec := rec.Spec
+	// A persistent volume (model.VolumeName) on the first application.
+	spec.Applications[0].Volumes = []selfhosted.Volume{{Name: b.App + "--uploads", Path: "/app/uploads"}}
 	if len(spec.Databases) == 0 {
 		t.Fatal("the fixture has no database")
 	}
@@ -47,7 +51,7 @@ func TestRemoveFromFakeCoolify(t *testing.T) {
 		srv := fake.New()
 		ctx := context.Background()
 		_ = srv.Upload(ctx, TokenPath, []byte("1|coolifytokenvalue\n"), 0o600)
-		_ = srv.Upload(ctx, b.Dir+"/"+RecordFile, file(t, b, RecordFile), 0o644)
+		_ = srv.Upload(ctx, b.Dir+"/"+RecordFile, selfhosted.JSON(rec), 0o644)
 		d := &runtimes.Deployment{Server: srv, Bundle: &runtimes.Bundle{App: b.App, Dir: b.Dir}, Settings: map[string]string{"COOLIFY_URL": ts.URL}, Output: io.Discard}
 		kept, err := Runtime{}.Remove(ctx, d, deleteData)
 		ts.Close()
@@ -71,7 +75,7 @@ func TestRemoveFromFakeCoolify(t *testing.T) {
 				t.Errorf("changed something else: %s %s", c.Method, c.Path)
 			}
 		}
-		if deleteData != (len(kept) == 0) || (!deleteData && !strings.Contains(kept[0], "db-"+spec.Databases[0].Name)) {
+		if deleteData != (len(kept) == 0) || (!deleteData && (!strings.Contains(strings.Join(kept, "\n"), "db-"+spec.Databases[0].Name) || !strings.HasPrefix(kept[0], "Persistent storage "+b.App+"--uploads "))) {
 			t.Errorf("deleteData %v: kept %q", deleteData, kept)
 		}
 	}
