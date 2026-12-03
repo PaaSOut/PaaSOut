@@ -1,0 +1,111 @@
+{
+  "_comment": "Responses of Railway's public GraphQL API for a fake project, keyed by query and service id. Each value is the response's data object, as documented at https://docs.railway.com/guides/public-api.",
+  "project": {
+    "project": {
+      "id": "prj-acme-0001",
+      "name": "acme-store",
+      "services": {"edges": [
+        {"node": {"id": "svc-web", "name": "web"}},
+        {"node": {"id": "svc-api", "name": "api"}},
+        {"node": {"id": "svc-worker", "name": "worker"}},
+        {"node": {"id": "svc-cleanup", "name": "cleanup"}},
+        {"node": {"id": "svc-pg", "name": "Postgres"}},
+        {"node": {"id": "svc-redis", "name": "Redis"}},
+        {"node": {"id": "svc-unused", "name": "staging-only"}}
+      ]},
+      "environments": {"edges": [
+        {"node": {"id": "env-staging", "name": "staging"}},
+        {"node": {"id": "env-prod", "name": "production"}}
+      ]}
+    }
+  },
+  "instances": {
+    "svc-web": {"serviceInstance": {"id": "si-web", "serviceName": "web", "startCommand": "npm start", "buildCommand": "npm run build", "rootDirectory": "", "healthcheckPath": "/health", "region": "us-east4-eqdc4a", "numReplicas": 2, "restartPolicyType": "ON_FAILURE", "builder": "RAILPACK", "cronSchedule": null, "preDeployCommand": ["npm run migrate"], "sleepApplication": false, "source": {"repo": "acme/store", "image": null}}},
+    "svc-api": {"serviceInstance": {"id": "si-api", "serviceName": "api", "startCommand": null, "buildCommand": null, "rootDirectory": "/api", "healthcheckPath": null, "region": "us-east4-eqdc4a", "numReplicas": 1, "restartPolicyType": "ON_FAILURE", "builder": "DOCKERFILE", "cronSchedule": null, "preDeployCommand": null, "sleepApplication": false, "source": {"repo": "acme/store", "image": null}}},
+    "svc-worker": {"serviceInstance": {"id": "si-worker", "serviceName": "worker", "startCommand": "node worker.js", "buildCommand": null, "rootDirectory": null, "healthcheckPath": null, "region": "us-east4-eqdc4a", "numReplicas": 1, "restartPolicyType": "ALWAYS", "builder": "NIXPACKS", "cronSchedule": null, "preDeployCommand": null, "sleepApplication": true, "source": {"repo": "acme/store", "image": null}}},
+    "svc-cleanup": {"serviceInstance": {"id": "si-cleanup", "serviceName": "cleanup", "startCommand": "/app/cleanup --all", "buildCommand": null, "rootDirectory": null, "healthcheckPath": null, "region": "us-east4-eqdc4a", "numReplicas": 1, "restartPolicyType": "NEVER", "builder": "RAILPACK", "cronSchedule": "0 3 * * *", "preDeployCommand": null, "sleepApplication": false, "source": {"repo": null, "image": "ghcr.io/acme/cleanup:1.0"}}},
+    "svc-pg": {"serviceInstance": {"id": "si-pg", "serviceName": "Postgres", "startCommand": null, "buildCommand": null, "rootDirectory": null, "healthcheckPath": null, "region": "us-east4-eqdc4a", "numReplicas": 1, "restartPolicyType": "ON_FAILURE", "builder": "RAILPACK", "cronSchedule": null, "preDeployCommand": null, "sleepApplication": false, "source": {"repo": null, "image": "ghcr.io/railwayapp-templates/postgres-ssl:16"}}},
+    "svc-redis": {"serviceInstance": {"id": "si-redis", "serviceName": "Redis", "startCommand": null, "buildCommand": null, "rootDirectory": null, "healthcheckPath": null, "region": "us-east4-eqdc4a", "numReplicas": 1, "restartPolicyType": "ON_FAILURE", "builder": "RAILPACK", "cronSchedule": null, "preDeployCommand": null, "sleepApplication": false, "source": {"repo": null, "image": "redis:7.2"}}},
+    "svc-unused": {"serviceInstance": null}
+  },
+  "variables": {
+    "svc-web": {"variables": {
+      "DATABASE_URL": "${{Postgres.DATABASE_URL}}",
+      "REDIS_URL": "${{ Redis.REDIS_URL }}",
+      "API_URL": "http://${{api.RAILWAY_PRIVATE_DOMAIN}}:${{api.PORT}}",
+      "PUBLIC_URL": "https://${{RAILWAY_PUBLIC_DOMAIN}}",
+      "RELEASE": "${{RAILWAY_GIT_COMMIT_SHA}}",
+      "DB_PUBLIC_URL": "${{Postgres.DATABASE_PUBLIC_URL}}",
+      "STRIPE_KEY": "${{shared.STRIPE_KEY}}",
+      "SESSION_SECRET": "acme-session-s3cret",
+      "NODE_ENV": "production",
+      "LEGACY_HOST": "legacy.railway.internal",
+      "ENV_NAME": "${{RAILWAY_ENVIRONMENT_NAME}}"
+    }},
+    "svc-api": {"variables": {
+      "PORT": "9000",
+      "DATABASE_URL": "postgresql://${{Postgres.PGUSER}}:${{Postgres.PGPASSWORD}}@${{Postgres.RAILWAY_PRIVATE_DOMAIN}}:5432/${{Postgres.PGDATABASE}}",
+      "NODE_ENV": "production",
+      "RAILWAY_DOCKERFILE_PATH": "docker/api.Dockerfile"
+    }},
+    "svc-worker": {"variables": {
+      "REDIS_URL": "${{Redis.REDIS_URL}}",
+      "NODE_ENV": "staging"
+    }},
+    "svc-cleanup": {"variables": {"CLEANUP_TOKEN": "acme-cleanup-token"}},
+    "svc-pg": {"variables": {
+      "PGUSER": "postgres",
+      "PGDATABASE": "railway",
+      "PGPASSWORD": "acme-pg-pass-123",
+      "DATABASE_URL": "postgresql://${{PGUSER}}:${{PGPASSWORD}}@${{RAILWAY_PRIVATE_DOMAIN}}:5432/${{PGDATABASE}}"
+    }},
+    "svc-redis": {"variables": {"REDISPASSWORD": "acme-redis-pass-456", "REDIS_URL": "redis://default:${{REDISPASSWORD}}@${{RAILWAY_PRIVATE_DOMAIN}}:6379"}}
+  },
+  "rendered": {
+    "svc-web": {"variables": {
+      "DATABASE_URL": "postgresql://postgres:acme-pg-pass-123@postgres.railway.internal:5432/railway",
+      "REDIS_URL": "redis://default:acme-redis-pass-456@redis.railway.internal:6379",
+      "API_URL": "http://api.railway.internal:9000",
+      "PUBLIC_URL": "https://shop.acme.test",
+      "RELEASE": "0123456789abcdef",
+      "DB_PUBLIC_URL": "postgresql://postgres:acme-pg-pass-123@acme.proxy.rlwy.net:12345/railway",
+      "STRIPE_KEY": "sk_test_acme_stripe",
+      "SESSION_SECRET": "acme-session-s3cret",
+      "NODE_ENV": "production",
+      "LEGACY_HOST": "legacy.railway.internal",
+      "ENV_NAME": "production"
+    }},
+    "svc-api": {"variables": {"PORT": "9000", "NODE_ENV": "production"}},
+    "svc-worker": {"variables": {"REDIS_URL": "redis://default:acme-redis-pass-456@redis.railway.internal:6379", "NODE_ENV": "staging"}},
+    "svc-cleanup": {"variables": {"CLEANUP_TOKEN": "acme-cleanup-token"}}
+  },
+  "domains": {
+    "svc-web": {"domains": {"serviceDomains": [{"domain": "acme-web.up.railway.app", "targetPort": 3000}], "customDomains": [{"domain": "shop.acme.test"}]}},
+    "svc-api": {"domains": {"serviceDomains": [{"domain": "acme-api.up.railway.app", "targetPort": null}], "customDomains": [{"domain": "api.acme.test"}]}},
+    "svc-worker": {"domains": {"serviceDomains": [], "customDomains": []}},
+    "svc-cleanup": {"domains": {"serviceDomains": [], "customDomains": []}},
+    "svc-pg": {"domains": {"serviceDomains": [], "customDomains": []}},
+    "svc-redis": {"domains": {"serviceDomains": [], "customDomains": []}}
+  },
+  "triggers": {
+    "svc-web": {"deploymentTriggers": {"edges": [{"node": {"branch": "release", "repository": "acme/store", "provider": "github"}}]}},
+    "svc-api": {"deploymentTriggers": {"edges": [{"node": {"branch": "release", "repository": "acme/store", "provider": "github"}}]}},
+    "svc-worker": {"deploymentTriggers": {"edges": []}}
+  },
+  "volumes": {
+    "project": {"volumes": {"edges": [
+      {"node": {"name": "pg-data", "volumeInstances": {"edges": [{"node": {"mountPath": "/var/lib/postgresql/data", "serviceId": "svc-pg", "environmentId": "env-prod"}}]}}},
+      {"node": {"name": "uploads", "volumeInstances": {"edges": [
+        {"node": {"mountPath": "/app/uploads", "serviceId": "svc-web", "environmentId": "env-prod"}},
+        {"node": {"mountPath": "/app/uploads", "serviceId": "svc-web", "environmentId": "env-staging"}}
+      ]}}}
+    ]}}
+  },
+  "projects": {
+    "projects": {"edges": [
+      {"node": {"id": "prj-acme-0001", "name": "acme-store", "services": {"edges": [{"node": {"id": "svc-web", "name": "web"}}, {"node": {"id": "svc-pg", "name": "Postgres"}}]}}},
+      {"node": {"id": "prj-acme-0002", "name": "acme-blog", "services": {"edges": []}}}
+    ]}
+  },
+  "projectToken": {"projectToken": {"projectId": "prj-acme-0001", "environmentId": "env-prod"}}
+}

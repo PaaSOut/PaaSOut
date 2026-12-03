@@ -14,5 +14,6 @@ import (
 	_ "github.com/hillelcoren/paasout/internal/sources/digitalocean"
 	_ "github.com/hillelcoren/paasout/internal/sources/fly"
 	_ "github.com/hillelcoren/paasout/internal/sources/heroku"
+	_ "github.com/hillelcoren/paasout/internal/sources/railway"
 	_ "github.com/hillelcoren/paasout/internal/sources/render"
 )

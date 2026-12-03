@@ -1,0 +1,20 @@
+# A Railway service's config as code: Dockerfile build, a migration before each deploy, a
+# health check, and production overrides.
+[build]
+builder = "DOCKERFILE"
+dockerfilePath = "docker/web.Dockerfile"
+watchPatterns = ["src/**"]
+
+[deploy]
+startCommand = "node server.js"
+preDeployCommand = ["npm run db:migrate", "npm run cache:warm"]
+healthcheckPath = "/health"
+healthcheckTimeout = 300
+restartPolicyType = "ON_FAILURE"
+numReplicas = 1
+
+[environments.production.deploy]
+numReplicas = 3
+
+[environments.pr.deploy]
+startCommand = "node server.js --preview"
