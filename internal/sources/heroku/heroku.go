@@ -121,6 +121,7 @@ func applyAddons(app *model.App, addons []addon) []string {
 		}
 		app.Databases = append(app.Databases, model.Database{
 			Name: name, Engine: k.Engine, Version: a.Version, Managed: true, ClusterName: cluster,
+			EnvKeys: map[string]string{"url": v}, // the config var the add-on sets
 		})
 		switch svc {
 		case "heroku-postgresql":

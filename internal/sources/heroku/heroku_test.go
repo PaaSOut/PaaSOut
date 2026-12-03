@@ -11,6 +11,7 @@ import (
 	"testing"
 
 	"github.com/hillelcoren/paasout/internal/adaptertest"
+	"github.com/hillelcoren/paasout/internal/dbenv"
 	"github.com/hillelcoren/paasout/internal/model"
 	"github.com/hillelcoren/paasout/internal/runtimes"
 	"github.com/hillelcoren/paasout/internal/runtimes/compose"
@@ -366,5 +367,37 @@ func TestParseProcfile(t *testing.T) {
 	got := ParseProcfile("# c\nweb: bundle exec puma -p $PORT\n\nworker:sidekiq -C x.yml\nnot a line\n")
 	if len(got) != 2 || got["web"] != "bundle exec puma -p $PORT" || got["worker"] != "sidekiq -C x.yml" {
 		t.Errorf("%v", got)
+	}
+}
+
+// A data add-on's database says which config var carries its connection, so --databases move
+// rewires it and dbenv.Infer doesn't add a second database for the same DATABASE_URL.
+func TestAddonDatabaseEnvKeys(t *testing.T) {
+	t.Setenv("HEROKU_API_KEY", "test-key")
+	api, err := API{BaseURL: fakeHeroku(t).URL}.Load(context.Background(), "heroku:acme-api")
+	if err != nil {
+		t.Fatal(err)
+	}
+	repo, err := Repo{}.Load(context.Background(), filepath.Join(copyFixture(t, "acme-web"), "app.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for name, app := range map[string]*model.App{"api": api, "repo": repo} {
+		want := map[model.Engine]string{model.EnginePostgres: "DATABASE_URL", model.EngineRedis: "REDIS_URL"}
+		for _, d := range app.Databases {
+			if d.EnvKeys["url"] != want[d.Engine] {
+				t.Errorf("%s: %s env keys: %v", name, d.Name, d.EnvKeys)
+			}
+		}
+		n := len(app.Databases)
+		if d := dbenv.Infer(app, nil); d != nil || len(app.Databases) != n {
+			t.Errorf("%s: a second database inferred for the add-on's variable: %+v", name, d)
+		}
+		dbenv.Move(app)
+		for _, e := range app.AllEnv() {
+			if e.Key == "DATABASE_URL" && (e.Secret || len(e.Bindings) != 1) {
+				t.Errorf("%s: DATABASE_URL not rewired on move: %+v", name, e)
+			}
+		}
 	}
 }
