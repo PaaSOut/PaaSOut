@@ -165,12 +165,17 @@ func hookCommand(s *selfhosted.Spec, a *selfhosted.Application) string {
 			}
 		}
 	}
+	// Coolify validates the command (shellSafe): each goes through safeCommand.
 	if len(cmds) == 1 {
-		return cmds[0]
+		return safeCommand(cmds[0])
 	}
 	var q []string
 	for _, c := range cmds {
-		q = append(q, "sh -c "+selfhosted.Shq(c))
+		if strings.ContainsAny(c, "'\n\r") {
+			q = append(q, "sh -c '"+decodeAndRun(c)+"'")
+		} else {
+			q = append(q, "sh -c "+selfhosted.Shq(c))
+		}
 	}
 	return strings.Join(q, " && ")
 }
