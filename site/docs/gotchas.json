@@ -1,0 +1,505 @@
+[
+  {
+    "id": "app-calls-paas-api",
+    "title": "The app calls the PaaS's own API"
+  },
+  {
+    "id": "bindable-variables",
+    "title": "Platform-provided variables"
+  },
+  {
+    "id": "buildpack-build",
+    "title": "Built without a Dockerfile (buildpack)"
+  },
+  {
+    "id": "compose-database-data",
+    "title": "Database data lives in a local volume",
+    "sources": [
+      "docker-compose"
+    ]
+  },
+  {
+    "id": "compose-database-engine",
+    "title": "Database image PaaSOut runs differently",
+    "sources": [
+      "docker-compose"
+    ]
+  },
+  {
+    "id": "compose-env-files",
+    "title": "Values from env files and the shell",
+    "sources": [
+      "docker-compose"
+    ]
+  },
+  {
+    "id": "compose-healthcheck-command",
+    "title": "Command health checks",
+    "sources": [
+      "docker-compose"
+    ]
+  },
+  {
+    "id": "compose-hostnames",
+    "title": "Services get new hostnames",
+    "sources": [
+      "docker-compose"
+    ]
+  },
+  {
+    "id": "compose-no-http",
+    "title": "No service publishes an HTTP port",
+    "sources": [
+      "docker-compose"
+    ]
+  },
+  {
+    "id": "compose-volumes",
+    "title": "Services write to volumes",
+    "sources": [
+      "docker-compose"
+    ]
+  },
+  {
+    "id": "deploy-downtime",
+    "title": "Deploys restart containers"
+  },
+  {
+    "id": "deploy-on-push",
+    "title": "Automatic deploys on git push"
+  },
+  {
+    "id": "domains-cutover",
+    "title": "Custom domains move with a DNS change"
+  },
+  {
+    "id": "fly-auto-stop",
+    "title": "Machines stopped when idle (scale to zero)",
+    "sources": [
+      "fly-io"
+    ]
+  },
+  {
+    "id": "fly-certificates",
+    "title": "Custom domains are Fly certificates",
+    "sources": [
+      "fly-io"
+    ]
+  },
+  {
+    "id": "fly-multi-region",
+    "title": "Machines in several regions",
+    "sources": [
+      "fly-io"
+    ]
+  },
+  {
+    "id": "fly-platform-env",
+    "title": "FLY_* variables Fly sets on every Machine",
+    "sources": [
+      "fly-io"
+    ]
+  },
+  {
+    "id": "fly-private-network",
+    "title": "Fly private networking (.internal, .flycast)",
+    "sources": [
+      "fly-io"
+    ]
+  },
+  {
+    "id": "fly-registry",
+    "title": "Image in Fly's private registry",
+    "sources": [
+      "fly-io"
+    ]
+  },
+  {
+    "id": "fly-tcp-services",
+    "title": "Raw TCP services",
+    "sources": [
+      "fly-io"
+    ]
+  },
+  {
+    "id": "fly-volumes",
+    "title": "Fly volumes hold data that must be moved",
+    "sources": [
+      "fly-io"
+    ]
+  },
+  {
+    "id": "health-checks",
+    "title": "Health checks"
+  },
+  {
+    "id": "heroku-addons",
+    "title": "Other Heroku add-ons",
+    "sources": [
+      "heroku"
+    ]
+  },
+  {
+    "id": "heroku-container-stack",
+    "title": "heroku.yml isn't readable from the API",
+    "sources": [
+      "heroku"
+    ]
+  },
+  {
+    "id": "heroku-data-addons",
+    "title": "Heroku Postgres and Key-Value Store stay at Heroku",
+    "sources": [
+      "heroku"
+    ]
+  },
+  {
+    "id": "heroku-eco-sleep",
+    "title": "Eco dynos slept when idle",
+    "sources": [
+      "heroku"
+    ]
+  },
+  {
+    "id": "heroku-ephemeral-filesystem",
+    "title": "Dyno filesystems were ephemeral",
+    "sources": [
+      "heroku"
+    ]
+  },
+  {
+    "id": "heroku-optional-env",
+    "title": "Optional app.json variables",
+    "sources": [
+      "heroku"
+    ]
+  },
+  {
+    "id": "heroku-platform-vars",
+    "title": "Heroku's dyno variables (DYNO, HEROKU_APP_NAME, ...)",
+    "sources": [
+      "heroku"
+    ]
+  },
+  {
+    "id": "heroku-postdeploy-once",
+    "title": "app.json postdeploy ran once",
+    "sources": [
+      "heroku"
+    ]
+  },
+  {
+    "id": "heroku-release-phase",
+    "title": "Heroku release phase",
+    "sources": [
+      "heroku"
+    ]
+  },
+  {
+    "id": "heroku-repo-unknown",
+    "title": "Heroku doesn't say where the code lives",
+    "sources": [
+      "heroku"
+    ]
+  },
+  {
+    "id": "heroku-scaled-to-zero",
+    "title": "Process types scaled to 0",
+    "sources": [
+      "heroku"
+    ]
+  },
+  {
+    "id": "heroku-scheduler",
+    "title": "Heroku Scheduler jobs aren't readable",
+    "sources": [
+      "heroku"
+    ]
+  },
+  {
+    "id": "managed-database",
+    "title": "Managed database"
+  },
+  {
+    "id": "object-storage",
+    "title": "File storage stays where it is"
+  },
+  {
+    "id": "platform-extras",
+    "title": "Platform features with no direct equivalent"
+  },
+  {
+    "id": "private-registry",
+    "title": "Image in a private registry"
+  },
+  {
+    "id": "private-repo-access",
+    "title": "The server needs access to the repository"
+  },
+  {
+    "id": "railway-builder",
+    "title": "Nixpacks and Railpack builds",
+    "sources": [
+      "railway"
+    ]
+  },
+  {
+    "id": "railway-config-only",
+    "title": "railway.json and railway.toml hold build settings only",
+    "sources": [
+      "railway"
+    ]
+  },
+  {
+    "id": "railway-conflicting-variables",
+    "title": "A variable set differently per service",
+    "sources": [
+      "railway"
+    ]
+  },
+  {
+    "id": "railway-database-access",
+    "title": "Railway databases are private by default",
+    "sources": [
+      "railway"
+    ]
+  },
+  {
+    "id": "railway-internal-hosts",
+    "title": "Railway private hostnames (*.railway.internal)",
+    "sources": [
+      "railway"
+    ]
+  },
+  {
+    "id": "railway-multi-region",
+    "title": "Replicas in several regions",
+    "sources": [
+      "railway"
+    ]
+  },
+  {
+    "id": "railway-no-source",
+    "title": "Services deployed from local files",
+    "sources": [
+      "railway"
+    ]
+  },
+  {
+    "id": "railway-platform-env",
+    "title": "RAILWAY_* variables Railway sets",
+    "sources": [
+      "railway"
+    ]
+  },
+  {
+    "id": "railway-sleep",
+    "title": "Serverless (app sleeping)",
+    "sources": [
+      "railway"
+    ]
+  },
+  {
+    "id": "railway-unrouted",
+    "title": "Public services without a custom domain",
+    "sources": [
+      "railway"
+    ]
+  },
+  {
+    "id": "railway-volumes",
+    "title": "Railway volumes hold data that must be moved",
+    "sources": [
+      "railway"
+    ]
+  },
+  {
+    "id": "real-ip-header",
+    "title": "Visitor IP header set by the platform"
+  },
+  {
+    "id": "release-jobs",
+    "title": "Pre-deploy and post-deploy jobs"
+  },
+  {
+    "id": "render-cron-utc",
+    "title": "Render cron jobs run in UTC",
+    "sources": [
+      "render"
+    ]
+  },
+  {
+    "id": "render-free-sleep",
+    "title": "Free web services slept when idle",
+    "sources": [
+      "render"
+    ]
+  },
+  {
+    "id": "render-initial-deploy-hook",
+    "title": "Initial deploy hooks ran once",
+    "sources": [
+      "render"
+    ]
+  },
+  {
+    "id": "render-persistent-disks",
+    "title": "Render persistent disks",
+    "sources": [
+      "render"
+    ]
+  },
+  {
+    "id": "render-postgres",
+    "title": "Render Postgres stays at Render",
+    "sources": [
+      "render"
+    ]
+  },
+  {
+    "id": "render-preview-environments",
+    "title": "Preview environments",
+    "sources": [
+      "render"
+    ]
+  },
+  {
+    "id": "render-private-services",
+    "title": "Private services on Render's private network",
+    "sources": [
+      "render"
+    ]
+  },
+  {
+    "id": "render-repo-unknown",
+    "title": "No repository to build from",
+    "sources": [
+      "render"
+    ]
+  },
+  {
+    "id": "render-suspended",
+    "title": "Suspended services",
+    "sources": [
+      "render"
+    ]
+  },
+  {
+    "id": "render-unrouted-services",
+    "title": "Web services without a custom domain",
+    "sources": [
+      "render"
+    ]
+  },
+  {
+    "id": "repo-spec-may-be-stale",
+    "title": "A repo's spec file can miss console changes",
+    "sources": [
+      "digitalocean-app-platform"
+    ]
+  },
+  {
+    "id": "scaling",
+    "title": "Instances and autoscaling"
+  },
+  {
+    "id": "scheduled-jobs",
+    "title": "Scheduled jobs"
+  },
+  {
+    "id": "secrets-required",
+    "title": "Secret values must be supplied"
+  },
+  {
+    "id": "static-sites",
+    "title": "Static sites"
+  },
+  {
+    "id": "unmapped-settings",
+    "title": "Settings PaaSOut didn't recognise"
+  },
+  {
+    "id": "vercel-adapter",
+    "title": "Framework built with Vercel's adapter",
+    "sources": [
+      "vercel"
+    ]
+  },
+  {
+    "id": "vercel-cron",
+    "title": "Vercel Cron Jobs",
+    "sources": [
+      "vercel"
+    ]
+  },
+  {
+    "id": "vercel-framework-unsupported",
+    "title": "Framework PaaSOut can only guess at",
+    "sources": [
+      "vercel"
+    ]
+  },
+  {
+    "id": "vercel-functions",
+    "title": "Vercel Functions and Edge Middleware",
+    "sources": [
+      "vercel"
+    ]
+  },
+  {
+    "id": "vercel-image-optimization",
+    "title": "Next.js image optimization needs sharp",
+    "sources": [
+      "vercel"
+    ]
+  },
+  {
+    "id": "vercel-isr-cache",
+    "title": "ISR and revalidation cache is per instance",
+    "sources": [
+      "vercel"
+    ]
+  },
+  {
+    "id": "vercel-json-only",
+    "title": "vercel.json holds no variables or domains",
+    "sources": [
+      "vercel"
+    ]
+  },
+  {
+    "id": "vercel-routing",
+    "title": "Rewrites, redirects and headers",
+    "sources": [
+      "vercel"
+    ]
+  },
+  {
+    "id": "vercel-standalone",
+    "title": "Next.js standalone output",
+    "sources": [
+      "vercel"
+    ]
+  },
+  {
+    "id": "vercel-static-toolchain",
+    "title": "Static generator that isn't Node",
+    "sources": [
+      "vercel"
+    ]
+  },
+  {
+    "id": "vercel-system-env",
+    "title": "VERCEL_* system variables",
+    "sources": [
+      "vercel"
+    ]
+  },
+  {
+    "id": "vpc-private-network",
+    "title": "App uses a private network (VPC)",
+    "sources": [
+      "digitalocean-app-platform"
+    ]
+  }
+]

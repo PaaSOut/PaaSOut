@@ -1,0 +1,774 @@
+[
+  {
+    "name": "analyze",
+    "summary": "Read an app from its PaaS and report what moves automatically, what needs you, and which secrets to supply",
+    "description": "Reads only. Lists components, databases, domains, secret names (never values) and gotchas: what the platform was doing silently that a server won't do until someone sets it up.",
+    "effect": "read",
+    "examples": [
+      {
+        "description": "Analyze an App Platform spec",
+        "cli": "paasout analyze .do/app.yaml"
+      },
+      {
+        "description": "Analyze a repo and check which secrets an env file is missing",
+        "cli": "paasout analyze ~/code/shop --env-file shop.env"
+      },
+      {
+        "description": "See what moves if the docs site stays on the platform",
+        "cli": "paasout analyze .do/app.yaml --keep docs"
+      }
+    ],
+    "tool": "analyze",
+    "fields": [
+      {
+        "name": "source",
+        "flag": "source",
+        "positional": true,
+        "type": "string",
+        "required": true,
+        "doc": "the app to read: a spec file or repo directory (.do/app.yaml, render.yaml, fly.toml, railway.json, app.json/Procfile, vercel.json, compose.yaml) or an API reference such as do:\u003capp\u003e or heroku:\u003capp\u003e; see paasout sources"
+      },
+      {
+        "name": "runtime",
+        "flag": "runtime",
+        "positional": false,
+        "type": "string",
+        "required": false,
+        "doc": "target runtime, to tailor the gotchas: compose (default), coolify, dokploy, kamal or dokku"
+      },
+      {
+        "name": "env_file",
+        "flag": "env-file",
+        "positional": false,
+        "type": "string",
+        "required": false,
+        "doc": "path to a .env file with secret values; only its keys are read, to report which secrets are missing"
+      },
+      {
+        "name": "repo",
+        "flag": "repo",
+        "positional": false,
+        "type": "string",
+        "required": false,
+        "doc": "path to a local checkout of the app's code, for code-level gotcha checks"
+      },
+      {
+        "name": "detail",
+        "flag": "detail",
+        "positional": false,
+        "type": "bool",
+        "required": false,
+        "doc": "include handled/info gotchas and full component data in the summary"
+      },
+      {
+        "name": "current_cost",
+        "flag": "current-cost",
+        "positional": false,
+        "type": "float64",
+        "required": false,
+        "doc": "what the app costs per month on its PaaS today, in USD (from your bill); otherwise estimated from the PaaS's prices when it publishes them"
+      },
+      {
+        "name": "keep",
+        "flag": "keep",
+        "positional": false,
+        "type": "[]string",
+        "required": false,
+        "doc": "a component to leave on the old platform, or a database to leave where it is, while the rest moves; repeat it for more (names as analyze shows them). File storage such as Spaces always stays"
+      }
+    ]
+  },
+  {
+    "name": "apply",
+    "summary": "Apply an approved plan: create or prepare the server, upload the app, build and start it",
+    "description": "Recomputes the plan and refuses if anything changed (PLAN_STALE). Needs a person's approval: `paasout approve`, a terminal confirmation, or --yes on the CLI. Safe to run again after a failure. An approval covers one successful apply: applying the same plan again afterwards needs a new approval. The old platform is never touched.",
+    "effect": "costs-money",
+    "examples": [
+      {
+        "description": "Apply, confirming in the terminal",
+        "cli": "paasout apply paasout-plan-shop.json"
+      },
+      {
+        "description": "Apply from CI (a person committed to it)",
+        "cli": "paasout apply paasout-plan-shop.json --yes --events"
+      }
+    ],
+    "tool": "apply",
+    "fields": [
+      {
+        "name": "plan",
+        "flag": "plan",
+        "positional": true,
+        "type": "string",
+        "required": true,
+        "doc": "path to the plan file written by plan"
+      },
+      {
+        "name": "yes",
+        "flag": "yes",
+        "positional": false,
+        "type": "bool",
+        "required": false,
+        "doc": "CLI only: confirm without a prompt (for scripts and CI run by a person). Ignored over MCP, where a person approves with paasout approve"
+      }
+    ]
+  },
+  {
+    "name": "approve",
+    "summary": "Approve a plan as a person, so an agent (or a later apply) may run it",
+    "description": "Shows the plan and records your approval of its plan_id in ~/.paasout/approvals. Not offered over MCP: approval is the step a person keeps. If anything changes, the plan_id changes and needs a new approval. An approval is used up by a successful apply (or cutover, or remove). With --remove it approves taking an app off a server (paasout remove).",
+    "effect": "approve",
+    "examples": [
+      {
+        "description": "Approve a plan an agent prepared",
+        "cli": "paasout approve paasout-plan-shop.json"
+      },
+      {
+        "description": "Approve taking an app off a server (its data stays)",
+        "cli": "paasout approve --remove shop --server apps-1"
+      }
+    ],
+    "cli_only": true,
+    "fields": [
+      {
+        "name": "plan",
+        "flag": "plan",
+        "positional": true,
+        "type": "string",
+        "required": false,
+        "doc": "path to the plan file to approve (not with --remove)"
+      },
+      {
+        "name": "cutover",
+        "flag": "cutover",
+        "positional": false,
+        "type": "bool",
+        "required": false,
+        "doc": "approve the plan's cutover (the final data copy) instead of the plan itself"
+      },
+      {
+        "name": "remove",
+        "flag": "remove",
+        "positional": false,
+        "type": "string",
+        "required": false,
+        "doc": "approve taking this app off --server (paasout remove) instead of approving a plan"
+      },
+      {
+        "name": "server",
+        "flag": "server",
+        "positional": false,
+        "type": "string",
+        "required": false,
+        "doc": "with --remove: the server's name in your inventory"
+      },
+      {
+        "name": "delete_data",
+        "flag": "delete-data",
+        "positional": false,
+        "type": "bool",
+        "required": false,
+        "doc": "with --remove: approve deleting the app's data too (databases, volumes, backup dumps)"
+      },
+      {
+        "name": "yes",
+        "flag": "yes",
+        "positional": false,
+        "type": "bool",
+        "required": false,
+        "doc": "approve without the interactive prompt"
+      }
+    ]
+  },
+  {
+    "name": "backup",
+    "summary": "Back up an app's databases on its server now (the nightly backup) and list the dumps kept there",
+    "description": "Runs the nightly backup that apply installs for Postgres and MySQL the app runs on the server: one more gzipped dump per database, copied to the bucket too when PAASOUT_BACKUP_S3_* is set. It changes nothing the app uses and removes no dump newer than 7 days, so it needs no approval. Restoring is by hand: see paasout docs backups.",
+    "effect": "read",
+    "examples": [
+      {
+        "description": "Back up before a risky change",
+        "cli": "paasout backup shop --server apps-1"
+      }
+    ],
+    "tool": "backup",
+    "fields": [
+      {
+        "name": "app",
+        "flag": "app",
+        "positional": true,
+        "type": "string",
+        "required": true,
+        "doc": "the app's name on the server"
+      },
+      {
+        "name": "server",
+        "flag": "server",
+        "positional": false,
+        "type": "string",
+        "required": true,
+        "doc": "the server's name in your inventory"
+      }
+    ]
+  },
+  {
+    "name": "commands",
+    "summary": "List every command with its effect and flags (machine-readable help)",
+    "effect": "read",
+    "tool": "commands",
+    "fields": null
+  },
+  {
+    "name": "cutover",
+    "summary": "Switch to the server: final data copy (old app stopped), check every table matches, restart the app, and list the DNS records to change",
+    "description": "Run after apply, once the preview looks right and the old app has stopped writing (maintenance mode, or scaled to zero). Replaces the server's test copy with a final copy and refuses to finish if any table's row count differs. Needs a person's approval (`paasout approve \u003cplan\u003e --cutover`, a terminal confirmation, or --yes on the CLI); an approval covers the server, data sources and env file it was given for. DNS isn't changed for you: the result lists the records to set.",
+    "effect": "destructive",
+    "examples": [
+      {
+        "description": "Cut over after stopping the old app",
+        "cli": "paasout cutover paasout-plan-shop.json"
+      }
+    ],
+    "tool": "cutover",
+    "fields": [
+      {
+        "name": "plan",
+        "flag": "plan",
+        "positional": true,
+        "type": "string",
+        "required": true,
+        "doc": "path to the applied plan file"
+      },
+      {
+        "name": "repeat",
+        "flag": "repeat",
+        "positional": false,
+        "type": "bool",
+        "required": false,
+        "doc": "cut over again although it was done before: replaces the server's live data with the old platform's (needs a fresh approval)"
+      },
+      {
+        "name": "yes",
+        "flag": "yes",
+        "positional": false,
+        "type": "bool",
+        "required": false,
+        "doc": "CLI only: confirm without a prompt that the old app has stopped writing (for scripts run by a person). Ignored over MCP, where a person approves with paasout approve --cutover"
+      }
+    ]
+  },
+  {
+    "name": "docs",
+    "summary": "Read PaaSOut's built-in docs (offline): getting started, agents, approvals, cutover and rollback, secrets, server layout",
+    "effect": "read",
+    "tool": "docs",
+    "fields": [
+      {
+        "name": "topic",
+        "flag": "topic",
+        "positional": true,
+        "type": "string",
+        "required": false,
+        "doc": "a topic name; omit to list topics"
+      }
+    ]
+  },
+  {
+    "name": "export",
+    "summary": "Write the runtime files for an app to a local directory, without touching any server",
+    "description": "The same files apply uploads: compose.yml, Caddyfile.tmpl, deploy.sh, secrets.env.example, paasout.json and a README. Use it to inspect, commit or deploy by hand.",
+    "effect": "local",
+    "examples": [
+      {
+        "description": "Export Compose files",
+        "cli": "paasout export .do/app.yaml --out ./deploy"
+      }
+    ],
+    "tool": "export",
+    "fields": [
+      {
+        "name": "source",
+        "flag": "source",
+        "positional": true,
+        "type": "string",
+        "required": true,
+        "doc": "the app: a spec file, a repo directory or an API reference such as do:\u003capp\u003e or heroku:\u003capp\u003e; see paasout sources"
+      },
+      {
+        "name": "runtime",
+        "flag": "runtime",
+        "positional": false,
+        "type": "string",
+        "required": false,
+        "doc": "runtime to generate files for: compose (default), coolify, dokploy, kamal or dokku"
+      },
+      {
+        "name": "out",
+        "flag": "out",
+        "positional": false,
+        "type": "string",
+        "required": false,
+        "doc": "directory to write into (default ./paasout-\u003capp\u003e)"
+      },
+      {
+        "name": "name",
+        "flag": "name",
+        "positional": false,
+        "type": "string",
+        "required": false,
+        "doc": "the app's name on the server"
+      },
+      {
+        "name": "force",
+        "flag": "force",
+        "positional": false,
+        "type": "bool",
+        "required": false,
+        "doc": "overwrite files in a non-empty directory"
+      },
+      {
+        "name": "keep",
+        "flag": "keep",
+        "positional": false,
+        "type": "[]string",
+        "required": false,
+        "doc": "a component to leave on the old platform, or a database to leave where it is, while the rest moves; repeat it for more (names as analyze shows them). File storage such as Spaces always stays; kept components get no files"
+      }
+    ]
+  },
+  {
+    "name": "gotchas",
+    "summary": "List every gotcha rule PaaSOut checks (what platforms do silently)",
+    "effect": "read",
+    "tool": "gotchas",
+    "fields": null
+  },
+  {
+    "name": "plan",
+    "summary": "Plan moving an app to a server (new or existing, alone or next to other apps) and write a reviewable plan file",
+    "description": "Reads the app, then either inspects an existing server (read-only: Docker, free ports, RAM, apps already there) or prices a new droplet. Writes a plan with every action, the monthly cost of anything new, capacity, clashes and gotchas, identified by a plan_id. Nothing on any server changes.",
+    "effect": "plan",
+    "examples": [
+      {
+        "description": "First app: create a new droplet for it",
+        "cli": "paasout plan .do/app.yaml --new --server apps-1 --env-file shop.env"
+      },
+      {
+        "description": "Next apps: add them to the same droplet",
+        "cli": "paasout plan ../blog/.do/app.yaml --server apps-1 --env-file blog.env"
+      },
+      {
+        "description": "An existing server you already run",
+        "cli": "paasout plan .do/app.yaml --host root@203.0.113.10 --env-file shop.env"
+      },
+      {
+        "description": "Move every database except the cache, and leave the docs site on the platform",
+        "cli": "paasout plan .do/app.yaml --new --databases move --keep cache --keep docs --env-file shop.env"
+      }
+    ],
+    "tool": "plan",
+    "fields": [
+      {
+        "name": "source",
+        "flag": "source",
+        "positional": true,
+        "type": "string",
+        "required": true,
+        "doc": "the app to move: a spec file, a repo directory or an API reference such as do:\u003capp\u003e or heroku:\u003capp\u003e; see paasout sources"
+      },
+      {
+        "name": "runtime",
+        "flag": "runtime",
+        "positional": false,
+        "type": "string",
+        "required": false,
+        "doc": "what the app runs on afterwards: compose (default: plain Docker Compose + Caddy), coolify, dokploy, kamal or dokku; see paasout targets"
+      },
+      {
+        "name": "server",
+        "flag": "server",
+        "positional": false,
+        "type": "string",
+        "required": false,
+        "doc": "a server from your inventory (paasout servers list); with --new, the name for the new server; with --host, the name to save it under"
+      },
+      {
+        "name": "host",
+        "flag": "host",
+        "positional": false,
+        "type": "string",
+        "required": false,
+        "doc": "an existing server as user@address (ssh with your own keys)"
+      },
+      {
+        "name": "new",
+        "flag": "new",
+        "positional": false,
+        "type": "bool",
+        "required": false,
+        "doc": "create a new server for the app at a cloud provider (DigitalOcean unless --provider says otherwise; needs that provider's token)"
+      },
+      {
+        "name": "provider",
+        "flag": "provider",
+        "positional": false,
+        "type": "string",
+        "required": false,
+        "doc": "provider for --new: digitalocean (default), hetzner, vultr, linode, lightsail or scaleway; see paasout targets"
+      },
+      {
+        "name": "region",
+        "flag": "region",
+        "positional": false,
+        "type": "string",
+        "required": false,
+        "doc": "region for --new in the provider's own naming, e.g. nyc1 on DigitalOcean (default: nearest to the app's current region)"
+      },
+      {
+        "name": "size",
+        "flag": "size",
+        "positional": false,
+        "type": "string",
+        "required": false,
+        "doc": "size for --new in the provider's own naming, e.g. s-2vcpu-4gb on DigitalOcean (default: the cheapest shared-CPU size that fits)"
+      },
+      {
+        "name": "ssh_key",
+        "flag": "ssh-key",
+        "positional": false,
+        "type": "string",
+        "required": false,
+        "doc": "public key for --new (default ~/.ssh/id_ed25519.pub)"
+      },
+      {
+        "name": "vpc",
+        "flag": "vpc",
+        "positional": false,
+        "type": "string",
+        "required": false,
+        "doc": "for --new: the provider's VPC/private network id to join (default: the app's own VPC, when the spec has one)"
+      },
+      {
+        "name": "name",
+        "flag": "name",
+        "positional": false,
+        "type": "string",
+        "required": false,
+        "doc": "the app's name on the server (default: its name on the platform)"
+      },
+      {
+        "name": "env_file",
+        "flag": "env-file",
+        "positional": false,
+        "type": "string",
+        "required": false,
+        "doc": "path to a .env file with the secret values; values go only to the server and are never shown"
+      },
+      {
+        "name": "repo",
+        "flag": "repo",
+        "positional": false,
+        "type": "string",
+        "required": false,
+        "doc": "path to a local checkout of the app's code, for code-level gotcha checks"
+      },
+      {
+        "name": "current_cost",
+        "flag": "current-cost",
+        "positional": false,
+        "type": "float64",
+        "required": false,
+        "doc": "what the app costs per month on its PaaS today, in USD (from your bill), for the savings line; otherwise estimated when the PaaS publishes prices"
+      },
+      {
+        "name": "databases",
+        "flag": "databases",
+        "positional": false,
+        "type": "string",
+        "required": false,
+        "doc": "attach (default: managed databases stay where they are) or move (recreate Postgres/MySQL/Redis on the server and copy the data; the old connection comes from your env file)"
+      },
+      {
+        "name": "db_engine",
+        "flag": "db-engine",
+        "positional": false,
+        "type": "string",
+        "required": false,
+        "doc": "mysql or postgres, when PaaSOut can't tell which engine a DB_HOST-style database is"
+      },
+      {
+        "name": "keep",
+        "flag": "keep",
+        "positional": false,
+        "type": "[]string",
+        "required": false,
+        "doc": "a component to leave on the old platform, or a database to leave where it is, while the rest moves; repeat it for more (names as analyze shows them). File storage such as Spaces always stays; a kept database stays attached even with --databases move"
+      },
+      {
+        "name": "skip",
+        "flag": "skip",
+        "positional": false,
+        "type": "[]string",
+        "required": false,
+        "doc": "a feature PaaSOut would add on the server to leave out (e.g. backups, deploy-on-push, security-updates); repeat it for more. paasout docs getting-started lists them"
+      },
+      {
+        "name": "out",
+        "flag": "out",
+        "positional": false,
+        "type": "string",
+        "required": false,
+        "doc": "where to write the plan file (default paasout-plan-\u003capp\u003e.json)"
+      }
+    ]
+  },
+  {
+    "name": "remove",
+    "summary": "Take an app off a server: its containers, routes, cron jobs and directory go; its data stays unless --delete-data",
+    "description": "Removes only what PaaSOut set up for that app; other apps, the shared edge, the runtime and the server are untouched. Databases, volumes and backup dumps stay by default, and the result lists where. Needs a person's approval each time (`paasout approve --remove \u003capp\u003e --server \u003cname\u003e`, a terminal confirmation, or --yes on the CLI); an approval covers that server, app and --delete-data, and is used up when the removal succeeds.",
+    "effect": "destructive",
+    "examples": [
+      {
+        "description": "Take an app off a server, keeping its data",
+        "cli": "paasout remove shop --server apps-1"
+      },
+      {
+        "description": "Remove it with its databases, volumes and backups",
+        "cli": "paasout remove shop --server apps-1 --delete-data"
+      }
+    ],
+    "tool": "remove",
+    "fields": [
+      {
+        "name": "app",
+        "flag": "app",
+        "positional": true,
+        "type": "string",
+        "required": true,
+        "doc": "the app's name on the server (paasout servers inspect lists them)"
+      },
+      {
+        "name": "server",
+        "flag": "server",
+        "positional": false,
+        "type": "string",
+        "required": true,
+        "doc": "the server's name in your inventory"
+      },
+      {
+        "name": "delete_data",
+        "flag": "delete-data",
+        "positional": false,
+        "type": "bool",
+        "required": false,
+        "doc": "also delete the app's data: its databases, volumes and backup dumps (by default they stay, and the result says where)"
+      },
+      {
+        "name": "env_file",
+        "flag": "env-file",
+        "positional": false,
+        "type": "string",
+        "required": false,
+        "doc": "an env file with the runtime's settings, when the deploy used them (COOLIFY_URL, COOLIFY_API_TOKEN, DOKPLOY_URL, DOKPLOY_API_KEY); only PaaSOut and runtime settings are read"
+      },
+      {
+        "name": "yes",
+        "flag": "yes",
+        "positional": false,
+        "type": "bool",
+        "required": false,
+        "doc": "CLI only: confirm without a prompt (for scripts run by a person). Ignored over MCP, where a person approves with paasout approve --remove"
+      }
+    ]
+  },
+  {
+    "name": "savings",
+    "summary": "A short text to share what moving an app saved, from its plan's cost estimate",
+    "description": "Reads the plan file only. Says nothing about money when the plan doesn't know today's cost or the move saves nothing.",
+    "effect": "read",
+    "examples": [
+      {
+        "description": "After cutover",
+        "cli": "paasout savings paasout-plan-shop.json"
+      }
+    ],
+    "tool": "savings",
+    "fields": [
+      {
+        "name": "plan",
+        "flag": "plan",
+        "positional": true,
+        "type": "string",
+        "required": true,
+        "doc": "path to the plan file"
+      }
+    ]
+  },
+  {
+    "name": "schema",
+    "summary": "Show a command's input JSON Schema",
+    "effect": "read",
+    "tool": "schema",
+    "fields": [
+      {
+        "name": "command",
+        "flag": "command",
+        "positional": true,
+        "type": "string",
+        "required": true,
+        "doc": "a command name (e.g. plan, servers list) or MCP tool name (servers_list)"
+      }
+    ]
+  },
+  {
+    "name": "servers add",
+    "summary": "Register an existing server under a name (checks ssh works; changes nothing on it)",
+    "effect": "local",
+    "examples": [
+      {
+        "description": "Register a VPS",
+        "cli": "paasout servers add apps-1 --host root@203.0.113.10"
+      }
+    ],
+    "tool": "servers_add",
+    "fields": [
+      {
+        "name": "name",
+        "flag": "name",
+        "positional": true,
+        "type": "string",
+        "required": true,
+        "doc": "a short name for the server, used with --server"
+      },
+      {
+        "name": "host",
+        "flag": "host",
+        "positional": false,
+        "type": "string",
+        "required": true,
+        "doc": "user@address for ssh"
+      },
+      {
+        "name": "replace",
+        "flag": "replace",
+        "positional": false,
+        "type": "bool",
+        "required": false,
+        "doc": "re-point a server name you already have at a different host (plans and approvals for it must then be redone); over MCP a person runs it in a terminal"
+      }
+    ]
+  },
+  {
+    "name": "servers inspect",
+    "summary": "Inspect a server read-only: OS, RAM, disk, Docker, ports 80/443, security updates, password SSH, and the apps PaaSOut deployed there",
+    "effect": "read",
+    "tool": "servers_inspect",
+    "fields": [
+      {
+        "name": "name",
+        "flag": "name",
+        "positional": true,
+        "type": "string",
+        "required": true,
+        "doc": "the server's name in your inventory"
+      }
+    ]
+  },
+  {
+    "name": "servers list",
+    "summary": "List the servers PaaSOut knows (created by it, or used with --host) and the apps on each",
+    "effect": "read",
+    "tool": "servers_list",
+    "fields": null
+  },
+  {
+    "name": "servers remove",
+    "summary": "Forget a server (removes it from the inventory only; the machine and its apps are untouched)",
+    "effect": "local",
+    "tool": "servers_remove",
+    "fields": [
+      {
+        "name": "name",
+        "flag": "name",
+        "positional": true,
+        "type": "string",
+        "required": true,
+        "doc": "the server's name in your inventory"
+      }
+    ]
+  },
+  {
+    "name": "sources",
+    "summary": "List the inputs PaaSOut can read apps from (available and planned)",
+    "effect": "read",
+    "tool": "sources",
+    "fields": null
+  },
+  {
+    "name": "sources apps",
+    "summary": "List the apps in a PaaS account (read-only token), with the reference to analyze or plan each",
+    "effect": "read",
+    "examples": [
+      {
+        "description": "List App Platform apps",
+        "cli": "paasout sources apps do"
+      }
+    ],
+    "tool": "sources_apps",
+    "fields": [
+      {
+        "name": "source",
+        "flag": "source",
+        "positional": true,
+        "type": "string",
+        "required": true,
+        "doc": "an API source name or prefix, e.g. do, heroku, render, railway, fly, vercel"
+      }
+    ]
+  },
+  {
+    "name": "targets",
+    "summary": "List where apps can go: runtimes (what they run on) and server providers (new or existing servers)",
+    "effect": "read",
+    "tool": "targets",
+    "fields": null
+  },
+  {
+    "name": "verify",
+    "summary": "Check a deployed app: containers, the preview URL and health check over HTTPS, and whether each domain's DNS points at the server yet",
+    "description": "Use it before and after switching DNS. Reads only.",
+    "effect": "read",
+    "examples": [
+      {
+        "description": "Verify after apply",
+        "cli": "paasout verify shop --server apps-1"
+      }
+    ],
+    "tool": "verify",
+    "fields": [
+      {
+        "name": "app",
+        "flag": "app",
+        "positional": true,
+        "type": "string",
+        "required": true,
+        "doc": "the app's name on the server"
+      },
+      {
+        "name": "server",
+        "flag": "server",
+        "positional": false,
+        "type": "string",
+        "required": true,
+        "doc": "the server's name in your inventory"
+      }
+    ]
+  },
+  {
+    "name": "version",
+    "summary": "Show the PaaSOut version",
+    "effect": "read",
+    "tool": "version",
+    "fields": null
+  }
+]

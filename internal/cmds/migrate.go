@@ -21,7 +21,7 @@ import (
 )
 
 type analyzeIn struct {
-	Source      string   `json:"source" cli:"arg" jsonschema:"the app to read: an App Platform spec file (.do/app.yaml) or a repo directory containing one"`
+	Source      string   `json:"source" cli:"arg" jsonschema:"the app to read: a spec file or repo directory (.do/app.yaml, render.yaml, fly.toml, railway.json, app.json/Procfile, vercel.json, compose.yaml) or an API reference such as do:<app> or heroku:<app>; see paasout sources"`
 	Runtime     string   `json:"runtime,omitempty" jsonschema:"target runtime, to tailor the gotchas: compose (default), coolify, dokploy, kamal or dokku"`
 	EnvFile     string   `json:"env_file,omitempty" jsonschema:"path to a .env file with secret values; only its keys are read, to report which secrets are missing"`
 	Repo        string   `json:"repo,omitempty" jsonschema:"path to a local checkout of the app's code, for code-level gotcha checks"`
@@ -34,10 +34,10 @@ type targetFlags struct {
 	Runtime     string   `json:"runtime,omitempty" jsonschema:"what the app runs on afterwards: compose (default: plain Docker Compose + Caddy), coolify, dokploy, kamal or dokku; see paasout targets"`
 	Server      string   `json:"server,omitempty" jsonschema:"a server from your inventory (paasout servers list); with --new, the name for the new server; with --host, the name to save it under"`
 	Host        string   `json:"host,omitempty" jsonschema:"an existing server as user@address (ssh with your own keys)"`
-	New         bool     `json:"new,omitempty" jsonschema:"create a new server for the app (a DigitalOcean droplet; needs DIGITALOCEAN_TOKEN)"`
-	Provider    string   `json:"provider,omitempty" jsonschema:"provider for --new: digitalocean (default)"`
-	Region      string   `json:"region,omitempty" jsonschema:"region for --new, e.g. nyc1 (default: nearest to the app's current region)"`
-	Size        string   `json:"size,omitempty" jsonschema:"size slug for --new, e.g. s-2vcpu-4gb (default: smallest that fits)"`
+	New         bool     `json:"new,omitempty" jsonschema:"create a new server for the app at a cloud provider (DigitalOcean unless --provider says otherwise; needs that provider's token)"`
+	Provider    string   `json:"provider,omitempty" jsonschema:"provider for --new: digitalocean (default), hetzner, vultr, linode, lightsail or scaleway; see paasout targets"`
+	Region      string   `json:"region,omitempty" jsonschema:"region for --new in the provider's own naming, e.g. nyc1 on DigitalOcean (default: nearest to the app's current region)"`
+	Size        string   `json:"size,omitempty" jsonschema:"size for --new in the provider's own naming, e.g. s-2vcpu-4gb on DigitalOcean (default: the cheapest shared-CPU size that fits)"`
 	SSHKey      string   `json:"ssh_key,omitempty" jsonschema:"public key for --new (default ~/.ssh/id_ed25519.pub)"`
 	VPC         string   `json:"vpc,omitempty" jsonschema:"for --new: the provider's VPC/private network id to join (default: the app's own VPC, when the spec has one)"`
 	Name        string   `json:"name,omitempty" jsonschema:"the app's name on the server (default: its name on the platform)"`
@@ -51,7 +51,7 @@ type targetFlags struct {
 }
 
 type planIn struct {
-	Source string `json:"source" cli:"arg" jsonschema:"the app to move: an App Platform spec file or a repo directory containing .do/app.yaml"`
+	Source string `json:"source" cli:"arg" jsonschema:"the app to move: a spec file, a repo directory or an API reference such as do:<app> or heroku:<app>; see paasout sources"`
 	targetFlags
 	Out string `json:"out,omitempty" jsonschema:"where to write the plan file (default paasout-plan-<app>.json)"`
 }
@@ -75,7 +75,7 @@ type cutoverIn struct {
 }
 
 type exportIn struct {
-	Source  string   `json:"source" cli:"arg" jsonschema:"the app: an App Platform spec file or a repo directory containing .do/app.yaml"`
+	Source  string   `json:"source" cli:"arg" jsonschema:"the app: a spec file, a repo directory or an API reference such as do:<app> or heroku:<app>; see paasout sources"`
 	Runtime string   `json:"runtime,omitempty" jsonschema:"runtime to generate files for: compose (default), coolify, dokploy, kamal or dokku"`
 	Out     string   `json:"out,omitempty" jsonschema:"directory to write into (default ./paasout-<app>)"`
 	Name    string   `json:"name,omitempty" jsonschema:"the app's name on the server"`
