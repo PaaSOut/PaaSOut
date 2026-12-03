@@ -327,6 +327,7 @@ func checkVPC(in Input) []Finding {
 var paasAPIKeys = map[string]string{
 	"DO_API_TOKEN": "DigitalOcean", "DIGITALOCEAN_TOKEN": "DigitalOcean", "DIGITALOCEAN_ACCESS_TOKEN": "DigitalOcean", "DO_APP_ID": "DigitalOcean",
 	"HEROKU_API_KEY": "Heroku", "RENDER_API_KEY": "Render", "RAILWAY_TOKEN": "Railway", "FLY_API_TOKEN": "Fly.io", "VERCEL_TOKEN": "Vercel",
+	"NETLIFY_AUTH_TOKEN": "Netlify",
 }
 
 func checkPaaSAPI(in Input) []Finding {
@@ -486,6 +487,11 @@ func join(m map[string]bool) string {
 // grepRepo returns the first file (relative) under dir whose content matches re, skipping
 // vendored and generated directories. It reads at most a few thousand files.
 func grepRepo(dir string, re *regexp.Regexp) string {
+	return grepFiles(dir, re, ".php", ".js", ".ts", ".py", ".rb", ".go", ".conf")
+}
+
+// grepFiles returns the first file (relative to dir) with one of exts that matches re.
+func grepFiles(dir string, re *regexp.Regexp, exts ...string) string {
 	found, n := "", 0
 	skip := map[string]bool{".git": true, "node_modules": true, "vendor": true, "storage": true, "dist": true, "build": true}
 	_ = filepath.WalkDir(dir, func(p string, d os.DirEntry, err error) error {
@@ -501,8 +507,7 @@ func grepRepo(dir string, re *regexp.Regexp) string {
 		if n++; n > 5000 {
 			return filepath.SkipAll
 		}
-		ext := filepath.Ext(p)
-		if ext != ".php" && ext != ".js" && ext != ".ts" && ext != ".py" && ext != ".rb" && ext != ".go" && ext != ".conf" {
+		if !slices.Contains(exts, filepath.Ext(p)) {
 			return nil
 		}
 		data, err := os.ReadFile(p)

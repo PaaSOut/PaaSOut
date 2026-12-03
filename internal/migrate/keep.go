@@ -97,6 +97,8 @@ func PlatformTitle(kind string) string {
 		return "Fly.io"
 	case "vercel":
 		return "Vercel"
+	case "netlify":
+		return "Netlify"
 	case "docker-compose":
 		return "the old host"
 	}

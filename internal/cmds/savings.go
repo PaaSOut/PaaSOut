@@ -16,7 +16,7 @@ type savingsIn struct {
 // platformNames are the PaaS names in a share text, by source kind.
 var platformNames = map[string]string{
 	"digitalocean-app-platform": "App Platform", "heroku": "Heroku", "render": "Render",
-	"railway": "Railway", "fly-io": "Fly.io", "vercel": "Vercel",
+	"railway": "Railway", "fly-io": "Fly.io", "vercel": "Vercel", "netlify": "Netlify",
 }
 
 func init() {
