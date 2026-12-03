@@ -1,6 +1,5 @@
-# The app `paasout ui --demo` shows (testdata/digitalocean/acme-parts.yaml, renamed): a web
-# service, a ledger API, a worker, a static docs site under /docs, two managed databases and a
-# managed Redis, and uploads on Spaces behind its CDN.
+# The app `paasout ui --demo` shows: a typical small App Platform app (a web service, a queue
+# worker, a scheduler, managed Postgres, uploads on Spaces), the site's own example.
 name: acme-shop
 region: nyc
 envs:
@@ -9,46 +8,31 @@ envs:
   - { key: SPACES_SECRET, type: SECRET, scope: RUN_TIME }
   - { key: SPACES_BUCKET, value: acme-uploads }
   - { key: SPACES_ENDPOINT, value: 'https://nyc3.digitaloceanspaces.com' }
-  - { key: ASSET_URL, value: 'https://acme-uploads.nyc3.cdn.digitaloceanspaces.com' }
 services:
   - name: web
-    image: { registry_type: DOCKER_HUB, registry: acme, repository: web, tag: '1.4' }
+    image: { registry_type: DOCKER_HUB, registry: acme, repository: shop, tag: '2.3' }
     http_port: 8080
-    instance_size_slug: apps-s-1vcpu-1gb
+    instance_size_slug: apps-s-1vcpu-1gb-fixed
+    health_check: { http_path: /healthz }
     routes:
       - path: /
     envs:
       - { key: DATABASE_URL, scope: RUN_TIME, value: '${db.DATABASE_URL}' }
-      - { key: REPORTS_URL, scope: RUN_TIME, value: '${reports.DATABASE_URL}' }
-      - { key: REDIS_URL, scope: RUN_TIME, value: '${cache.REDIS_URL}' }
-      - { key: LEDGER_URL, scope: RUN_TIME, value: '${ledger.PRIVATE_URL}' }
-      - { key: DOCS_URL, scope: RUN_TIME, value: '${docs.PUBLIC_URL}' }
-  - name: ledger
-    image: { registry_type: DOCKER_HUB, registry: acme, repository: ledger, tag: '2.0' }
-    http_port: 3000
-    instance_size_slug: apps-s-1vcpu-2gb
-    routes:
-      - path: /ledger
-    envs:
-      - { key: DATABASE_URL, scope: RUN_TIME, value: '${db.DATABASE_URL}' }
 workers:
   - name: queue
-    image: { registry_type: DOCKER_HUB, registry: acme, repository: web, tag: '1.4' }
+    image: { registry_type: DOCKER_HUB, registry: acme, repository: shop, tag: '2.3' }
     instance_size_slug: apps-s-1vcpu-0.5gb
     run_command: bin/queue
     envs:
       - { key: DATABASE_URL, scope: RUN_TIME, value: '${db.DATABASE_URL}' }
-static_sites:
-  - name: docs
-    github: { repo: acme/docs, branch: main }
-    build_command: npm ci && npm run build
-    output_dir: public
-    routes:
-      - path: /docs
+  - name: scheduler
+    image: { registry_type: DOCKER_HUB, registry: acme, repository: shop, tag: '2.3' }
+    instance_size_slug: apps-s-1vcpu-0.5gb
+    run_command: bin/scheduler
+    envs:
+      - { key: DATABASE_URL, scope: RUN_TIME, value: '${db.DATABASE_URL}' }
 databases:
   - { name: db, engine: PG, version: '16', production: true, cluster_name: acme-pg, db_name: shop, db_user: shop }
-  - { name: reports, engine: MYSQL, version: '8', production: true, cluster_name: acme-mysql, db_name: reports, db_user: reports }
-  - { name: cache, engine: REDIS, version: '7', production: true, cluster_name: acme-redis }
 domains:
   - { domain: shop.acme.example, type: PRIMARY }
   - { domain: acme-shop-x1y2z.ondigitalocean.app, type: DEFAULT }

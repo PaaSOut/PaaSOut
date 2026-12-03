@@ -17,10 +17,12 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
+	"html"
 	"io"
 	iofs "io/fs"
 	"net"
 	"net/http"
+	"net/url"
 	"os"
 	"path"
 	"reflect"
@@ -57,8 +59,9 @@ type Server struct {
 	srv      *http.Server
 	demo     *demo
 
-	mu    sync.Mutex
-	plans map[string]bool // plan files this session wrote, the only ones the page may download
+	mu        sync.Mutex
+	plans     map[string]bool // plan files this session wrote, the only ones the page may download
+	closeOnce sync.Once
 }
 
 // New listens on 127.0.0.1 and prepares the server; Serve runs it.
@@ -72,7 +75,7 @@ func New(opts Options) (*Server, error) {
 		host: "127.0.0.1:" + strconv.Itoa(port), cookie: "paasout_ui_" + strconv.Itoa(port)}
 	s.origin = "http://" + s.host
 	if opts.Demo {
-		if s.demo, err = newDemo(s); err != nil {
+		if s.demo, err = newDemo(); err != nil {
 			ln.Close()
 			return nil, err
 		}
@@ -93,13 +96,23 @@ func (s *Server) Serve(ctx context.Context) error {
 		s.hub.close()
 		_ = s.srv.Shutdown(sctx)
 	}()
-	if err := s.srv.Serve(s.ln); err != nil && err != http.ErrServerClosed {
+	err := s.srv.Serve(s.ln)
+	s.Close()
+	if err != nil && err != http.ErrServerClosed {
 		return err
 	}
-	if s.demo != nil {
-		s.demo.cleanup()
-	}
 	return nil
+}
+
+// Close stops listening and removes the demo's temporary files (Serve calls it on the way out).
+func (s *Server) Close() {
+	s.closeOnce.Do(func() {
+		s.hub.close()
+		_ = s.ln.Close()
+		if s.demo != nil {
+			s.demo.cleanup()
+		}
+	})
 }
 
 func randomToken() string {
@@ -119,6 +132,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /api/env-file", s.writeEnvFile)
 	mux.HandleFunc("GET /api/plan-file", s.downloadPlan)
 	mux.HandleFunc("GET /api/demo/state", s.demoState)
+	mux.HandleFunc("GET /demo-frame/{screen}", s.demoFrame)
 	mux.HandleFunc("POST /api/run/{command}", s.run)
 	sub, _ := iofs.Sub(static, "static")
 	files := http.FileServerFS(sub)
@@ -145,10 +159,15 @@ func (s *Server) guard(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		h := w.Header()
 		h.Set("X-Content-Type-Options", "nosniff")
-		h.Set("X-Frame-Options", "DENY")
+		// Never framed, except by the demo's own phone-width frame (/demo-frame/), same origin.
+		frames, xfo := "'none'", "DENY"
+		if s.demo != nil {
+			frames, xfo = "'self'", "SAMEORIGIN"
+		}
+		h.Set("X-Frame-Options", xfo)
 		h.Set("Referrer-Policy", "same-origin")
 		h.Set("Cache-Control", "no-store")
-		h.Set("Content-Security-Policy", "default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'")
+		h.Set("Content-Security-Policy", "default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self'; connect-src 'self'; frame-ancestors "+frames+"; base-uri 'none'; form-action 'none'")
 		if r.Host != s.host {
 			http.Error(w, "wrong host: open the address paasout ui printed", http.StatusMisdirectedRequest)
 			return
@@ -325,6 +344,24 @@ func (s *Server) demoState(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, st)
+}
+
+// demoFrame shows a demo screen in a 390 px wide frame, as on a phone (for screenshots: a
+// desktop browser window can't be made that narrow).
+func (s *Server) demoFrame(w http.ResponseWriter, r *http.Request) {
+	if s.demo == nil {
+		http.NotFound(w, r)
+		return
+	}
+	theme := r.URL.Query().Get("theme")
+	if theme != "dark" {
+		theme = "light"
+	}
+	bg := map[string]string{"light": "#faf9f5", "dark": "#121310"}[theme]
+	src := "/demo/" + url.PathEscape(r.PathValue("screen")) + "?theme=" + theme
+	w.Header().Set("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; frame-src 'self'; frame-ancestors 'none'")
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	fmt.Fprintf(w, `<!DOCTYPE html><html><head><meta charset="utf-8"><title>paasout ui, 390 px</title><style>html,body{margin:0;background:%s}iframe{display:block;border:0;width:390px;height:844px}</style></head><body><iframe src="%s" title="paasout ui"></iframe></body></html>`, bg, html.EscapeString(src))
 }
 
 func writeJSON(w http.ResponseWriter, status int, v any) {
