@@ -90,6 +90,24 @@ func (s *Savings) Text() string {
 		s.Current.MonthlyUSD, s.Current.Basis, partial, s.NewMonthlyUSD, s.NewBasis, s.AnnualUSD, pct)
 }
 
+// Line is the saving in a few words, e.g. "acme-shop: $40 → $25/mo, about $180/yr saved (38%)";
+// "" unless there is one.
+func (s *Savings) Line(app string) string {
+	if s == nil || s.Current == nil || s.MonthlyUSD <= 0 {
+		return ""
+	}
+	return fmt.Sprintf("%s: %s → %s/mo, about $%.0f/yr saved (%.0f%%)", app, USD(s.Current.MonthlyUSD), USD(s.NewMonthlyUSD),
+		s.AnnualUSD, 100*s.MonthlyUSD/s.Current.MonthlyUSD)
+}
+
+// USD shows a dollar amount, whole dollars without cents.
+func USD(v float64) string {
+	if v == float64(int64(v)) {
+		return fmt.Sprintf("$%d", int64(v))
+	}
+	return fmt.Sprintf("$%.2f", v)
+}
+
 // DOBaseURL overrides the DigitalOcean API endpoint (tests).
 var DOBaseURL = "https://api.digitalocean.com"
 
