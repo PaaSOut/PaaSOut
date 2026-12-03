@@ -917,6 +917,49 @@
     "fields": null
   },
   {
+    "name": "ui",
+    "summary": "Move an app in your browser: a local page for analyze, plan, your approval, apply, preview and cutover",
+    "description": "Serves a page on 127.0.0.1 only, opens your browser at it with a one-time session token, and runs until you stop it (Ctrl-C). Every button runs the same commands as the CLI, so nothing in it is new engine logic. Because the person at the browser approves plans there (recorded exactly as `paasout approve` records them), it's CLI only, like approve and migrate: an agent can't start it.",
+    "effect": "approve",
+    "examples": [
+      {
+        "description": "Open the UI in your browser",
+        "cli": "paasout ui"
+      },
+      {
+        "description": "Try every screen with example data (changes nothing)",
+        "cli": "paasout ui --demo"
+      }
+    ],
+    "cli_only": true,
+    "fields": [
+      {
+        "name": "port",
+        "flag": "port",
+        "positional": false,
+        "type": "int",
+        "required": false,
+        "doc": "port to listen on, on 127.0.0.1 only (default: a random free port)"
+      },
+      {
+        "name": "no_open",
+        "flag": "no-open",
+        "positional": false,
+        "type": "bool",
+        "required": false,
+        "doc": "print the address without opening a browser"
+      },
+      {
+        "name": "demo",
+        "flag": "demo",
+        "positional": false,
+        "type": "bool",
+        "required": false,
+        "doc": "show every screen with made-up example data, labelled DEMO; nothing runs and nothing changes"
+      }
+    ]
+  },
+  {
     "name": "verify",
     "summary": "Check a deployed app: containers, the preview URL and health check over HTTPS, and whether each domain's DNS points at the server yet",
     "description": "Use it before and after switching DNS. Reads only.",

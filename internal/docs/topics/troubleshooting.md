@@ -70,6 +70,7 @@ them, then plan again.
 | `NEEDS_APPROVAL` | The command changes a server and no person approved it | A person runs the `approve` command the hint shows, in a terminal. Then run the command again |
 | `NEEDS_TERMINAL` | `approve` ran where nobody can answer | Run it in a terminal, or pass `--yes` if you are the person approving |
 | `DECLINED` | You answered no | Nothing changed. Run the command again when you're ready |
+| `PORT_IN_USE` | `paasout ui --port N` couldn't listen on 127.0.0.1:N | Choose another `--port`, or leave it out for a random free one |
 
 ## Applying
 
