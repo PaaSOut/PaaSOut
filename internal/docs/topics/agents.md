@@ -53,7 +53,8 @@ plugin or `claude mcp add`, not both.
 
 - `approve` is never an MCP tool. An agent can't approve, and `--yes` is ignored over MCP.
   Neither is `migrate` (a person's guided run that includes the approval): an agent calls
-  `analyze`, `plan`, `apply` and `verify` one by one.
+  `analyze`, `plan`, `apply` and `verify` one by one. Nor is `ui`, the browser UI, which can
+  approve too: a person may approve your plan there instead of with `paasout approve`.
 - If `apply`, `cutover` or `remove` returns [NEEDS_APPROVAL](/docs/troubleshooting/#needs-approval), show the person the plan summary and
   the `approve` command from the hint. When they've run it, call the tool again.
 - A plan has a `plan_id`, a hash of its inputs. `apply` recomputes it and refuses with PLAN_STALE

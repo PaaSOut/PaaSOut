@@ -18,6 +18,13 @@ First public release.
   asks a person to approve that plan (or `--yes`), applies it and verifies the preview, stopping
   at blockers and naming any missing secret. It never cuts over, and it's CLI only, like
   `approve`.
+- **Browser UI:** `paasout ui` runs the move as a local page on 127.0.0.1 (source, analyze,
+  target, secrets, plan, approve, deploy with a live log, preview, cutover, and a read-only list
+  of your servers' apps). Every button runs the same command as the CLI; its Approve step records
+  the same approval as `paasout approve`, so like `approve` it's CLI only. A session token from
+  the printed address, Host and Origin checks guard it; secret values go only into a new 0600
+  env file and never back to the page. Fonts and scripts are built in, so it works offline.
+  `paasout ui --demo` shows every screen with an example app, planned by the real plan code.
 - **Plans:** every change in a plan file with a content-hash id; apply recomputes it and refuses
   a stale plan; creating, paid and destructive steps need a person's approval.
 - **Gotchas:** what the platform did silently (release commands, workers and cron, secrets,

@@ -14,7 +14,7 @@ import (
 var wantTopics = []string{
 	"agents", "approvals", "backups", "cutover", "databases", "deploy-on-push", "getting-started",
 	"gotchas", "install", "keep-and-skip", "remove", "runtimes", "secrets", "server-layout",
-	"servers", "sources", "troubleshooting", "volumes", "writing-an-adapter",
+	"servers", "sources", "troubleshooting", "ui", "volumes", "writing-an-adapter",
 }
 
 func TestTopics(t *testing.T) {

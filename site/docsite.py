@@ -18,14 +18,14 @@ REPO = "https://github.com/hillelcoren/paasout"
 
 # Sidebar order. "commands" is the generated reference; topics not listed here go under Reference.
 GROUPS = [
-    ("Start", ["install", "getting-started", "troubleshooting"]),
+    ("Start", ["install", "getting-started", "ui", "troubleshooting"]),
     ("Moving an app", ["sources", "servers", "runtimes", "keep-and-skip", "databases", "volumes", "cutover"]),
     ("On the server", ["backups", "deploy-on-push", "server-layout", "remove"]),
     ("Safety", ["approvals", "secrets", "gotchas"]),
     ("Reference", ["commands", "agents", "writing-an-adapter"]),
 ]
 LABELS = {
-    "install": "Install", "getting-started": "Getting started", "troubleshooting": "Troubleshooting",
+    "install": "Install", "getting-started": "Getting started", "ui": "The browser UI", "troubleshooting": "Troubleshooting",
     "sources": "Sources", "servers": "Servers and providers", "runtimes": "Runtimes",
     "keep-and-skip": "Move only part of an app", "databases": "Databases", "volumes": "Persistent volumes",
     "cutover": "Cutover and rollback", "backups": "Backups", "deploy-on-push": "Deploy on push",
@@ -36,6 +36,7 @@ LABELS = {
 BLURBS = {
     "install": "One command on macOS or Linux: the install script, Homebrew or go install.",
     "getting-started": "Move one app from start to finish: analyze, plan, approve, apply, verify, cut over.",
+    "ui": "The same steps in your browser, on this machine only: paasout ui.",
     "troubleshooting": "Every error code, what it means and what to do next.",
     "sources": "Heroku, Render, Railway, Fly.io, Vercel, Netlify, App Platform or Compose: how PaaSOut reads the app, and the tokens.",
     "servers": "Create a server at a cloud provider or use your own. Many apps per server.",

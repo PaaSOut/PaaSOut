@@ -16,6 +16,7 @@ each command's effect.
 | `cutover` | destructive | yes, its own (`--cutover`) |
 | `remove` | destructive | yes, its own (`--remove`) |
 | `migrate` | approve (CLI only: analyze, plan, your approval, apply, verify) | asks you, or `--yes` |
+| `ui` | approve (CLI only: the browser UI, whose Approve step is your approval) | you click Approve |
 
 ## Plans and how to approve them
 
@@ -28,6 +29,8 @@ Approve it in one of these ways:
 - `paasout approve plan.json` (a person, in a terminal; shows the plan, asks, and records the
   approval in `~/.paasout/approvals`),
 - answering yes when `paasout apply` or `paasout migrate` asks in a terminal,
+- the Approve step of `paasout ui` (the same approval, from the page the terminal signed in;
+  `paasout docs ui`),
 - `paasout apply plan.json --yes` (a person scripting it, e.g. CI),
 - `paasout mcp --approve=auto` (explicit opt-in: the agent may apply without asking).
 

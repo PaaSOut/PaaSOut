@@ -29,6 +29,9 @@ Or in one guided run: `paasout migrate do:acme-shop --new --server apps-1 --env-
 analyzes, plans, asks you to approve the plan, applies it and verifies the preview. It stops at
 anything that needs you, and leaves the cutover to you.
 
+Prefer a browser? `paasout ui` opens the same steps as a local page on your machine
+(`paasout docs ui`); `paasout ui --demo` shows every screen with example data.
+
 ## Why it's safe to try
 
 - **Runs on your machine.** Tokens and secret values never leave it, except to go to your server.
