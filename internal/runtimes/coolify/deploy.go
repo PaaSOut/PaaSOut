@@ -166,7 +166,7 @@ fi
 set -a; . "$f"; set +a
 command -v curl >/dev/null || { apt-get update -qq && apt-get install -y -qq curl; } </dev/null
 curl -fsSL %[4]s -o /tmp/paasout-coolify-install.sh
-bash /tmp/paasout-coolify-install.sh </dev/null 2>&1 | sed -u "s/$ROOT_USER_PASSWORD/[redacted]/g"
+bash /tmp/paasout-coolify-install.sh </dev/null 2>&1 | sed "s/$ROOT_USER_PASSWORD/[redacted]/g"
 rm -f /tmp/paasout-coolify-install.sh
 [ -d /data/coolify/source ]
 `, Dir, AdminPath, selfhosted.Shq(email), selfhosted.Shq(InstallURL))
