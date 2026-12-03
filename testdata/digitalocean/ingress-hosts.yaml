@@ -1,0 +1,38 @@
+# Host-based ingress, a worker calling a service privately, APP_DOMAIN with no custom domain on
+# the preview, a build-time database binding, a scheduled job in a non-UTC time zone, and a
+# private registry image.
+name: portal
+region: fra
+services:
+  - name: web
+    git: { repo_clone_url: 'https://example.com/acme/portal.git', branch: main }
+    dockerfile_path: Dockerfile
+    http_port: 3000
+    envs:
+      - { key: SESSION_DOMAIN, value: '${APP_DOMAIN}' }
+      - { key: DATABASE_URL, scope: RUN_AND_BUILD_TIME, value: '${db.DATABASE_URL}' }
+  - name: admin
+    image: { registry_type: DOCR, registry: acme, repository: admin, tag: '1.2' }
+    http_port: 8000
+workers:
+  - name: mailer
+    git: { repo_clone_url: 'https://example.com/acme/portal.git', branch: main }
+    dockerfile_path: Dockerfile
+    run_command: node mailer.js
+    envs:
+      - { key: API_URL, value: '${web.PRIVATE_URL}' }
+jobs:
+  - name: digest
+    kind: SCHEDULED
+    schedule: { cron: '0 8 * * 1', time_zone: Europe/Berlin }
+    git: { repo_clone_url: 'https://example.com/acme/portal.git', branch: main }
+    dockerfile_path: Dockerfile
+    run_command: node digest.js
+databases:
+  - { name: db, engine: MYSQL, production: false }
+ingress:
+  rules:
+    - match: { authority: { exact: admin.portal.example }, path: { prefix: / } }
+      component: { name: admin }
+    - match: { path: { prefix: / } }
+      component: { name: web }

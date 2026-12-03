@@ -16,6 +16,8 @@ type Context struct {
 	App *model.App
 	// AppURL is the app's public base URL on the target (primary domain, or a preview URL).
 	AppURL string
+	// AppDomain is AppURL's hostname (set separately: AppURL may be a placeholder).
+	AppDomain string
 	// Hostname returns the private hostname of a component on the target network.
 	Hostname func(component string) string
 	// Database returns connection facts for a database binding name, ok=false if the target
@@ -58,7 +60,10 @@ func Resolve(ctx Context, name string) (string, bool) {
 	case "APP_URL":
 		return ctx.AppURL, ctx.AppURL != ""
 	case "APP_DOMAIN":
-		d := strings.TrimPrefix(strings.TrimPrefix(ctx.AppURL, "https://"), "http://")
+		d := ctx.AppDomain
+		if d == "" {
+			d = strings.TrimPrefix(strings.TrimPrefix(ctx.AppURL, "https://"), "http://")
+		}
 		return d, d != ""
 	}
 	obj, field, ok := strings.Cut(name, ".")
@@ -129,6 +134,21 @@ func Known(app *model.App, name string) bool {
 	}
 	for _, d := range app.Databases {
 		if d.Name == obj {
+			return true
+		}
+	}
+	return false
+}
+
+// FromManagedDB reports whether the name binds to a managed database that stays attached: its
+// value can't be computed on the server and must come from the env file.
+func FromManagedDB(app *model.App, name string) bool {
+	obj, _, ok := strings.Cut(name, ".")
+	if !ok {
+		return false
+	}
+	for _, d := range app.Databases {
+		if d.Name == obj && d.Managed {
 			return true
 		}
 	}

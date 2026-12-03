@@ -113,6 +113,15 @@ $P plan "$WORK/shop.yaml" --server e2e --env-file "$WORK/app.env" -o "$WORK/shop
 $P apply "$WORK/shop-plan2.json" --yes > /dev/null || fail "redeploy"
 [ "$(S 'wc -l < /opt/paasout/apps/e2e-shop/releases.log')" -eq 2 ] || fail "expected two releases"
 
+step "a failing pre-deploy job leaves the running release alone"
+before=$(S 'grep PAASOUT_TAG= /opt/paasout/apps/e2e-shop/.env')
+sed "s/echo migrated/echo boom; exit 1/" "$WORK/shop.yaml" > "$WORK/shop-broken.yaml"
+$P plan "$WORK/shop-broken.yaml" --server e2e --env-file "$WORK/app.env" -o "$WORK/broken-plan.json" > /dev/null
+if $P apply "$WORK/broken-plan.json" --yes > "$WORK/broken.out" 2>&1; then fail "a failing migration must fail the deploy"; fi
+grep -q "pre-deploy job migrate failed" "$WORK/broken.out" || { cat "$WORK/broken.out"; fail "unclear failure message"; }
+[ "$(S 'grep PAASOUT_TAG= /opt/paasout/apps/e2e-shop/.env')" = "$before" ] || fail "the failed release was promoted"
+S 'docker exec paasout-edge-caddy-1 wget -qO- http://e2e-shop-web:8080/' | grep -q "hello" || fail "the app went down"
+
 step "inventory"
 $P servers list
 printf '\nE2E PASSED\n'

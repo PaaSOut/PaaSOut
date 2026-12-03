@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"net"
 	"os"
+	"regexp"
 	"strings"
 	"time"
 
@@ -34,6 +35,7 @@ type Inputs struct {
 	Region   string `json:"region,omitempty"`
 	Size     string `json:"size,omitempty"`
 	SSHKey   string `json:"ssh_key,omitempty"` // public key path for a new server
+	VPC      string `json:"vpc,omitempty"`     // for New: the provider's private network id
 	EnvFile  string `json:"env_file,omitempty"`
 	Repo     string `json:"repo,omitempty"`
 }
@@ -49,6 +51,7 @@ type Target struct {
 	Size       string  `json:"size,omitempty"`
 	MemoryMB   int     `json:"memory_mb,omitempty"`
 	MonthlyUSD float64 `json:"monthly_usd,omitempty"` // new servers only
+	VPC        string  `json:"vpc,omitempty"`
 }
 
 // Action is one step apply will take.
@@ -176,9 +179,12 @@ func resolveTarget(ctx context.Context, p *Plan, app *model.App, b *runtimes.Bun
 		existing, _ = state.FindServerByHost(in.Host)
 	}
 	switch {
-	case in.New && existing != nil && existing.CreatedBy == "paasout" && existing.Provider == in.Provider:
-		// Re-planning an interrupted apply: the droplet is reused, so plan it the same way.
-		return planNewServer(ctx, p, app, r, progress)
+	case in.New && existing != nil && existing.CreatedBy == "paasout":
+		// PaaSOut already created it (e.g. an earlier apply): plan it as the existing server it
+		// is, so every check (other apps, capacity, clashes) runs against what's really there.
+		p.Inputs.New = false
+		p.Target = Target{Server: existing.Name, Host: existing.Host, Address: existing.Address, Provider: existing.Provider,
+			Region: existing.Region, Size: existing.Size, MemoryMB: existing.MemoryMB}
 	case in.New && existing != nil:
 		return commands.Errorf("SERVER_EXISTS", commands.ExitUsage,
 			"drop --new to add the app to it, or choose another --server name",
@@ -262,12 +268,16 @@ func planNewServer(ctx context.Context, p *Plan, app *model.App, r *Report, prog
 	if err != nil {
 		return commands.Errorf("NO_SSH_KEY", commands.ExitUsage, "create one with `ssh-keygen -t ed25519` or pass --ssh-key path/to/key.pub", "%v", err)
 	}
-	p.Target = Target{Server: name, New: true, Provider: "digitalocean", Region: region, Size: size.Slug, MemoryMB: size.MemoryMB, MonthlyUSD: size.PriceMonthly}
+	vpc := in.VPC
+	if vpc == "" && uuidRe.MatchString(app.Extra["vpc"]) && in.Region == "" {
+		vpc = app.Extra["vpc"] // join the app's VPC so private database hosts keep working
+	}
+	p.Target = Target{Server: name, New: true, Provider: "digitalocean", Region: region, Size: size.Slug, MemoryMB: size.MemoryMB, MonthlyUSD: size.PriceMonthly, VPC: vpc}
 	p.Actions = append(p.Actions,
 		Action{ID: "ssh-key", Effect: commands.EffectCreate, Title: "Make sure your SSH key is on your DigitalOcean account", Detail: keyPath + " (added only if it isn't there)"},
 		Action{ID: "create-server", Effect: commands.EffectCostsMoney,
 			Title:  fmt.Sprintf("Create droplet %s: %s in %s, $%.2f/month", name, size.Slug, region, size.PriceMonthly),
-			Detail: fmt.Sprintf("Ubuntu 24.04, %d MB RAM, %d vCPU, %d GB disk. First boot installs Docker, a firewall (ssh, 80, 443) and 2 GB swap. Reuses a PaaSOut droplet named %s if one exists.", size.MemoryMB, size.VCPUs, size.DiskGB, name)},
+			Detail: fmt.Sprintf("Ubuntu 24.04, %d MB RAM, %d vCPU, %d GB disk. First boot installs Docker, a firewall (ssh, 80, 443) and 2 GB swap. Reuses a PaaSOut droplet named %s if one exists.%s", size.MemoryMB, size.VCPUs, size.DiskGB, name, vpcNote(vpc))},
 		Action{ID: "edge", Effect: commands.EffectCreate, Title: "Set up the server's shared edge: Caddy on ports 80/443 with automatic HTTPS", Detail: "Once per server; every app added later shares it."},
 	)
 	p.Capacity = &Capacity{ServerMB: size.MemoryMB, ThisAppMB: app.TotalMemoryMB(), OverheadMB: ServerOverheadMB}
@@ -297,9 +307,13 @@ func planExistingServer(ctx context.Context, p *Plan, app *model.App, b *runtime
 	}
 	if !facts.Edge {
 		for port, proc := range map[string]string{"80": facts.Port80, "443": facts.Port443} {
-			if proc != "" && proc != "docker-proxy" {
+			if proc != "" { // no PaaSOut edge here, so whatever listens (even a container) isn't ours
+				what := proc
+				if proc == "docker-proxy" {
+					what = "A Docker container (e.g. Traefik, nginx-proxy or another platform)"
+				}
 				p.Gotchas = append([]gotchas.Finding{{Rule: "port-in-use", Severity: gotchas.Blocker, Title: "Port " + port + " is taken",
-					Detail: fmt.Sprintf("%s already listens on port %s, where the server's edge (Caddy) must listen.", proc, port),
+					Detail: fmt.Sprintf("%s already listens on port %s, where the server's edge (Caddy) must listen.", what, port),
 					Fix:    "Stop it (and move its sites behind PaaSOut's Caddy), or use another server."}}, p.Gotchas...)
 			}
 		}
@@ -371,6 +385,15 @@ func missingTools(f *ssh.Facts) []string {
 		}
 	}
 	return out
+}
+
+var uuidRe = regexp.MustCompile(`^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$`)
+
+func vpcNote(vpc string) string {
+	if vpc == "" {
+		return ""
+	}
+	return " Joins VPC " + vpc + "."
 }
 
 // hostAddress is the address part of user@address.

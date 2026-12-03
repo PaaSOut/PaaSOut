@@ -125,8 +125,18 @@ func (Runtime) Generate(app *model.App, opts runtimes.Options) (*runtimes.Bundle
 		App: name, Runtime: "compose", MemoryMB: app.TotalMemoryMB(), Source: app.Source.Kind,
 		Version: version.Version,
 	}
+	seenDomain := map[string]bool{}
 	for _, d := range app.Domains {
+		seenDomain[d.Name] = true
 		b.Manifest.Domains = append(b.Manifest.Domains, d.Name)
+	}
+	for _, c := range app.Components {
+		for _, r := range c.Routes {
+			if r.Domain != "" && !seenDomain[r.Domain] {
+				seenDomain[r.Domain] = true
+				b.Manifest.Domains = append(b.Manifest.Domains, r.Domain)
+			}
+		}
 	}
 	for _, c := range app.Components {
 		b.Manifest.Components = append(b.Manifest.Components, c.Name)
@@ -216,11 +226,18 @@ func (g *gen) planDatabases() {
 	}
 }
 
+func (g *gen) appDomain() string {
+	if g.appURL == "${PAASOUT_PREVIEW_URL}" {
+		return "${PAASOUT_PREVIEW_DOMAIN}"
+	}
+	return strings.TrimPrefix(g.appURL, "https://")
+}
+
 func (g *gen) hostname(component string) string { return g.name + "-" + Slug(component) }
 
 func (g *gen) bindCtx() bindings.Context {
 	return bindings.Context{
-		App: g.app, AppURL: g.appURL, Hostname: g.hostname,
+		App: g.app, AppURL: g.appURL, AppDomain: g.appDomain(), Hostname: g.hostname,
 		Database: func(name string) (bindings.DB, bool) {
 			svc, ok := g.dbSvc[name]
 			if !ok {
@@ -377,12 +394,16 @@ func (g *gen) composeFile() ([]byte, error) {
 				setEnv(e.Key, v)
 			} // unresolved: comes from secrets.env (env_file)
 		}
+		// Every component answers to <app>-<component> on the app's own network, so
+		// ${x.PRIVATE_URL} works from workers and jobs too; web services also join the edge's network.
+		alias := map[string]any{"aliases": []string{g.hostname(c.Name)}}
+		s.Networks = map[string]any{"default": alias}
 		switch c.Kind {
 		case model.KindService:
 			if !hasEnvKey(env, "PORT") {
 				setEnv("PORT", strconv.Itoa(c.HTTPPort))
 			}
-			s.Networks = map[string]any{"default": nil, Network: map[string]any{"aliases": []string{g.hostname(c.Name)}}}
+			s.Networks[Network] = alias
 			if c.Instances > 1 {
 				s.Deploy = map[string]any{"replicas": c.Instances}
 			}
@@ -458,6 +479,7 @@ func (g *gen) dbService(d model.Database, svc string) (service, string) {
 // ---- Caddyfile ----
 
 type route struct {
+	domain   string // "" for every host; else only this host (ingress authority rules)
 	path     string
 	strip    bool
 	upstream string // host:port, or "" for a static site
@@ -484,7 +506,7 @@ func (g *gen) routes() []route {
 			rs = []model.Route{{Path: "/"}} // no routes anywhere: the first HTTP component is the site
 		}
 		for _, r := range rs {
-			rt := route{path: strings.TrimSuffix(r.Path, "/"), strip: !r.PreservePathPrefix, comp: c}
+			rt := route{domain: r.Domain, path: strings.TrimSuffix(r.Path, "/"), strip: !r.PreservePathPrefix, comp: c}
 			if c.Kind == model.KindStaticSite {
 				rt.root = AppDir(g.name) + "/sites/" + Slug(c.Name)
 			} else {
@@ -498,57 +520,115 @@ func (g *gen) routes() []route {
 }
 
 func (g *gen) caddyfile() string {
-	var hosts []string
-	for _, d := range g.app.Domains {
-		hosts = append(hosts, d.Name)
-	}
 	preview := g.name + "." + IPPlaceholder + ".sslip.io"
 	if g.opts.ServerIP != "" {
 		preview = g.name + "." + g.opts.ServerIP + ".sslip.io"
 	}
+	routes := g.routes()
+	hosts := []string{}
+	seen := map[string]bool{}
+	for _, d := range g.app.Domains {
+		if !seen[d.Name] {
+			seen[d.Name] = true
+			hosts = append(hosts, d.Name)
+		}
+	}
+	for _, r := range routes { // a host named only in an ingress rule is served too
+		if r.domain != "" && !seen[r.domain] {
+			seen[r.domain] = true
+			hosts = append(hosts, r.domain)
+		}
+	}
 	hosts = append(hosts, preview)
+
+	// Each host gets the routes for every host plus its own (ingress authority rules); hosts
+	// with the same routes share a site block.
+	type block struct {
+		hosts  []string
+		routes []route
+	}
+	var blocks []*block
+	byKey := map[string]*block{}
+	for _, h := range hosts {
+		var rs []route
+		var key strings.Builder
+		for i, r := range routes {
+			if r.domain == "" || r.domain == h {
+				rs = append(rs, r)
+				fmt.Fprintf(&key, "%d,", i)
+			}
+		}
+		if len(rs) == 0 {
+			continue
+		}
+		if b, ok := byKey[key.String()]; ok {
+			b.hosts = append(b.hosts, h)
+			continue
+		}
+		b := &block{hosts: []string{h}, routes: rs}
+		byKey[key.String()] = b
+		blocks = append(blocks, b)
+	}
 
 	var b strings.Builder
 	fmt.Fprintf(&b, "# PaaSOut: routes for %s. Imported by the server's edge Caddy (%s/edge).\n", g.name, Root)
-	b.WriteString("# The last hostname is the preview URL, usable before DNS points here.\n")
-	b.WriteString(strings.Join(hosts, ", ") + " {\n")
-	b.WriteString("\tencode zstd gzip\n")
-	for i, r := range g.routes() {
-		if r.path == "" {
-			b.WriteString("\thandle {\n")
-		} else {
-			m := fmt.Sprintf("@r%d", i)
-			fmt.Fprintf(&b, "\t%s path %s %s/*\n", m, r.path, r.path)
-			fmt.Fprintf(&b, "\thandle %s {\n", m)
-			if r.strip {
-				fmt.Fprintf(&b, "\t\turi strip_prefix %s\n", r.path)
-			}
-		}
-		if r.root != "" {
-			fmt.Fprintf(&b, "\t\troot * %s\n", r.root)
-			if r.comp.CatchAll != "" {
-				fmt.Fprintf(&b, "\t\ttry_files {path} {path}/ /%s\n", r.comp.CatchAll)
-			}
-			if r.comp.ErrorDocument != "" {
-				fmt.Fprintf(&b, "\t\thandle_errors {\n\t\t\trewrite * /%s\n\t\t\tfile_server\n\t\t}\n", r.comp.ErrorDocument)
-			}
-			b.WriteString("\t\tfile_server\n")
-		} else {
-			fmt.Fprintf(&b, "\t\treverse_proxy %s {\n", r.upstream)
-			b.WriteString("\t\t\theader_up Do-Connecting-Ip {remote_host}\n")
-			if hc := r.comp.HealthCheck; hc != nil && hc.Path != "" {
-				fmt.Fprintf(&b, "\t\t\thealth_uri %s\n", hc.Path)
-				if hc.Port != 0 && hc.Port != r.comp.HTTPPort {
-					fmt.Fprintf(&b, "\t\t\thealth_port %d\n", hc.Port)
+	fmt.Fprintf(&b, "# %s is the preview hostname, usable before DNS points here.\n", preview)
+	for bi, blk := range blocks {
+		b.WriteString(strings.Join(blk.hosts, ", ") + " {\n")
+		b.WriteString("\tencode zstd gzip\n")
+		var errorPages []route
+		for i, r := range blk.routes {
+			m := fmt.Sprintf("@r%d_%d", bi, i)
+			if r.path == "" {
+				b.WriteString("\thandle {\n")
+			} else {
+				fmt.Fprintf(&b, "\t%s path %s %s/*\n", m, r.path, r.path)
+				fmt.Fprintf(&b, "\thandle %s {\n", m)
+				if r.strip {
+					fmt.Fprintf(&b, "\t\turi strip_prefix %s\n", r.path)
 				}
-				b.WriteString("\t\t\thealth_interval 10s\n")
 			}
-			b.WriteString("\t\t\tlb_try_duration 10s\n")
-			b.WriteString("\t\t}\n")
+			if r.root != "" {
+				fmt.Fprintf(&b, "\t\troot * %s\n", r.root)
+				if r.comp.CatchAll != "" {
+					fmt.Fprintf(&b, "\t\ttry_files {path} {path}/ /%s\n", r.comp.CatchAll)
+				}
+				b.WriteString("\t\tfile_server\n")
+				if r.comp.ErrorDocument != "" {
+					errorPages = append(errorPages, r)
+				}
+			} else {
+				fmt.Fprintf(&b, "\t\treverse_proxy %s {\n", r.upstream)
+				b.WriteString("\t\t\theader_up Do-Connecting-Ip {remote_host}\n")
+				if hc := r.comp.HealthCheck; hc != nil && hc.Path != "" {
+					fmt.Fprintf(&b, "\t\t\thealth_uri %s\n", hc.Path)
+					if hc.Port != 0 && hc.Port != r.comp.HTTPPort {
+						fmt.Fprintf(&b, "\t\t\thealth_port %d\n", hc.Port)
+					}
+					b.WriteString("\t\t\thealth_interval 10s\n")
+				}
+				b.WriteString("\t\t\tlb_try_duration 10s\n")
+				b.WriteString("\t\t}\n")
+			}
+			b.WriteString("\t}\n")
 		}
-		b.WriteString("\t}\n")
+		// Static sites' error pages: handle_errors is site-level in Caddy, never inside handle.
+		if len(errorPages) > 0 {
+			b.WriteString("\thandle_errors {\n")
+			for i, r := range errorPages {
+				if r.path == "" {
+					b.WriteString("\t\thandle {\n")
+				} else {
+					m := fmt.Sprintf("@e%d_%d", bi, i)
+					fmt.Fprintf(&b, "\t\t%s path %s %s/*\n", m, r.path, r.path)
+					fmt.Fprintf(&b, "\t\thandle %s {\n", m)
+				}
+				fmt.Fprintf(&b, "\t\t\troot * %s\n\t\t\trewrite * /%s\n\t\t\tfile_server\n\t\t}\n", r.root, r.comp.ErrorDocument)
+			}
+			b.WriteString("\t}\n")
+		}
+		b.WriteString("}\n")
 	}
-	b.WriteString("}\n")
 	return b.String()
 }
 

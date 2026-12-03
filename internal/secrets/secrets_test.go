@@ -13,6 +13,13 @@ func TestParseEnv(t *testing.T) {
 			t.Errorf("%s = %q, want %q", k, m[k], v)
 		}
 	}
+	m, err = ParseEnv("APP_KEY=\"base64:abc\" # laravel\nDB_PASSWORD='p#w' # db\nNEXT=1\n")
+	if err != nil || m["APP_KEY"] != "base64:abc" || m["DB_PASSWORD"] != "p#w" || m["NEXT"] != "1" {
+		t.Errorf("comments after quoted values: %v %q", err, m)
+	}
+	if _, err := ParseEnv("A=\"x\" junk\n"); err == nil {
+		t.Error("text after a closing quote must be an error")
+	}
 	if _, err := ParseEnv("NOEQUALS\n"); err == nil {
 		t.Error("expected error")
 	}

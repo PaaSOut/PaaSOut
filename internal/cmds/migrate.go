@@ -38,6 +38,7 @@ type targetFlags struct {
 	Region   string `json:"region,omitempty" jsonschema:"region for --new, e.g. nyc1 (default: nearest to the app's current region)"`
 	Size     string `json:"size,omitempty" jsonschema:"size slug for --new, e.g. s-2vcpu-4gb (default: smallest that fits)"`
 	SSHKey   string `json:"ssh_key,omitempty" jsonschema:"public key for --new (default ~/.ssh/id_ed25519.pub)"`
+	VPC      string `json:"vpc,omitempty" jsonschema:"for --new: the provider's VPC/private network id to join (default: the app's own VPC, when the spec has one)"`
 	Name     string `json:"name,omitempty" jsonschema:"the app's name on the server (default: its name on the platform)"`
 	EnvFile  string `json:"env_file,omitempty" jsonschema:"path to a .env file with the secret values; values go only to the server and are never shown"`
 	Repo     string `json:"repo,omitempty" jsonschema:"path to a local checkout of the app's code, for code-level gotcha checks"`
@@ -304,9 +305,28 @@ func approved(e *commands.Env, p *migrate.Plan, cliYes bool, planPath string) er
 		RetryCommand: "paasout apply " + quote(planPath)}
 }
 
+// toInputs builds plan inputs with absolute paths, so the plan works from any directory.
 func toInputs(source string, f targetFlags) migrate.Inputs {
-	return migrate.Inputs{Source: source, Runtime: f.Runtime, Name: f.Name, Server: f.Server, Host: f.Host, New: f.New,
-		Provider: f.Provider, Region: f.Region, Size: f.Size, SSHKey: f.SSHKey, EnvFile: f.EnvFile, Repo: f.Repo}
+	return migrate.Inputs{Source: absRef(source), Runtime: f.Runtime, Name: f.Name, Server: f.Server, Host: f.Host, New: f.New,
+		Provider: f.Provider, Region: f.Region, Size: f.Size, SSHKey: absPath(f.SSHKey), VPC: f.VPC, EnvFile: absPath(f.EnvFile), Repo: absPath(f.Repo)}
+}
+
+func absPath(p string) string {
+	if p == "" {
+		return ""
+	}
+	if a, err := filepath.Abs(p); err == nil {
+		return a
+	}
+	return p
+}
+
+// absRef makes a file reference absolute but leaves API references (do:<id>, heroku:<app>) alone.
+func absRef(ref string) string {
+	if _, err := os.Stat(ref); err != nil {
+		return ref
+	}
+	return absPath(ref)
 }
 
 func handledText(fs []gotchas.Finding) string {

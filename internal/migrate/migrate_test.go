@@ -149,6 +149,13 @@ func TestFreshExistingServer(t *testing.T) {
 	if ids := actionIDs(b.Plan); ids != "install-docker,edge,upload,deploy" {
 		t.Errorf("actions %s", ids)
 	}
+	f2 := readyFacts(8192)
+	f2.Port443 = "docker-proxy" // someone else's container on 443, and no PaaSOut edge
+	facts["root@198.51.100.8"] = f2
+	b2, _ := BuildPlan(context.Background(), Inputs{Source: laravel, Host: "root@198.51.100.8"}, nil)
+	if !hasRule(b2.Plan, "port-in-use") {
+		t.Error("a container on 443 must block the edge")
+	}
 	if b.Plan.Target.Server != "198.51.100.7" || !hasRule(b.Plan, "port-in-use") || len(b.Plan.MissingSecrets) != 4 {
 		t.Errorf("target %+v missing %v", b.Plan.Target, b.Plan.MissingSecrets)
 	}
@@ -307,6 +314,11 @@ func TestNewServerThenAddApp(t *testing.T) {
 	}
 	if b2.Plan.Target.New || actionIDs(b2.Plan) != "upload,deploy" || b2.Plan.Capacity.OtherApps[0] != "acme-shop" || b2.Plan.Blockers != 0 {
 		t.Errorf("second plan: new=%v actions=%s cap=%+v blockers=%d", b2.Plan.Target.New, actionIDs(b2.Plan), b2.Plan.Capacity, b2.Plan.Blockers)
+	}
+	// --new again on the server PaaSOut created plans it as the existing server it is.
+	b3, err := BuildPlan(context.Background(), Inputs{Source: node, New: true, Server: "apps-1", SSHKey: key}, nil)
+	if err != nil || b3.Plan.Target.New || b3.Plan.Capacity.OtherApps[0] != "acme-shop" {
+		t.Errorf("--new on an existing PaaSOut server: %v %+v", err, b3)
 	}
 	// Planning --new under a name PaaSOut didn't create is refused.
 	_ = state.SaveServer(state.Server{Name: "mine", Host: "root@198.51.100.1", Provider: "ssh"})

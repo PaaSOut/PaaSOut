@@ -195,7 +195,7 @@ func createServer(ctx context.Context, e *commands.Env, p *Plan) (host, addr str
 		e.Progress("create-server", "creating droplet %s (%s, %s)", t.Server, t.Size, t.Region)
 		d, err = c.CreateDroplet(ctx, digitalocean.CreateRequest{
 			Name: t.Server, Region: t.Region, Size: t.Size, Image: "ubuntu-24-04-x64",
-			SSHKeys: []int{keyID}, UserData: digitalocean.CloudInit, Tags: []string{"paasout"}, Monitoring: true,
+			SSHKeys: []int{keyID}, UserData: digitalocean.CloudInit, Tags: []string{"paasout"}, Monitoring: true, VPCUUID: t.VPC,
 		})
 		if err != nil {
 			return "", "", err

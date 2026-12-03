@@ -3,6 +3,7 @@ package compose
 import (
 	"fmt"
 	"path"
+	"regexp"
 	"strings"
 
 	"github.com/hillelcoren/paasout/internal/model"
@@ -42,13 +43,24 @@ func (g *gen) deployScript() string {
 	w(`[ -f %s/edge/compose.yml ] || fail "the server's edge isn't set up; run paasout apply"`, Root)
 	w(`docker network inspect %s >/dev/null 2>&1 || docker network create %s >/dev/null`, Network, Network)
 	w("")
+	w(`PAASOUT_PREVIEW_DOMAIN="$APP.$IP.sslip.io"; PAASOUT_PREVIEW_URL="https://$PAASOUT_PREVIEW_DOMAIN"`)
+	w("export PAASOUT_PREVIEW_DOMAIN PAASOUT_PREVIEW_URL")
+	w("")
+	w("# A private repo's token goes in an HTTP header for one git command; it's never written to disk.")
 	w("fetch() { # dir url branch")
-	w(`  local dir=$1 url=$2 branch=$3 auth=$2`)
-	w(`  if [ -n "${PAASOUT_GIT_TOKEN:-}" ]; then auth=$(printf '%%s' "$url" | sed "s#^https://#https://x-access-token:${PAASOUT_GIT_TOKEN}@#"); fi`)
-	w(`  if [ -d "$dir/.git" ]; then git -C "$dir" remote set-url origin "$auth"; git -C "$dir" fetch -q --depth 1 origin "$branch"; git -C "$dir" checkout -qf FETCH_HEAD`)
-	w(`  else git clone -q --depth 1 --branch "$branch" "$auth" "$dir"; fi`)
-	w(`  git -C "$dir" remote set-url origin "$url" # never leave a token on disk`)
+	w(`  local dir=$1 url=$2 branch=$3`)
+	w(`  local auth=(); if [ -n "${PAASOUT_GIT_TOKEN:-}" ]; then auth=(-c "http.extraHeader=Authorization: Basic $(printf 'x-access-token:%%s' "$PAASOUT_GIT_TOKEN" | base64 | tr -d '\n')"); fi`)
+	w(`  if [ -d "$dir/.git" ]; then git "${auth[@]}" -C "$dir" fetch -q --depth 1 origin "$branch" && git -C "$dir" checkout -qf FETCH_HEAD`)
+	w(`  else git "${auth[@]}" clone -q --depth 1 --branch "$branch" "$url" "$dir"; fi`)
 	w("}")
+	if regs := g.registries(); len(regs) > 0 {
+		w("# Private registries: log in when PAASOUT_REGISTRY_USER and PAASOUT_REGISTRY_PASSWORD are set.")
+		w(`if [ -n "${PAASOUT_REGISTRY_USER:-}" ]; then`)
+		for _, r := range regs {
+			w(`  printf '%%s' "${PAASOUT_REGISTRY_PASSWORD:-}" | docker login %s -u "$PAASOUT_REGISTRY_USER" --password-stdin >/dev/null`, shq(r))
+		}
+		w("fi")
+	}
 	if g.needsPack() {
 		w("ensure_pack() {")
 		w("  command -v pack >/dev/null && return")
@@ -67,9 +79,9 @@ func (g *gen) deployScript() string {
 		g.writeSiteBuild(w, c)
 	}
 	w("")
-	w("# Values Compose interpolates into compose.yml.")
-	w(`{ cat generated.env; echo "PAASOUT_TAG=$TAG"; echo "PAASOUT_COMMIT=${COMMIT:-$TAG}"; echo "PAASOUT_PREVIEW_URL=https://$APP.$IP.sslip.io"; } > .env`)
-	w("chmod 600 .env")
+	w("# The new release: exported so Compose uses it for the jobs and containers below. It becomes")
+	w("# the current one (.env, :current tags) only once everything has started.")
+	w(`export PAASOUT_TAG=$TAG PAASOUT_COMMIT=${COMMIT:-$TAG}`)
 	if len(g.dbSvc) > 0 {
 		var dbs []string
 		for _, d := range g.app.Databases {
@@ -88,7 +100,16 @@ func (g *gen) deployScript() string {
 	}
 	if long := g.longRunning(); len(long) > 0 {
 		w(`log "starting %s"`, strings.Join(long, ", "))
-		w(`docker compose up -d --remove-orphans --wait --wait-timeout 300 %s || on_failure "containers didn't start; see: docker compose logs"`, strings.Join(long, " "))
+		w(`docker compose up -d --remove-orphans --wait --wait-timeout 300 %s || on_failure "the new containers didn't start; see: docker compose logs (run ./deploy.sh again after fixing)"`, strings.Join(long, " "))
+	}
+	w("# Promote the release: later `docker compose` commands and cron jobs use it from now on.")
+	w(`{ cat generated.env; echo "PAASOUT_TAG=$TAG"; echo "PAASOUT_COMMIT=$PAASOUT_COMMIT"; echo "PAASOUT_PREVIEW_URL=$PAASOUT_PREVIEW_URL"; echo "PAASOUT_PREVIEW_DOMAIN=$PAASOUT_PREVIEW_DOMAIN"; } > .env`)
+	w("chmod 600 .env")
+	for _, grp := range g.groups {
+		w(`docker tag %s:$TAG %s:current`, grp.Image, grp.Image)
+	}
+	if len(g.app.ComponentsOf(model.KindStaticSite)) > 0 {
+		w(`for d in sites/*.new; do [ -d "$d" ] || continue; rm -rf "${d%%.new}" && mv "$d" "${d%%.new}"; done`)
 	}
 	w(`sed "s/%s/$IP/g" Caddyfile.tmpl > Caddyfile`, IPPlaceholder)
 	w(`docker compose -f %s/edge/compose.yml up -d >/dev/null`, Root)
@@ -110,14 +131,12 @@ func (g *gen) deployScript() string {
 
 func (g *gen) writeBuild(w func(string, ...any), grp *group) {
 	img := grp.Image
-	tag := func() { w(`docker tag %s:$TAG %s:current`, img, img) }
 	switch {
 	case grp.Build.Image != nil:
 		ref := grp.Build.Image.String()
 		w(`log "pulling %s"`, ref)
 		w("docker pull -q %s", shq(ref))
 		w(`docker tag %s %s:$TAG`, shq(ref), img)
-		tag()
 	case grp.Build.Git != nil:
 		dir := "src/" + grp.Name
 		ctx := path.Join(dir, grp.Build.SourceDir)
@@ -149,7 +168,6 @@ func (g *gen) writeBuild(w func(string, ...any), grp *group) {
 			w(`log "building %s"`, grp.Name)
 			w(`docker build -q -t %s:$TAG -f %s %s %s >/dev/null`, img, path.Join(dir, grp.Build.Dockerfile), strings.Join(args, " "), ctx)
 		}
-		tag()
 	}
 }
 
@@ -163,7 +181,18 @@ func (g *gen) writeSiteBuild(w func(string, ...any), c *model.Component) {
 	w(`log "building static site %s"`, c.Name)
 	w("fetch %s %s %s", dir, shq(c.Build.Git.URL), shq(c.Build.Git.Branch))
 	if c.Build.Command != "" {
-		w(`docker run --rm -v "$PWD/%s:/src" -w /src node:22 sh -c %s`, src, shq(c.Build.Command))
+		var envs []string
+		for _, e := range g.app.EffectiveEnv(c) {
+			if !e.InBuild() {
+				continue
+			}
+			if v, ok := g.envValue(e.Value); ok && !e.Secret {
+				envs = append(envs, "-e "+shellBuildValue(e.Key, v))
+			} else {
+				envs = append(envs, "-e "+e.Key)
+			}
+		}
+		w(`docker run --rm %s -v "$PWD/%s:/src" -w /src node:22 sh -c %s`, strings.Join(envs, " "), src, shq(c.Build.Command))
 	}
 	out := c.OutputDir
 	if out != "" {
@@ -171,7 +200,9 @@ func (g *gen) writeSiteBuild(w func(string, ...any), c *model.Component) {
 	} else {
 		w(`OUT=%s; for d in _static dist public build; do [ -d "%s/$d" ] && OUT="%s/$d" && break; done`, shq(src), src, src)
 	}
-	w(`rm -rf sites/%s.new && mkdir -p sites/%s.new && cp -a "$OUT/." sites/%s.new/ && rm -rf sites/%s && mv sites/%s.new sites/%s`, name, name, name, name, name, name)
+	w(`[ -d "$OUT" ] || fail "static site %s: no output directory $OUT"`, c.Name)
+	w("# Copy the built files, never version control or env files.")
+	w(`rm -rf sites/%s.new && mkdir -p sites/%s.new && tar -C "$OUT" --exclude=.git --exclude=.hg --exclude=.svn --exclude='.env*' -cf - . | tar -C sites/%s.new -xf -`, name, name, name)
 }
 
 func (g *gen) needsPack() bool {
@@ -268,11 +299,36 @@ func (g *gen) readme(b *runtimes.Bundle) string {
 	return s.String()
 }
 
+var placeholderRe = regexp.MustCompile(`\$\{(PAASOUT_[A-Z0-9_]+)\}`)
+
 // shellBuildValue quotes KEY=value for a build flag, turning the compose-style placeholders a
-// binding may have produced into the shell variables deploy.sh has at build time.
+// binding may have produced (${PAASOUT_COMMIT}, ${PAASOUT_DB_*_PASSWORD}, ...) into the shell
+// variables deploy.sh has at build time.
 func shellBuildValue(key, v string) string {
 	q := shq(key + "=" + strings.ReplaceAll(v, "$$", "$"))
-	q = strings.ReplaceAll(q, "${PAASOUT_COMMIT}", `'"$GC"'`)
-	q = strings.ReplaceAll(q, "${PAASOUT_PREVIEW_URL}", `'"https://$APP.$IP.sslip.io"'`)
-	return q
+	return placeholderRe.ReplaceAllStringFunc(q, func(m string) string {
+		name := m[2 : len(m)-1]
+		if name == "PAASOUT_COMMIT" {
+			name = "GC" // the commit of the repo being built
+		}
+		return `'"$` + name + `"'`
+	})
+}
+
+// registries lists the private registry hosts the app pulls images from.
+func (g *gen) registries() []string {
+	seen := map[string]bool{}
+	var out []string
+	for _, grp := range g.groups {
+		if grp.Build.Image == nil || grp.Build.Image.Registry == "" {
+			continue
+		}
+		host, _, _ := strings.Cut(grp.Build.Image.Registry, "/")
+		if host == "docker.io" || seen[host] {
+			continue
+		}
+		seen[host] = true
+		out = append(out, host)
+	}
+	return out
 }

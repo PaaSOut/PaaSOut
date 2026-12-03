@@ -75,6 +75,18 @@ func TestTriggers(t *testing.T) {
 	}
 }
 
+func TestIngressFixture(t *testing.T) {
+	fs := Check(Input{App: fixture(t, "ingress-hosts.yaml"), Runtime: "compose"})
+	var tz, registry bool
+	for _, f := range fs {
+		tz = tz || (f.Rule == "scheduled-jobs" && f.Severity == Warning)
+		registry = registry || f.Rule == "private-registry"
+	}
+	if !tz || !registry {
+		t.Errorf("time zone warning %v, registry warning %v", tz, registry)
+	}
+}
+
 func TestCoolifyHandlesDeployOnPush(t *testing.T) {
 	got := byRule(Check(Input{App: fixture(t, "laravel-multi.yaml"), Runtime: "coolify"}))
 	if got["deploy-on-push"] != Info {

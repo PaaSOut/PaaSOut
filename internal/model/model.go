@@ -73,7 +73,8 @@ type Component struct {
 
 	// Jobs.
 	Trigger  JobTrigger `json:"trigger,omitempty"`
-	Schedule string     `json:"schedule,omitempty"` // cron, for TriggerSchedule
+	Schedule string     `json:"schedule,omitempty"`  // cron, for TriggerSchedule
+	TimeZone string     `json:"time_zone,omitempty"` // the schedule's time zone ("" = UTC)
 
 	// Static sites.
 	OutputDir     string `json:"output_dir,omitempty"`

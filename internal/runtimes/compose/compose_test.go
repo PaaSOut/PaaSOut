@@ -131,7 +131,7 @@ func TestValidWithDocker(t *testing.T) {
 	if _, err := exec.LookPath("docker"); err != nil || exec.Command("docker", "info").Run() != nil || testing.Short() {
 		t.Skip("docker not available")
 	}
-	for _, fx := range []string{"laravel-multi.yaml", "node-buildpack.yaml"} {
+	for _, fx := range []string{"laravel-multi.yaml", "node-buildpack.yaml", "ingress-hosts.yaml"} {
 		b := generate(t, fx)
 		dir := t.TempDir()
 		for _, f := range b.Files {
@@ -140,7 +140,7 @@ func TestValidWithDocker(t *testing.T) {
 			_ = os.WriteFile(p, f.Content, 0o644)
 		}
 		_ = os.WriteFile(filepath.Join(dir, "secrets.env"), nil, 0o600)
-		_ = os.WriteFile(filepath.Join(dir, ".env"), []byte("PAASOUT_TAG=x\nPAASOUT_COMMIT=y\nPAASOUT_PREVIEW_URL=z\nPAASOUT_DB_DB_PASSWORD=p\n"), 0o600)
+		_ = os.WriteFile(filepath.Join(dir, ".env"), []byte("PAASOUT_TAG=x\nPAASOUT_COMMIT=y\nPAASOUT_PREVIEW_URL=z\nPAASOUT_PREVIEW_DOMAIN=w\nPAASOUT_DB_DB_PASSWORD=p\n"), 0o600)
 		cmd := exec.Command("docker", "compose", "config", "-q")
 		cmd.Dir = dir
 		if out, err := cmd.CombinedOutput(); err != nil {
@@ -157,5 +157,62 @@ func TestValidWithDocker(t *testing.T) {
 		if out, err := cmd.CombinedOutput(); err != nil {
 			t.Errorf("%s: deploy.sh syntax: %v\n%s", fx, err, out)
 		}
+	}
+}
+
+func TestIngressHostsAndBindings(t *testing.T) {
+	b := generate(t, "ingress-hosts.yaml")
+	caddy := file(t, b, "Caddyfile.tmpl")
+	// admin.portal.example only reaches admin; every host reaches web.
+	adminBlock := caddy[strings.Index(caddy, "admin.portal.example {"):]
+	adminBlock = adminBlock[:strings.Index(adminBlock, "\n}\n")]
+	if !strings.Contains(adminBlock, "portal-admin:8000") {
+		t.Errorf("admin host doesn't route to admin:\n%s", caddy)
+	}
+	preview := caddy[strings.Index(caddy, "portal."+IPPlaceholder+".sslip.io {"):]
+	if strings.Contains(preview, "portal-admin") || !strings.Contains(preview, "portal-web:3000") {
+		t.Errorf("preview host routes wrongly:\n%s", caddy)
+	}
+	c := file(t, b, "compose.yml")
+	if !strings.Contains(c, `API_URL: "http://portal-web:3000"`) {
+		t.Error("PRIVATE_URL not resolved")
+	}
+	// The worker must be able to resolve portal-web: the alias is on the app's own network too.
+	mailer := c[strings.Index(c, "  mailer:"):]
+	if !strings.Contains(mailer[:strings.Index(mailer, "logging:")], "- portal-mailer") || !strings.Contains(c, "default:\n        aliases:\n          - portal-web") {
+		t.Errorf("aliases missing on the default network:\n%s", c)
+	}
+	if !strings.Contains(c, `SESSION_DOMAIN: "${PAASOUT_PREVIEW_DOMAIN}"`) {
+		t.Error("APP_DOMAIN must be a hostname on the preview")
+	}
+	d := file(t, b, "deploy.sh")
+	if !strings.Contains(d, `--build-arg 'DATABASE_URL=mysql://app:'"$PAASOUT_DB_DB_PASSWORD"'@db:3306/app'`) {
+		t.Errorf("build-time db binding not expanded:\n%s", d)
+	}
+	if !strings.Contains(d, "docker login 'registry.digitalocean.com'") {
+		t.Error("no registry login for DOCR")
+	}
+}
+
+func TestDeployScriptSafety(t *testing.T) {
+	for _, fx := range []string{"laravel-multi.yaml", "node-buildpack.yaml", "ingress-hosts.yaml"} {
+		d := file(t, generate(t, fx), "deploy.sh")
+		if strings.Contains(d, "set-url") || strings.Contains(d, "x-access-token:${") {
+			t.Errorf("%s: a git token could be written to disk", fx)
+		}
+		up := strings.Index(d, "up -d --remove-orphans")
+		if env := strings.Index(d, "} > .env"); env < up {
+			t.Errorf("%s: .env (the current release) is written before the new containers started", fx)
+		}
+		if cur := strings.Index(d, ":current\n"); cur >= 0 && cur < up {
+			t.Errorf("%s: an image is tagged current before the deploy succeeded", fx)
+		}
+	}
+	d := file(t, generate(t, "node-buildpack.yaml"), "deploy.sh")
+	if !strings.Contains(d, "--exclude=.git") || strings.Contains(d, "cp -a") {
+		t.Error("static sites must be copied without .git")
+	}
+	if !strings.Contains(file(t, generate(t, "node-buildpack.yaml"), "Caddyfile.tmpl"), "\thandle_errors {") {
+		t.Error("error document not served")
 	}
 }

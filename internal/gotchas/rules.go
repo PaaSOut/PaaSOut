@@ -39,9 +39,13 @@ func init() {
 
 func checkBindings(in Input) []Finding {
 	handled, unknown, vars := map[string]bool{}, map[string]bool{}, map[string]bool{}
+	managed, managedVars := map[string]bool{}, map[string]bool{}
 	for _, e := range in.App.AllEnv() {
 		for _, b := range e.Bindings {
-			if bindings.Known(in.App, b) {
+			if bindings.FromManagedDB(in.App, b) {
+				managed[b] = true
+				managedVars[e.Key] = true
+			} else if bindings.Known(in.App, b) {
 				handled[b] = true
 			} else {
 				unknown[b] = true
@@ -54,6 +58,13 @@ func checkBindings(in Input) []Finding {
 		out = append(out, Finding{
 			Severity: Info, Handled: true,
 			Detail: "These ${...} variables are filled in on the new server: " + join(handled) + ". ${_self.COMMIT_HASH} becomes the deployed git commit; component URLs become private hostnames on the server's Docker network.",
+		})
+	}
+	if len(managed) > 0 {
+		out = append(out, Finding{
+			Severity: Warning, Title: "Managed database variables come from you",
+			Detail: "These ${...} variables point at a managed database that stays where it is: " + join(managed) + ". The new server can't compute them.",
+			Fix:    "Set " + join(managedVars) + " in your --env-file with the cluster's connection values (from its Connection Details).",
 		})
 	}
 	if len(unknown) > 0 {
@@ -99,9 +110,15 @@ func checkReleaseJobs(in Input) []Finding {
 func checkScheduled(in Input) []Finding {
 	var out []Finding
 	for _, c := range in.App.ComponentsOf(model.KindJob) {
-		if c.Trigger == model.TriggerSchedule {
-			out = append(out, Finding{Severity: Info, Handled: true, Components: []string{c.Name},
-				Detail: fmt.Sprintf("Job %q runs on the schedule %q. PaaSOut installs a systemd timer on the server that runs it in a fresh container.", c.Name, c.Schedule)})
+		if c.Trigger != model.TriggerSchedule {
+			continue
+		}
+		out = append(out, Finding{Severity: Info, Handled: true, Components: []string{c.Name},
+			Detail: fmt.Sprintf("Job %q runs on the schedule %q. PaaSOut adds a cron entry on the server (/etc/cron.d) that runs it in a fresh container.", c.Name, c.Schedule)})
+		if tz := c.TimeZone; tz != "" && tz != "UTC" && tz != "Etc/UTC" {
+			out = append(out, Finding{Severity: Warning, Title: "Scheduled job time zone", Components: []string{c.Name},
+				Detail: fmt.Sprintf("Job %q is scheduled in %s; cron on the server uses the server's time zone (UTC on new servers).", c.Name, tz),
+				Fix:    "Shift the hour in the schedule to UTC, or set the server's time zone (timedatectl set-timezone " + tz + ") if every app on it agrees."})
 		}
 	}
 	return out
@@ -235,7 +252,7 @@ func checkVPC(in Input) []Finding {
 	}
 	return []Finding{{Severity: Warning,
 		Detail: "The app is attached to a VPC, so it may reach databases or services by private address only.",
-		Fix:    "Create the new droplet in the same region and VPC (PaaSOut does this when it creates the server with --vpc), or switch to public hosts with trusted sources.",
+		Fix:    "When PaaSOut creates the droplet it joins the same VPC automatically (or pass --vpc <id>); for an existing server, put it in that VPC or switch to public hosts with trusted sources.",
 	}}
 }
 
@@ -297,7 +314,7 @@ func checkDomains(in Input) []Finding {
 	if wildcard {
 		out = append(out, Finding{Severity: Warning,
 			Detail: "A wildcard domain needs a DNS-01 certificate, which needs API access to your DNS provider.",
-			Fix:    "Supply a DNS API token (e.g. DO or Cloudflare) in --env-file as PAASOUT_DNS_TOKEN, or list the subdomains you use."})
+			Fix:    "List the subdomains you use as separate domains in the spec before migrating; wildcard certificates aren't automated yet."})
 	}
 	return out
 }

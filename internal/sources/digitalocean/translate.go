@@ -185,6 +185,7 @@ func component(c Component, kind model.Kind) model.Component {
 		if c.Schedule != nil && c.Schedule.Cron != "" {
 			out.Trigger = model.TriggerSchedule
 			out.Schedule = c.Schedule.Cron
+			out.TimeZone = c.Schedule.TimeZone
 		}
 	}
 	return out

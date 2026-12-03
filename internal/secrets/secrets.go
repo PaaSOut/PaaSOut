@@ -40,14 +40,22 @@ func ParseEnv(s string) (map[string]string, error) {
 		if len(val) > 0 && (val[0] == '"' || val[0] == '\'') {
 			q := val[0]
 			body := val[1:]
-			for !strings.HasSuffix(body, string(q)) || strings.HasSuffix(body, `\`+string(q)) && q == '"' {
+			for {
+				if j := closingQuote(body, q); j >= 0 {
+					rest := strings.TrimSpace(body[j+1:])
+					if rest != "" && !strings.HasPrefix(rest, "#") {
+						return nil, fmt.Errorf("line %d: unexpected text after the closing quote of %s", i+1, key)
+					}
+					body = body[:j]
+					break
+				}
 				if i+1 >= len(lines) {
 					return nil, fmt.Errorf("line %d: unterminated quote for %s", i+1, key)
 				}
 				i++
 				body += "\n" + lines[i]
 			}
-			val = body[:len(body)-1]
+			val = body
 			if q == '"' {
 				val = strings.NewReplacer(`\n`, "\n", `\"`, `"`, `\\`, `\`).Replace(val)
 			}
@@ -57,6 +65,21 @@ func ParseEnv(s string) (map[string]string, error) {
 		out[key] = val
 	}
 	return out, nil
+}
+
+// closingQuote finds the first unescaped closing quote q in s (backslash escapes only count in
+// double quotes), or -1.
+func closingQuote(s string, q byte) int {
+	for i := 0; i < len(s); i++ {
+		if q == '"' && s[i] == '\\' {
+			i++
+			continue
+		}
+		if s[i] == q {
+			return i
+		}
+	}
+	return -1
 }
 
 // Keys returns the sorted keys of an env map (what's safe to show).
