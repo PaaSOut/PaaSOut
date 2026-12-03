@@ -1,6 +1,6 @@
 # PaaSOut site
 
-Colours: warm orange accent (`--acc`) on warm neutrals, light and dark. All colours are CSS variables at the top of each page.
+Colours: bright green accent (`--acc`) on near-black and near-white neutrals, light and dark. All colours are CSS variables at the top of each page.
 
 Static, no backend.
 
@@ -46,8 +46,8 @@ serve the bare domain).
 
 ## Brand
 
-- `icon.svg` (also `brand/icon.svg`): the orange block with the exit arrow, `#FB6C2B` on `#110C09`.
+- `icon.svg` (also `brand/icon.svg`): the green block with the exit arrow, `#75F269` on `#110C09`.
   PNG sizes in `brand/` (16, 32 for favicons; 180 for Apple touch; 192, 512 for app icons).
-- `brand/logo-light.png`, `brand/logo-dark.png`: the wordmark "PaaS" + "Out" in the orange badge,
+- `brand/logo-light.png`, `brand/logo-dark.png`: the wordmark "PaaS" + "Out" in the green badge,
   set in Bricolage Grotesque 800 (as in the page header).
 - `og.png`: the 1200x630 social preview.
