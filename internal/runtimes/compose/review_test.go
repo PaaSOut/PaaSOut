@@ -109,6 +109,36 @@ func TestEnvFileCreatedPrivate(t *testing.T) {
 	}
 }
 
+// Finding: build arguments built from generated database passwords went on docker build's
+// command line; static-site builds passed values as -e KEY=value.
+func TestDerivedBuildValuesStayOffArgv(t *testing.T) {
+	d := file(t, generate(t, "ingress-hosts.yaml"), "deploy.sh")
+	for _, l := range strings.Split(d, "\n") {
+		if (strings.Contains(l, "docker build") || strings.Contains(l, "pack build") || strings.Contains(l, "docker run --rm")) && strings.Contains(l, "$PAASOUT_DB_") {
+			t.Errorf("a database password is on a command line: %s", l)
+		}
+	}
+	// The value still reaches the build, from the environment.
+	build := section(t, d, "export 'DATABASE_URL=", "docker build")
+	stub := `set -euo pipefail; PAASOUT_DB_DB_PASSWORD=pw-generated; PAASOUT_PREVIEW_DOMAIN=p.example; GC=abc; TAG=t; docker() { { printf 'ARGV %s\n' "$*"; echo "VALUE=$DATABASE_URL"; } >&2; }` + "\n"
+	out, err := runBash(t, stub+build)
+	if err != nil || strings.Contains(strings.Split(out, "\n")[0], "pw-generated") || !strings.Contains(out, "VALUE=mysql://app:pw-generated@db:3306/app") || !strings.Contains(out, "--build-arg DATABASE_URL ") {
+		t.Errorf("%v\n%s\n--- script:\n%s", err, out, build)
+	}
+
+	app := &model.App{Name: "docs", Databases: []model.Database{{Name: "db", Engine: model.EnginePostgres}},
+		Components: []model.Component{{Name: "site", Kind: model.KindStaticSite, Build: model.Build{
+			Git: &model.GitSource{URL: "https://github.com/acme/docs.git", Repo: "acme/docs", Branch: "main"}, Command: "npm run build"},
+			Env: []model.EnvVar{{Key: "DATABASE_URL", Value: "${db.DATABASE_URL}", Scope: model.ScopeBuild}, {Key: "API_BASE", Value: "https://api.example.test", Scope: model.ScopeBuild}}}}}
+	d = file(t, genApp(t, app), "deploy.sh")
+	if strings.Contains(d, "-e 'DATABASE_URL=") || !strings.Contains(d, "-e DATABASE_URL ") {
+		t.Errorf("a static site's build values holding a password must come from the environment:\n%s", d)
+	}
+	if !strings.Contains(d, "-e 'API_BASE=https://api.example.test'") {
+		t.Errorf("plain values stay as they were:\n%s", d)
+	}
+}
+
 type localServer struct{ path string }
 
 func (s localServer) Run(_ context.Context, script string, out io.Writer) error {

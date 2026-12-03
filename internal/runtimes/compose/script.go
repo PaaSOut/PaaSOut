@@ -184,7 +184,7 @@ func (g *gen) writeBuild(w func(string, ...any), grp *group) {
 		w(`log "fetching %s (%s)"`, grp.Build.Git.Repo, grp.Build.Git.Branch)
 		w("fetch %s %s %s", dir, shq(grp.Build.Git.URL), shq(grp.Build.Git.Branch))
 		w(`GC=$(git -C %s rev-parse --short=12 HEAD); [ -n "$COMMIT" ] || COMMIT=$GC`, dir)
-		var args []string
+		var args, exports []string
 		for _, e := range grp.BuildArgs {
 			flag := "--build-arg"
 			if grp.Buildpack {
@@ -194,20 +194,23 @@ func (g *gen) writeBuild(w func(string, ...any), grp *group) {
 			case e.Secret:
 				args = append(args, flag+" "+e.Key)
 			default:
-				if v, ok := g.envValue(e.Value); ok {
-					args = append(args, flag+" "+shellBuildValue(e.Key, v))
-				} else {
+				if v, ok := g.envValue(e.Value); !ok {
 					args = append(args, flag+" "+e.Key)
+				} else if holdsPassword(v) {
+					exports = append(exports, shellBuildValue(e.Key, v))
+					args = append(args, flag+" "+e.Key) // the value comes from the environment
+				} else {
+					args = append(args, flag+" "+shellBuildValue(e.Key, v))
 				}
 			}
 		}
 		if grp.Buildpack {
 			w(`log "building %s with buildpacks"`, grp.Name)
 			w("ensure_pack")
-			w(`pack build %s:$TAG --builder heroku/builder:24 --trust-builder --path %s %s`, img, ctx, strings.Join(args, " "))
+			w("%s", withEnv(exports, fmt.Sprintf(`pack build %s:$TAG --builder heroku/builder:24 --trust-builder --path %s %s`, img, ctx, strings.Join(args, " "))))
 		} else {
 			w(`log "building %s"`, grp.Name)
-			w(`docker build -q -t %s:$TAG -f %s %s %s >/dev/null`, img, path.Join(dir, grp.Build.Dockerfile), strings.Join(args, " "), ctx)
+			w("%s", withEnv(exports, fmt.Sprintf(`docker build -q -t %s:$TAG -f %s %s %s >/dev/null`, img, path.Join(dir, grp.Build.Dockerfile), strings.Join(args, " "), ctx)))
 		}
 	}
 }
@@ -223,18 +226,23 @@ func (g *gen) writeSiteBuild(w func(string, ...any), c *model.Component) {
 	w("fetch %s %s %s", dir, shq(c.Build.Git.URL), shq(c.Build.Git.Branch))
 	w(`GC=$(git -C %s rev-parse --short=12 HEAD); [ -n "$COMMIT" ] || COMMIT=$GC`, dir)
 	if c.Build.Command != "" {
-		var envs []string
+		var envs, exports []string
 		for _, e := range g.app.EffectiveEnv(c) {
 			if !e.InBuild() {
 				continue
 			}
-			if v, ok := g.envValue(e.Value); ok && !e.Secret {
-				envs = append(envs, "-e "+shellBuildValue(e.Key, v))
-			} else {
+			v, ok := g.envValue(e.Value)
+			switch {
+			case !ok || e.Secret:
 				envs = append(envs, "-e "+e.Key)
+			case holdsPassword(v):
+				exports = append(exports, shellBuildValue(e.Key, v))
+				envs = append(envs, "-e "+e.Key)
+			default:
+				envs = append(envs, "-e "+shellBuildValue(e.Key, v))
 			}
 		}
-		w(`docker run --rm %s -v "$PWD/%s:/src" -w /src node:22 sh -c %s`, strings.Join(envs, " "), src, shq(c.Build.Command))
+		w("%s", withEnv(exports, fmt.Sprintf(`docker run --rm %s -v "$PWD/%s:/src" -w /src node:22 sh -c %s`, strings.Join(envs, " "), src, shq(c.Build.Command))))
 	}
 	out := c.OutputDir
 	if out != "" {
@@ -339,6 +347,22 @@ func (g *gen) readme(b *runtimes.Bundle) string {
 	}
 	s.WriteString("```\n")
 	return s.String()
+}
+
+// holdsPassword reports whether a build value has a generated database password in it.
+func holdsPassword(v string) bool { return strings.Contains(v, "${PAASOUT_DB_") }
+
+// withEnv runs cmd in a subshell that exports the given KEY=value words first, so values holding
+// generated database passwords reach a build through its environment (the command names the
+// key alone), never through a command line that ps shows. A build argument the Dockerfile uses
+// is still recorded in the image's history, as with any build argument; Dockerfiles that want
+// to avoid that read the value as a BuildKit secret instead (not set up here: it needs the
+// Dockerfile's RUN --mount=type=secret).
+func withEnv(exports []string, cmd string) string {
+	if len(exports) == 0 {
+		return cmd
+	}
+	return "( export " + strings.Join(exports, " ") + "\n  " + cmd + " )"
 }
 
 var placeholderRe = regexp.MustCompile(`\$\{(PAASOUT_[A-Z0-9_]+)\}`)

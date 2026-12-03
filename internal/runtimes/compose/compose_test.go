@@ -187,7 +187,7 @@ func TestIngressHostsAndBindings(t *testing.T) {
 		t.Error("APP_DOMAIN must be a hostname on the preview")
 	}
 	d := file(t, b, "deploy.sh")
-	if !strings.Contains(d, `--build-arg 'DATABASE_URL=mysql://app:'"$PAASOUT_DB_DB_PASSWORD"'@db:3306/app'`) {
+	if !strings.Contains(d, `( export 'DATABASE_URL=mysql://app:'"$PAASOUT_DB_DB_PASSWORD"'@db:3306/app'`) || !strings.Contains(d, "--build-arg DATABASE_URL ") {
 		t.Errorf("build-time db binding not expanded:\n%s", d)
 	}
 	if !strings.Contains(d, "docker login 'registry.digitalocean.com'") {
