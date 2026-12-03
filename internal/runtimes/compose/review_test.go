@@ -1,10 +1,12 @@
 package compose
 
 import (
+	"bytes"
 	"context"
 	"io"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -117,3 +119,39 @@ func (s localServer) Run(_ context.Context, script string, out io.Writer) error 
 }
 func (localServer) Upload(context.Context, string, []byte, uint32) error { return nil }
 func (localServer) Host() string                                         { return "root@localhost" }
+
+// Finding: Stop and Restart skipped only Postgres and MySQL, so Redis, Valkey and Mongo were
+// stopped, and with nothing to skip `docker compose stop` (no services) stopped everything.
+func TestStopLeavesEveryDatabaseRunning(t *testing.T) {
+	dir := t.TempDir()
+	stub := "#!/bin/sh\nif [ \"$2\" = config ]; then printf '%s\\n' $SERVICES; else echo \"$*\" >> " + dir + "/calls; fi\n"
+	if err := os.WriteFile(filepath.Join(dir, "docker"), []byte(stub), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct {
+		name     string
+		dbs      []model.Database
+		services string
+		want     string // the compose command, "" for none
+	}{
+		{"redis and postgres", []model.Database{{Name: "db", Engine: model.EnginePostgres}, {Name: "cache", Engine: model.EngineRedis}, {Name: "docs", Engine: model.EngineMongo}}, "db cache docs web", "compose stop web"},
+		{"only a cache", []model.Database{{Name: "cache", Engine: model.EngineValkey}}, "cache", ""},
+	} {
+		comps := []model.Component{{Name: "web", Kind: model.KindService, HTTPPort: 80, Build: model.Build{Image: &model.ImageRef{Repository: "web"}}}}
+		if tc.want == "" {
+			comps = nil
+		}
+		b := genApp(t, &model.App{Name: "x", Databases: tc.dbs, Components: comps})
+		b.Dir = t.TempDir()
+		_ = os.Remove(filepath.Join(dir, "calls"))
+		var out bytes.Buffer
+		t.Setenv("SERVICES", tc.services)
+		if err := (Runtime{}).Stop(context.Background(), &runtimes.Deployment{Server: localServer{dir}, Bundle: b, Output: &out}); err != nil {
+			t.Fatalf("%s: %v\n%s", tc.name, err, out.String())
+		}
+		calls, _ := os.ReadFile(filepath.Join(dir, "calls"))
+		if strings.TrimSpace(string(calls)) != tc.want {
+			t.Errorf("%s: ran %q, want %q", tc.name, strings.TrimSpace(string(calls)), tc.want)
+		}
+	}
+}

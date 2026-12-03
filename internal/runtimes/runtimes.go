@@ -84,6 +84,9 @@ type Bundle struct {
 	// passwords; DBPasswordVars names the server-side variable holding each one).
 	DBEndpoints    map[string]DBEndpoint `json:"db_endpoints,omitempty"`
 	DBPasswordVars map[string]string     `json:"-"`
+	// DBServices are the runtime's names for every database it runs for the app, whatever the
+	// engine: what stopping or restarting the app leaves alone.
+	DBServices []string `json:"db_services,omitempty"`
 	// Summary says in one line what deploying does, for the plan (e.g. "Builds images on the
 	// server, runs migrate first, then starts web, worker").
 	Summary string `json:"summary,omitempty"`

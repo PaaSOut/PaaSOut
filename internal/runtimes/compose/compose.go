@@ -150,6 +150,11 @@ func (Runtime) Generate(app *model.App, opts runtimes.Options) (*runtimes.Bundle
 	add("README.md", []byte(g.readme(b)), 0o644)
 	b.Summary = g.summary()
 	g.endpoints(b)
+	for _, d := range app.Databases {
+		if svc, ok := g.dbSvc[d.Name]; ok {
+			b.DBServices = append(b.DBServices, svc)
+		}
+	}
 	return b, nil
 }
 

@@ -160,23 +160,26 @@ func (Runtime) FindDatabases(ctx context.Context, d *runtimes.Deployment) error 
 // Restart restarts the app's containers (runtimes.DataRuntime).
 func (Runtime) Restart(ctx context.Context, d *runtimes.Deployment) error {
 	// The app's own services only: the databases keep running (they hold the copied data).
-	return d.Server.Run(ctx, "cd "+d.Bundle.Dir+" && docker compose restart $(docker compose config --services"+appServicesFilter(d)+")\n", d.Output)
+	return d.Server.Run(ctx, appServices(d, "restart"), d.Output)
 }
 
 // Stop stops the app's own services, leaving its databases running (runtimes.AppStopper).
 func (Runtime) Stop(ctx context.Context, d *runtimes.Deployment) error {
-	return d.Server.Run(ctx, "cd "+d.Bundle.Dir+" && docker compose stop $(docker compose config --services"+appServicesFilter(d)+")\n", d.Output)
+	return d.Server.Run(ctx, appServices(d, "stop"), d.Output)
 }
 
-// appServicesFilter filters the databases out of `docker compose config --services`.
-func appServicesFilter(d *runtimes.Deployment) string {
-	var skip []string
-	for _, ep := range d.Bundle.DBEndpoints {
-		skip = append(skip, "-e "+shq("^"+ep.Host+"$"))
+// appServices runs `docker compose <cmd>` on the app's services, every database (whatever its
+// engine) left out. With no services left it runs nothing: `docker compose stop` without
+// names would stop them all.
+func appServices(d *runtimes.Deployment, cmd string) string {
+	list := "docker compose config --services"
+	if len(d.Bundle.DBServices) > 0 {
+		skip := append([]string(nil), d.Bundle.DBServices...)
+		sort.Strings(skip)
+		for i, s := range skip {
+			skip[i] = "-e " + shq(s)
+		}
+		list += " | grep -vx " + strings.Join(skip, " ") + " || true"
 	}
-	if len(skip) == 0 {
-		return ""
-	}
-	sort.Strings(skip)
-	return " | grep -v " + strings.Join(skip, " ")
+	return "cd " + d.Bundle.Dir + " && svcs=$(" + list + ") && if [ -n \"$svcs\" ]; then docker compose " + cmd + " $svcs; fi\n"
 }
