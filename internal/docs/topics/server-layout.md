@@ -1,0 +1,17 @@
+# What PaaSOut puts on a server (compose runtime)
+
+    /opt/paasout/edge/compose.yml      one Caddy for the whole server, ports 80/443
+    /opt/paasout/edge/Caddyfile        imports /opt/paasout/apps/*/Caddyfile
+    /opt/paasout/apps/<app>/
+      compose.yml                      the app's components; jobs use the "jobs" profile
+      Caddyfile.tmpl / Caddyfile       the app's domains, preview hostname and routes
+      deploy.sh                        fetch, build, pre-deploy jobs, start, reload Caddy
+      secrets.env                      secret values (0600)
+      generated.env                    values created on the server once (database passwords)
+      paasout.json                     what the app is (for capacity and clash checks)
+      src/                             git checkouts used for builds
+      releases.log                     one line per deploy
+
+Redeploy: `ssh <server> /opt/paasout/apps/<app>/deploy.sh`. Logs: `docker compose logs -f` in
+the app's directory. Scheduled jobs: `/etc/cron.d/paasout-<app>`. Docker network: `paasout`.
+Nothing here depends on PaaSOut staying installed.

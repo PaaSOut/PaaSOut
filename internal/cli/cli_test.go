@@ -1,0 +1,110 @@
+package cli
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	_ "github.com/hillelcoren/paasout/internal/cmds"
+)
+
+const fixture = "../../testdata/digitalocean/laravel-multi.yaml"
+
+func run(t *testing.T, args ...string) (int, string, string) {
+	t.Helper()
+	t.Setenv("PAASOUT_HOME", t.TempDir())
+	var out, errb bytes.Buffer
+	code := Run(context.Background(), args, IO{In: strings.NewReader(""), Out: &out, Err: &errb})
+	return code, out.String(), errb.String()
+}
+
+func TestAnalyzeJSON(t *testing.T) {
+	code, out, _ := run(t, "analyze", fixture, "--json")
+	if code != 0 {
+		t.Fatalf("exit %d: %s", code, out)
+	}
+	var res struct {
+		SchemaVersion string `json:"schema_version"`
+		OK            bool
+		Command       string
+		Data          struct {
+			App        string   `json:"app"`
+			SecretKeys []string `json:"secret_keys"`
+		}
+		Next []struct{ CLI, Tool string }
+	}
+	if err := json.Unmarshal([]byte(out), &res); err != nil {
+		t.Fatalf("not JSON: %v\n%s", err, out)
+	}
+	if !res.OK || res.SchemaVersion != "1" || res.Command != "analyze" || res.Data.App != "acme-shop" || len(res.Data.SecretKeys) != 4 || len(res.Next) == 0 {
+		t.Errorf("%+v", res)
+	}
+}
+
+func TestErrorsAreStructured(t *testing.T) {
+	code, out, _ := run(t, "plan", fixture, "--json")
+	var res struct {
+		OK    bool
+		Error struct{ Code, Message, Hint string }
+	}
+	_ = json.Unmarshal([]byte(out), &res)
+	if code != 2 || res.OK || res.Error.Code != "MISSING_TARGET" || res.Error.Hint == "" {
+		t.Errorf("exit %d: %s", code, out)
+	}
+	code, _, errText := run(t, "plan", "--bogus")
+	if code != 2 || !strings.Contains(errText, "unknown flag --bogus") || !strings.Contains(errText, "--env-file") {
+		t.Errorf("exit %d: %s", code, errText)
+	}
+	code, _, errText = run(t, "plan")
+	if code != 2 || !strings.Contains(errText, "<source>") {
+		t.Errorf("missing positional: exit %d: %s", code, errText)
+	}
+	code, _, _ = run(t, "nonsense")
+	if code != 2 {
+		t.Errorf("unknown command exit %d", code)
+	}
+}
+
+func TestHelpAndTwoWordCommands(t *testing.T) {
+	_, out, _ := run(t, "plan", "--help")
+	for _, want := range []string{"--new", "--host", "--server", "Effect: plan", "MCP tool: plan", "Examples:"} {
+		if !strings.Contains(out, want) {
+			t.Errorf("plan help lacks %q", want)
+		}
+	}
+	code, out, _ := run(t, "servers", "list")
+	if code != 0 || !strings.Contains(out, "No servers yet") {
+		t.Errorf("servers list: %d %s", code, out)
+	}
+	_, out, _ = run(t, "help", "servers", "add")
+	if !strings.Contains(out, "MCP tool: servers_add") {
+		t.Errorf("help servers add: %s", out)
+	}
+}
+
+func TestApproveNeedsAPerson(t *testing.T) {
+	// Non-interactive approve without --yes must refuse, never hang.
+	dir := t.TempDir()
+	plan := filepath.Join(dir, "p.json")
+	_ = os.WriteFile(plan, []byte(`{"plan_id":"plan_x","inputs":{"source":"`+fixture+`"}}`), 0o644)
+	code, _, errText := run(t, "approve", plan)
+	if code == 0 {
+		t.Errorf("approve succeeded without a person: %s", errText)
+	}
+}
+
+func TestEventsStream(t *testing.T) {
+	code, out, _ := run(t, "export", fixture, "--out", t.TempDir()+"/x", "--events")
+	if code != 0 {
+		t.Fatalf("exit %d: %s", code, out)
+	}
+	lines := strings.Split(strings.TrimSpace(out), "\n")
+	var last map[string]any
+	if err := json.Unmarshal([]byte(lines[len(lines)-1]), &last); err != nil || last["type"] != "result" {
+		t.Errorf("last NDJSON line: %s", lines[len(lines)-1])
+	}
+}

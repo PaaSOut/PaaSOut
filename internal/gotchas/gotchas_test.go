@@ -1,0 +1,102 @@
+package gotchas
+
+import (
+	"os"
+	"path/filepath"
+	"testing"
+
+	"github.com/hillelcoren/paasout/internal/model"
+	"github.com/hillelcoren/paasout/internal/sources/digitalocean"
+)
+
+func fixture(t *testing.T, name string) *model.App {
+	t.Helper()
+	p := filepath.Join("..", "..", "testdata", "digitalocean", name)
+	data, err := os.ReadFile(p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	app, err := digitalocean.ParseSpec(data, p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return app
+}
+
+func byRule(fs []Finding) map[string]Severity {
+	m := map[string]Severity{}
+	for _, f := range fs {
+		if old, ok := m[f.Rule]; !ok || f.Severity.rank() < old.rank() {
+			m[f.Rule] = f.Severity
+		}
+	}
+	return m
+}
+
+func TestTriggers(t *testing.T) {
+	laravel := byRule(Check(Input{App: fixture(t, "laravel-multi.yaml"), Runtime: "compose"}))
+	node := byRule(Check(Input{App: fixture(t, "node-buildpack.yaml"), Runtime: "compose"}))
+	cases := []struct {
+		rule string
+		got  map[string]Severity
+		want Severity
+	}{
+		{"app-calls-paas-api", laravel, Warning},
+		{"managed-database", laravel, Warning},
+		{"deploy-on-push", laravel, Warning},
+		{"release-jobs", laravel, Info},
+		{"real-ip-header", laravel, Info},
+		{"health-checks", laravel, Info},
+		{"secrets-required", laravel, Info},
+		{"platform-extras", laravel, Warning},
+		{"buildpack-build", node, Warning},
+		{"scheduled-jobs", node, Info},
+		{"bindable-variables", node, Warning},
+		{"scaling", node, Info},
+		{"static-sites", node, Info},
+		{"unmapped-settings", node, Warning},
+		{"managed-database", node, Info}, // a dev database is recreated
+	}
+	for _, c := range cases {
+		if got, ok := c.got[c.rule]; !ok || got != c.want {
+			t.Errorf("%s: got %q (present %v), want %q", c.rule, got, ok, c.want)
+		}
+	}
+	// Negative: rules that must not fire.
+	for _, r := range []string{"buildpack-build", "scheduled-jobs", "unmapped-settings", "static-sites", "scaling"} {
+		if _, ok := laravel[r]; ok {
+			t.Errorf("%s fired on laravel-multi", r)
+		}
+	}
+	for _, r := range []string{"app-calls-paas-api", "deploy-on-push", "release-jobs", "real-ip-header"} {
+		if _, ok := node[r]; ok {
+			t.Errorf("%s fired on node-buildpack", r)
+		}
+	}
+}
+
+func TestCoolifyHandlesDeployOnPush(t *testing.T) {
+	got := byRule(Check(Input{App: fixture(t, "laravel-multi.yaml"), Runtime: "coolify"}))
+	if got["deploy-on-push"] != Info {
+		t.Errorf("deploy-on-push on coolify: %q", got["deploy-on-push"])
+	}
+}
+
+func TestBlockersFirst(t *testing.T) {
+	app := fixture(t, "node-buildpack.yaml")
+	app.Extra["functions"] = "1"
+	fs := Check(Input{App: app})
+	if fs[0].Severity != Blocker {
+		t.Errorf("first finding is %s", fs[0].Severity)
+	}
+}
+
+func TestCatalogDocumented(t *testing.T) {
+	seen := map[string]bool{}
+	for _, r := range Catalog() {
+		if r.ID == "" || r.Title == "" || r.Check == nil || seen[r.ID] {
+			t.Errorf("bad rule %+v", r)
+		}
+		seen[r.ID] = true
+	}
+}

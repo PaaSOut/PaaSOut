@@ -1,0 +1,39 @@
+# A buildpack Node API with a dev Postgres, a static frontend, a cron job and a future key.
+name: notes
+region: ams
+services:
+  - name: api
+    github: { repo: acme/notes, branch: production }
+    source_dir: api
+    environment_slug: node-js
+    build_command: npm ci && npm run build
+    run_command: npm start
+    http_port: 3000
+    instance_count: 2
+    routes:
+      - path: /api
+    envs:
+      - { key: DATABASE_URL, scope: RUN_TIME, value: '${db.DATABASE_URL}' }
+      - { key: PUBLIC_URL, value: '${APP_URL}' }
+      - { key: SENTRY_RELEASE, scope: BUILD_TIME, value: '${_self.COMMIT_HASH}' }
+      - { key: MYSTERY, value: '${other.THING}' }
+static_sites:
+  - name: frontend
+    github: { repo: acme/notes, branch: production }
+    source_dir: web
+    build_command: npm ci && npm run build
+    output_dir: dist
+    catchall_document: index.html
+    routes:
+      - path: /
+jobs:
+  - name: nightly-cleanup
+    kind: SCHEDULED
+    schedule: { cron: '0 3 * * *' }
+    github: { repo: acme/notes, branch: production }
+    source_dir: api
+    environment_slug: node-js
+    run_command: npm run cleanup
+databases:
+  - { name: db, engine: PG, version: '16', production: false }
+some_future_setting: true

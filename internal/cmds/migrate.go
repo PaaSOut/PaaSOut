@@ -1,0 +1,350 @@
+// Package cmds defines every PaaSOut command in the registry. The CLI and the MCP server are
+// generated from these definitions; nothing here knows which one is calling, except where a
+// person's approval is required.
+package cmds
+
+import (
+	"context"
+	"fmt"
+	"os"
+	"path/filepath"
+	"strings"
+
+	"github.com/hillelcoren/paasout/internal/commands"
+	"github.com/hillelcoren/paasout/internal/gotchas"
+	"github.com/hillelcoren/paasout/internal/migrate"
+	"github.com/hillelcoren/paasout/internal/runtimes"
+	"github.com/hillelcoren/paasout/internal/state"
+
+	// Adapters register themselves.
+	_ "github.com/hillelcoren/paasout/internal/runtimes/compose"
+	_ "github.com/hillelcoren/paasout/internal/sources/digitalocean"
+)
+
+type analyzeIn struct {
+	Source  string `json:"source" cli:"arg" jsonschema:"the app to read: an App Platform spec file (.do/app.yaml) or a repo directory containing one"`
+	Runtime string `json:"runtime,omitempty" jsonschema:"target runtime, to tailor the gotchas (default compose)"`
+	EnvFile string `json:"env_file,omitempty" jsonschema:"path to a .env file with secret values; only its keys are read, to report which secrets are missing"`
+	Repo    string `json:"repo,omitempty" jsonschema:"path to a local checkout of the app's code, for code-level gotcha checks"`
+	Detail  bool   `json:"detail,omitempty" jsonschema:"include handled/info gotchas and full component data in the summary"`
+}
+
+type targetFlags struct {
+	Runtime  string `json:"runtime,omitempty" jsonschema:"what the app runs on afterwards: compose (default)"`
+	Server   string `json:"server,omitempty" jsonschema:"a server from your inventory (paasout servers list); with --new, the name for the new server; with --host, the name to save it under"`
+	Host     string `json:"host,omitempty" jsonschema:"an existing server as user@address (ssh with your own keys)"`
+	New      bool   `json:"new,omitempty" jsonschema:"create a new server for the app (a DigitalOcean droplet; needs DIGITALOCEAN_TOKEN)"`
+	Provider string `json:"provider,omitempty" jsonschema:"provider for --new: digitalocean (default)"`
+	Region   string `json:"region,omitempty" jsonschema:"region for --new, e.g. nyc1 (default: nearest to the app's current region)"`
+	Size     string `json:"size,omitempty" jsonschema:"size slug for --new, e.g. s-2vcpu-4gb (default: smallest that fits)"`
+	SSHKey   string `json:"ssh_key,omitempty" jsonschema:"public key for --new (default ~/.ssh/id_ed25519.pub)"`
+	Name     string `json:"name,omitempty" jsonschema:"the app's name on the server (default: its name on the platform)"`
+	EnvFile  string `json:"env_file,omitempty" jsonschema:"path to a .env file with the secret values; values go only to the server and are never shown"`
+	Repo     string `json:"repo,omitempty" jsonschema:"path to a local checkout of the app's code, for code-level gotcha checks"`
+}
+
+type planIn struct {
+	Source string `json:"source" cli:"arg" jsonschema:"the app to move: an App Platform spec file or a repo directory containing .do/app.yaml"`
+	targetFlags
+	Out string `json:"out,omitempty" jsonschema:"where to write the plan file (default paasout-plan-<app>.json)"`
+}
+
+type applyIn struct {
+	Plan string `json:"plan" cli:"arg" jsonschema:"path to the plan file written by plan"`
+	Yes  bool   `json:"yes,omitempty" jsonschema:"CLI only: confirm without a prompt (for scripts and CI run by a person). Ignored over MCP, where a person approves with paasout approve"`
+}
+
+type approveIn struct {
+	Plan string `json:"plan" cli:"arg" jsonschema:"path to the plan file to approve"`
+	Yes  bool   `json:"yes,omitempty" jsonschema:"approve without the interactive prompt"`
+}
+
+type exportIn struct {
+	Source  string `json:"source" cli:"arg" jsonschema:"the app: an App Platform spec file or a repo directory containing .do/app.yaml"`
+	Runtime string `json:"runtime,omitempty" jsonschema:"runtime to generate files for: compose (default)"`
+	Out     string `json:"out,omitempty" jsonschema:"directory to write into (default ./paasout-<app>)"`
+	Name    string `json:"name,omitempty" jsonschema:"the app's name on the server"`
+	Force   bool   `json:"force,omitempty" jsonschema:"overwrite files in a non-empty directory"`
+}
+
+func init() {
+	commands.Register(&commands.Command{
+		Name: "analyze", Effect: commands.EffectRead,
+		Summary:     "Read an app from its PaaS and report what moves automatically, what needs you, and which secrets to supply",
+		Description: "Reads only. Lists components, databases, domains, secret names (never values) and gotchas: what the platform was doing silently that a server won't do until someone sets it up.",
+		Examples: []commands.Example{
+			{Description: "Analyze an App Platform spec", CLI: "paasout analyze .do/app.yaml"},
+			{Description: "Analyze a repo and check which secrets an env file is missing", CLI: "paasout analyze ~/code/shop --env-file shop.env"},
+		},
+		Input: &analyzeIn{},
+		Run: func(ctx context.Context, e *commands.Env, raw any) (*commands.Result, error) {
+			in := raw.(*analyzeIn)
+			app, err := migrate.Load(ctx, in.Source)
+			if err != nil {
+				return nil, commands.Errorf("SOURCE_UNREADABLE", commands.ExitUsage, "pass an App Platform spec (.do/app.yaml) or a repo directory containing one; `paasout sources` lists what's supported", "%v", err)
+			}
+			keys, err := migrate.EnvKeys(in.EnvFile)
+			if err != nil {
+				return nil, commands.Errorf("ENV_FILE", commands.ExitUsage, "check the path and KEY=VALUE format", "cannot read the env file: %v", err)
+			}
+			runtime := in.Runtime
+			if runtime == "" {
+				runtime = "compose"
+			}
+			rt, ok := runtimes.Get(runtime)
+			if !ok {
+				return nil, commands.Errorf("UNKNOWN_RUNTIME", commands.ExitUsage, "see `paasout targets`", "runtime %q isn't available", runtime)
+			}
+			b, err := rt.Generate(app, runtimes.Options{})
+			if err != nil {
+				return nil, err
+			}
+			r := migrate.Analyze(app, runtime, in.Repo, keys, b.SecretKeys)
+			text := r.Text()
+			if in.Detail {
+				text += "\n" + handledText(r.Gotchas)
+			}
+			src := quote(in.Source)
+			next := []commands.Next{
+				{Why: "Plan the move to a new droplet", CLI: "paasout plan " + src + " --new" + envFlag(in.EnvFile), Tool: "plan", Args: map[string]any{"source": in.Source, "new": true}},
+			}
+			if servers, _ := state.Servers(); len(servers) > 0 {
+				next = append(next, commands.Next{Why: "Or add it to a server you already have", CLI: "paasout plan " + src + " --server " + servers[0].Name + envFlag(in.EnvFile), Tool: "plan", Args: map[string]any{"source": in.Source, "server": servers[0].Name}})
+			} else {
+				next = append(next, commands.Next{Why: "Or move it to an existing server", CLI: "paasout plan " + src + " --host root@<server-ip>" + envFlag(in.EnvFile), Tool: "plan", Args: map[string]any{"source": in.Source, "host": "root@<server-ip>"}})
+			}
+			next = append(next, commands.Next{Why: "See the generated files without touching a server", CLI: "paasout export " + src, Tool: "export", Args: map[string]any{"source": in.Source}})
+			return &commands.Result{OK: true, Summary: text, Data: r, Next: next}, nil
+		},
+	})
+
+	commands.Register(&commands.Command{
+		Name: "plan", Effect: commands.EffectPlan,
+		Summary: "Plan moving an app to a server (new or existing, alone or next to other apps) and write a reviewable plan file",
+		Description: "Reads the app, then either inspects an existing server (read-only: Docker, free ports, RAM, apps already there) or prices a new droplet. " +
+			"Writes a plan with every action, the monthly cost of anything new, capacity, clashes and gotchas, identified by a plan_id. Nothing on any server changes.",
+		Examples: []commands.Example{
+			{Description: "First app: create a new droplet for it", CLI: "paasout plan .do/app.yaml --new --server apps-1 --env-file shop.env"},
+			{Description: "Next apps: add them to the same droplet", CLI: "paasout plan ../blog/.do/app.yaml --server apps-1 --env-file blog.env"},
+			{Description: "An existing server you already run", CLI: "paasout plan .do/app.yaml --host root@203.0.113.10 --env-file shop.env"},
+		},
+		Input: &planIn{},
+		Run: func(ctx context.Context, e *commands.Env, raw any) (*commands.Result, error) {
+			in := raw.(*planIn)
+			built, err := migrate.BuildPlan(ctx, toInputs(in.Source, in.targetFlags), func(s string) { e.Progress("plan", "%s", s) })
+			if err != nil {
+				return nil, err
+			}
+			p := built.Plan
+			out := in.Out
+			if out == "" {
+				out = "paasout-plan-" + p.App + ".json"
+			}
+			if err := migrate.SavePlan(p, out); err != nil {
+				return nil, err
+			}
+			text := p.Text() + "\nPlan written to " + out + "."
+			var next []commands.Next
+			switch {
+			case p.Blockers > 0:
+				text += " It has blockers: fix them, then plan again."
+			case len(p.MissingSecrets) > 0:
+				next = append(next, commands.Next{Why: "Supply the missing secrets in an env file, then plan again", CLI: "paasout plan " + quote(in.Source) + " ... --env-file <file>"})
+			default:
+				next = append(next,
+					commands.Next{Why: "A person approves the plan (agents can't)", CLI: "paasout approve " + quote(out), HumanOnly: true},
+					commands.Next{Why: "Apply exactly this plan", CLI: "paasout apply " + quote(out), Tool: "apply", Args: map[string]any{"plan": out}},
+				)
+			}
+			return &commands.Result{OK: true, Summary: text, Data: map[string]any{"plan_file": out, "plan": p}, Next: next}, nil
+		},
+	})
+
+	commands.Register(&commands.Command{
+		Name: "approve", Effect: commands.EffectApprove, CLIOnly: true,
+		Summary:     "Approve a plan as a person, so an agent (or a later apply) may run it",
+		Description: "Shows the plan and records your approval of its plan_id in ~/.paasout/approvals. Not offered over MCP: approval is the step a person keeps. If anything changes, the plan_id changes and needs a new approval.",
+		Examples:    []commands.Example{{Description: "Approve a plan an agent prepared", CLI: "paasout approve paasout-plan-shop.json"}},
+		Input:       &approveIn{},
+		Run: func(ctx context.Context, e *commands.Env, raw any) (*commands.Result, error) {
+			in := raw.(*approveIn)
+			p, err := migrate.ReadPlan(in.Plan)
+			if err != nil {
+				return nil, err
+			}
+			if _, err := migrate.Verify(ctx, p, func(s string) { e.Progress("verify", "%s", s) }); err != nil {
+				return nil, err
+			}
+			if !in.Yes {
+				if !e.Interactive || e.Confirm == nil {
+					return nil, commands.Errorf("NEEDS_TERMINAL", commands.ExitNeedsApproval, "run this in a terminal, or pass --yes if you are the person approving", "approve asks a person to confirm")
+				}
+				fmt.Fprintln(os.Stderr, p.Text())
+				if !e.Confirm("Approve this plan?") {
+					return nil, commands.Errorf("DECLINED", commands.ExitNeedsApproval, "", "not approved")
+				}
+			}
+			who := os.Getenv("USER")
+			if err := state.Approve(p.PlanID, who); err != nil {
+				return nil, err
+			}
+			return &commands.Result{OK: true, Summary: fmt.Sprintf("Approved %s (%s to %s).", p.PlanID, p.App, p.Target.Server),
+				Data: map[string]any{"plan_id": p.PlanID},
+				Next: []commands.Next{{Why: "Apply it (you or your agent)", CLI: "paasout apply " + quote(in.Plan), Tool: "apply", Args: map[string]any{"plan": in.Plan}}}}, nil
+		},
+	})
+
+	commands.Register(&commands.Command{
+		Name: "apply", Effect: commands.EffectCostsMoney,
+		Summary: "Apply an approved plan: create or prepare the server, upload the app, build and start it",
+		Description: "Recomputes the plan and refuses if anything changed (PLAN_STALE). Needs a person's approval: `paasout approve`, a terminal confirmation, or --yes on the CLI. " +
+			"Safe to run again after a failure. The old platform is never touched.",
+		Examples: []commands.Example{
+			{Description: "Apply, confirming in the terminal", CLI: "paasout apply paasout-plan-shop.json"},
+			{Description: "Apply from CI (a person committed to it)", CLI: "paasout apply paasout-plan-shop.json --yes --events"},
+		},
+		Input: &applyIn{},
+		Run: func(ctx context.Context, e *commands.Env, raw any) (*commands.Result, error) {
+			in := raw.(*applyIn)
+			p, err := migrate.ReadPlan(in.Plan)
+			if err != nil {
+				return nil, err
+			}
+			built, err := migrate.Verify(ctx, p, func(s string) { e.Progress("verify", "%s", s) })
+			if err != nil {
+				return nil, err
+			}
+			if err := approved(e, built.Plan, in.Yes && e.Via == commands.ViaCLI, in.Plan); err != nil {
+				return nil, err
+			}
+			out, err := migrate.Apply(ctx, e, built)
+			if err != nil {
+				return nil, err
+			}
+			text := fmt.Sprintf("%s is running on %s (%s).", out.App, out.Server, out.Address)
+			if out.PreviewURL != "" {
+				text += " Preview: " + out.PreviewURL
+			}
+			if len(out.Domains) > 0 {
+				text += fmt.Sprintf("\nWhen the preview looks right, point %s at %s (lower the TTL first). The old app is untouched until you remove it.", strings.Join(out.Domains, ", "), out.Address)
+			}
+			return &commands.Result{OK: true, Summary: text, Data: out, Next: []commands.Next{
+				{Why: "Check the app answers on the server, and whether DNS points there yet", CLI: "paasout verify " + out.App + " --server " + out.Server, Tool: "verify", Args: map[string]any{"app": out.App, "server": out.Server}},
+				{Why: "Add another app to this server", CLI: "paasout plan <other-app> --server " + out.Server, Tool: "plan", Args: map[string]any{"server": out.Server}},
+			}}, nil
+		},
+	})
+
+	commands.Register(&commands.Command{
+		Name: "export", Effect: commands.EffectLocal,
+		Summary:     "Write the runtime files for an app to a local directory, without touching any server",
+		Description: "The same files apply uploads: compose.yml, Caddyfile.tmpl, deploy.sh, secrets.env.example, paasout.json and a README. Use it to inspect, commit or deploy by hand.",
+		Examples:    []commands.Example{{Description: "Export Compose files", CLI: "paasout export .do/app.yaml --out ./deploy"}},
+		Input:       &exportIn{},
+		Run: func(ctx context.Context, e *commands.Env, raw any) (*commands.Result, error) {
+			in := raw.(*exportIn)
+			app, err := migrate.Load(ctx, in.Source)
+			if err != nil {
+				return nil, commands.Errorf("SOURCE_UNREADABLE", commands.ExitUsage, "see `paasout sources`", "%v", err)
+			}
+			runtime := in.Runtime
+			if runtime == "" {
+				runtime = "compose"
+			}
+			rt, ok := runtimes.Get(runtime)
+			if !ok {
+				return nil, commands.Errorf("UNKNOWN_RUNTIME", commands.ExitUsage, "see `paasout targets`", "runtime %q isn't available", runtime)
+			}
+			b, err := rt.Generate(app, runtimes.Options{AppName: in.Name})
+			if err != nil {
+				return nil, err
+			}
+			dir := in.Out
+			if dir == "" {
+				dir = "paasout-" + b.App
+			}
+			if entries, _ := os.ReadDir(dir); len(entries) > 0 && !in.Force {
+				return nil, commands.Errorf("DIR_NOT_EMPTY", commands.ExitUsage, "choose another --out, or pass --force to overwrite", "%s is not empty", dir)
+			}
+			var paths []string
+			for _, f := range b.Files {
+				p := filepath.Join(dir, f.Path)
+				if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+					return nil, err
+				}
+				if err := os.WriteFile(p, f.Content, os.FileMode(f.Mode)); err != nil {
+					return nil, err
+				}
+				paths = append(paths, p)
+			}
+			return &commands.Result{OK: true,
+				Summary: fmt.Sprintf("Wrote %d files for %s to %s: %s. Secrets needed: %s.", len(paths), b.App, dir, strings.Join(fileNames(b), ", "), orNone(b.SecretKeys)),
+				Data:    map[string]any{"dir": dir, "files": paths, "secret_keys": b.SecretKeys, "manifest": b.Manifest},
+				Next:    []commands.Next{{Why: "Plan deploying it to a server", CLI: "paasout plan " + quote(in.Source) + " --new", Tool: "plan", Args: map[string]any{"source": in.Source, "new": true}}},
+			}, nil
+		},
+	})
+}
+
+// approved enforces the approval rule for create/costs-money/destructive steps.
+func approved(e *commands.Env, p *migrate.Plan, cliYes bool, planPath string) error {
+	if e.Approve == commands.ApproveAuto || state.Approved(p.PlanID) || cliYes {
+		return nil
+	}
+	if e.Via == commands.ViaCLI && e.Interactive && e.Confirm != nil && e.Approve == commands.ApproveTerminal {
+		fmt.Fprintln(os.Stderr, p.Text())
+		if e.Confirm("Apply this plan now?") {
+			return state.Approve(p.PlanID, os.Getenv("USER"))
+		}
+		return commands.Errorf("DECLINED", commands.ExitNeedsApproval, "", "not applied")
+	}
+	return &commands.Error{Code: "NEEDS_APPROVAL", Exit: commands.ExitNeedsApproval,
+		Message:      fmt.Sprintf("plan %s needs a person's approval before it can change servers", p.PlanID),
+		Hint:         "ask the person to run `paasout approve " + planPath + "` in their terminal (it shows the plan first), then call apply again",
+		RetryCommand: "paasout apply " + quote(planPath)}
+}
+
+func toInputs(source string, f targetFlags) migrate.Inputs {
+	return migrate.Inputs{Source: source, Runtime: f.Runtime, Name: f.Name, Server: f.Server, Host: f.Host, New: f.New,
+		Provider: f.Provider, Region: f.Region, Size: f.Size, SSHKey: f.SSHKey, EnvFile: f.EnvFile, Repo: f.Repo}
+}
+
+func handledText(fs []gotchas.Finding) string {
+	var b strings.Builder
+	b.WriteString("Handled automatically:")
+	for _, f := range fs {
+		if f.Severity == gotchas.Info {
+			fmt.Fprintf(&b, "\n  [%s] %s", f.Rule, f.Detail)
+		}
+	}
+	return b.String()
+}
+
+func fileNames(b *runtimes.Bundle) []string {
+	var out []string
+	for _, f := range b.Files {
+		out = append(out, f.Path)
+	}
+	return out
+}
+
+func envFlag(p string) string {
+	if p == "" {
+		return " --env-file <secrets.env>"
+	}
+	return " --env-file " + quote(p)
+}
+
+func quote(s string) string {
+	if s == "" || strings.ContainsAny(s, " '\"$&;|<>()") {
+		return "'" + strings.ReplaceAll(s, "'", `'\''`) + "'"
+	}
+	return s
+}
+
+func orNone(list []string) string {
+	if len(list) == 0 {
+		return "none"
+	}
+	return strings.Join(list, ", ")
+}

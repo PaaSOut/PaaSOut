@@ -1,0 +1,51 @@
+# A Laravel app shaped like a real one: one image, a web service, two workers, a pre-deploy
+# migration, a managed MySQL reached through secrets, and a custom domain.
+name: acme-shop
+region: nyc
+envs:
+  - { key: APP_ENV, value: production }
+  - { key: APP_DEBUG, value: 'false' }
+  - { key: LOG_CHANNEL, value: stderr }
+  - { key: BEHIND_APP_PLATFORM, value: 'true' }
+  - { key: APP_KEY, type: SECRET, value: 'EV[1:abc:def]' }
+  - { key: DB_HOST, type: SECRET }
+  - { key: DB_PASSWORD, type: SECRET }
+  - { key: DO_API_TOKEN, type: SECRET }
+  - { key: PRICE_NOTE, value: 'costs $5 a month' }
+services:
+  - name: web
+    github: { repo: acme/shop, branch: main, deploy_on_push: true }
+    dockerfile_path: .do/Dockerfile
+    source_dir: /
+    instance_size_slug: apps-s-1vcpu-1gb
+    instance_count: 1
+    http_port: 8080
+    health_check: { http_path: /up, initial_delay_seconds: 20 }
+    envs:
+      - { key: APP_BUILD, value: '${_self.COMMIT_HASH}' }
+workers:
+  - name: scheduler
+    github: { repo: acme/shop, branch: main, deploy_on_push: true }
+    dockerfile_path: .do/Dockerfile
+    source_dir: /
+    instance_size_slug: apps-s-1vcpu-0.5gb
+    run_command: sh -c 'cd /app && php artisan schedule:work'
+  - name: queue
+    github: { repo: acme/shop, branch: main, deploy_on_push: true }
+    dockerfile_path: .do/Dockerfile
+    source_dir: /
+    instance_size_slug: apps-s-1vcpu-1gb
+    run_command: php artisan queue:work --tries=3
+jobs:
+  - name: migrate
+    kind: PRE_DEPLOY
+    github: { repo: acme/shop, branch: main }
+    dockerfile_path: .do/Dockerfile
+    source_dir: /
+    instance_size_slug: apps-s-1vcpu-0.5gb
+    run_command: php artisan migrate --force
+domains:
+  - { domain: shop.example.com, type: PRIMARY }
+  - { domain: acme-shop-abc.ondigitalocean.app, type: DEFAULT }
+alerts:
+  - { rule: DEPLOYMENT_FAILED }

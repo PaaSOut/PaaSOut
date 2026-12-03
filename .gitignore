@@ -1,0 +1,8 @@
+/paasout
+/dist/
+paasout-plan-*.json
+paasout-*/
+*.env
+!testdata/**/*.env
+.DS_Store
+.claude/

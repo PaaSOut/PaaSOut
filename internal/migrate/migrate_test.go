@@ -1,0 +1,373 @@
+package migrate
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+
+	"github.com/hillelcoren/paasout/internal/commands"
+	"github.com/hillelcoren/paasout/internal/gotchas"
+	"github.com/hillelcoren/paasout/internal/providers/digitalocean"
+	"github.com/hillelcoren/paasout/internal/providers/ssh"
+	"github.com/hillelcoren/paasout/internal/runtimes"
+	"github.com/hillelcoren/paasout/internal/secrets"
+	"github.com/hillelcoren/paasout/internal/state"
+
+	_ "github.com/hillelcoren/paasout/internal/runtimes/compose"
+	_ "github.com/hillelcoren/paasout/internal/sources/digitalocean"
+)
+
+const laravel = "../../testdata/digitalocean/laravel-multi.yaml"
+const node = "../../testdata/digitalocean/node-buildpack.yaml"
+
+// fakeServer records what apply does to a server.
+type fakeServer struct {
+	mu      sync.Mutex
+	host    string
+	files   map[string]string
+	scripts []string
+	say     string // printed by every Run
+}
+
+func (f *fakeServer) Host() string { return f.host }
+func (f *fakeServer) Run(_ context.Context, script string, out io.Writer) error {
+	f.mu.Lock()
+	f.scripts = append(f.scripts, script)
+	f.mu.Unlock()
+	fmt.Fprintln(out, f.say)
+	return nil
+}
+func (f *fakeServer) Upload(_ context.Context, path string, content []byte, _ uint32) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.files[path] = string(content)
+	return nil
+}
+func (f *fakeServer) Output(context.Context, string) (string, error)     { return "", nil }
+func (f *fakeServer) WaitReachable(context.Context, time.Duration) error { return nil }
+
+func setup(t *testing.T) (servers map[string]*fakeServer, facts map[string]*ssh.Facts) {
+	t.Helper()
+	t.Setenv("PAASOUT_HOME", t.TempDir())
+	servers, facts = map[string]*fakeServer{}, map[string]*ssh.Facts{}
+	probe = func(_ context.Context, host string) (*ssh.Facts, error) {
+		if f, ok := facts[host]; ok {
+			return f, nil
+		}
+		return nil, errors.New("unreachable " + host)
+	}
+	connect = func(host string) interface {
+		runtimes.Server
+		Output(ctx context.Context, script string) (string, error)
+		WaitReachable(ctx context.Context, every time.Duration) error
+	} {
+		if servers[host] == nil {
+			servers[host] = &fakeServer{host: host, files: map[string]string{}}
+		}
+		return servers[host]
+	}
+	return servers, facts
+}
+
+func readyFacts(mem int, apps ...runtimes.Manifest) *ssh.Facts {
+	return &ssh.Facts{OS: "Ubuntu 24.04", MemoryMB: mem, Docker: "28.0", Compose: "2.30", Edge: len(apps) > 0, PublicIP: "203.0.113.5",
+		Tools: map[string]bool{"git": true, "curl": true, "openssl": true}, Apps: apps}
+}
+
+func envFile(t *testing.T, content string) string {
+	p := filepath.Join(t.TempDir(), "app.env")
+	if err := os.WriteFile(p, []byte(content), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	return p
+}
+
+const laravelEnv = "APP_KEY=base64:supersecretkey123\nDB_HOST=db.internal\nDB_PASSWORD=hunter2hunter2\nDO_API_TOKEN=dop_v1_abcdef\nPAASOUT_GIT_TOKEN=ghp_tokentokentoken\n"
+
+func testEnv() (*commands.Env, *[]commands.Event) {
+	var evs []commands.Event
+	var mu sync.Mutex
+	return &commands.Env{Via: commands.ViaCLI, Redactor: &secrets.Redactor{}, Emit: func(e commands.Event) {
+		mu.Lock()
+		evs = append(evs, e)
+		mu.Unlock()
+	}}, &evs
+}
+
+func TestExistingServerWithOtherApps(t *testing.T) {
+	_, facts := setup(t)
+	facts["root@203.0.113.5"] = readyFacts(4096, runtimes.Manifest{App: "blog", MemoryMB: 1024, Domains: []string{"shop.example.com"}})
+	if err := state.SaveServer(state.Server{Name: "apps-1", Host: "root@203.0.113.5", Provider: "ssh"}); err != nil {
+		t.Fatal(err)
+	}
+	b, err := BuildPlan(context.Background(), Inputs{Source: laravel, Server: "apps-1", EnvFile: envFile(t, laravelEnv)}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	p := b.Plan
+	ids := actionIDs(p)
+	if strings.Contains(ids, "install-docker") || strings.Contains(ids, "edge") || ids != "upload,deploy" {
+		t.Errorf("actions %s", ids)
+	}
+	if p.Capacity.Fits || p.Capacity.OtherAppsMB != 1024 || p.Capacity.OtherApps[0] != "blog" {
+		t.Errorf("capacity %+v", p.Capacity)
+	}
+	if p.Blockers != 1 || p.Gotchas[0].Rule != "domain-clash" {
+		t.Errorf("want a domain-clash blocker first: %d %+v", p.Blockers, p.Gotchas[0])
+	}
+	if !hasRule(p, "capacity") {
+		t.Error("no capacity warning")
+	}
+	if len(p.MissingSecrets) != 0 || p.PreviewURL != "https://acme-shop.203.0.113.5.sslip.io" {
+		t.Errorf("missing %v preview %s", p.MissingSecrets, p.PreviewURL)
+	}
+	env, _ := testEnv()
+	if _, err := Apply(context.Background(), env, b); err == nil || commands.AsError(err).Code != "BLOCKED" {
+		t.Errorf("apply must refuse a blocked plan: %v", err)
+	}
+}
+
+func TestFreshExistingServer(t *testing.T) {
+	_, facts := setup(t)
+	f := readyFacts(8192)
+	f.Docker, f.Port80 = "", "nginx"
+	facts["deploy@198.51.100.7"] = f
+	b, err := BuildPlan(context.Background(), Inputs{Source: laravel, Host: "deploy@198.51.100.7"}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if ids := actionIDs(b.Plan); ids != "install-docker,edge,upload,deploy" {
+		t.Errorf("actions %s", ids)
+	}
+	if b.Plan.Target.Server != "198.51.100.7" || !hasRule(b.Plan, "port-in-use") || len(b.Plan.MissingSecrets) != 4 {
+		t.Errorf("target %+v missing %v", b.Plan.Target, b.Plan.MissingSecrets)
+	}
+}
+
+func TestPlanIDAndStale(t *testing.T) {
+	_, facts := setup(t)
+	facts["root@203.0.113.5"] = readyFacts(8192)
+	in := Inputs{Source: laravel, Host: "root@203.0.113.5", EnvFile: envFile(t, laravelEnv)}
+	a, err := BuildPlan(context.Background(), in, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	facts["root@203.0.113.5"].MemoryFreeMB = 1234 // volatile facts don't change the id
+	b, _ := BuildPlan(context.Background(), in, nil)
+	if a.Plan.PlanID != b.Plan.PlanID || !strings.HasPrefix(a.Plan.PlanID, "plan_") {
+		t.Fatalf("ids differ: %s %s", a.Plan.PlanID, b.Plan.PlanID)
+	}
+	if _, err := Verify(context.Background(), a.Plan, nil); err != nil {
+		t.Errorf("fresh plan: %v", err)
+	}
+	facts["root@203.0.113.5"].Docker = "" // the server changed: Docker would now be installed
+	_, err = Verify(context.Background(), a.Plan, nil)
+	if e := commands.AsError(err); err == nil || e.Code != "PLAN_STALE" || e.Exit != commands.ExitStalePlan {
+		t.Errorf("want PLAN_STALE, got %v", err)
+	}
+	// A plan survives a JSON round trip.
+	path := filepath.Join(t.TempDir(), "plan.json")
+	if err := SavePlan(a.Plan, path); err != nil {
+		t.Fatal(err)
+	}
+	p, err := ReadPlan(path)
+	if err != nil || p.PlanID != a.Plan.PlanID {
+		t.Errorf("round trip: %v", err)
+	}
+}
+
+func TestMissingTarget(t *testing.T) {
+	setup(t)
+	_, err := BuildPlan(context.Background(), Inputs{Source: laravel}, nil)
+	if e := commands.AsError(err); e.Code != "MISSING_TARGET" || !strings.Contains(e.Hint, "--new") {
+		t.Errorf("%+v", e)
+	}
+	_, err = BuildPlan(context.Background(), Inputs{Source: laravel, Server: "nope"}, nil)
+	if e := commands.AsError(err); e.Code != "UNKNOWN_SERVER" {
+		t.Errorf("%+v", e)
+	}
+}
+
+func TestApplyExisting(t *testing.T) {
+	servers, facts := setup(t)
+	facts["root@203.0.113.5"] = readyFacts(8192)
+	b, err := BuildPlan(context.Background(), Inputs{Source: laravel, Host: "root@203.0.113.5", Server: "apps-1", EnvFile: envFile(t, laravelEnv)}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	env, evs := testEnv()
+	srvOut := "connecting with hunter2hunter2"
+	connect("root@203.0.113.5")
+	servers["root@203.0.113.5"].say = srvOut
+	out, err := Apply(context.Background(), env, b)
+	if err != nil {
+		t.Fatal(err)
+	}
+	f := servers["root@203.0.113.5"]
+	sec := f.files["/opt/paasout/apps/acme-shop/secrets.env"]
+	own := f.files["/opt/paasout/apps/acme-shop/paasout.env"]
+	if !strings.Contains(sec, "APP_KEY='base64:supersecretkey123'") || strings.Contains(sec, "PAASOUT_GIT_TOKEN") {
+		t.Errorf("secrets.env:\n%s", sec)
+	}
+	if !strings.Contains(own, "PAASOUT_GIT_TOKEN=") || !strings.Contains(own, "PAASOUT_SERVER_IP='203.0.113.5'") {
+		t.Errorf("paasout.env:\n%s", own)
+	}
+	for _, p := range []string{"/opt/paasout/edge/compose.yml", "/opt/paasout/edge/Caddyfile", "/opt/paasout/apps/acme-shop/deploy.sh", "/opt/paasout/apps/acme-shop/compose.yml"} {
+		if f.files[p] == "" {
+			t.Errorf("not uploaded: %s", p)
+		}
+	}
+	if last := f.scripts[len(f.scripts)-1]; !strings.Contains(last, "/opt/paasout/apps/acme-shop/deploy.sh") {
+		t.Errorf("last script %q", last)
+	}
+	for _, e := range *evs {
+		if strings.Contains(e.Message, "hunter2hunter2") {
+			t.Errorf("secret in an event: %q", e.Message)
+		}
+	}
+	for _, l := range out.LogTail {
+		if strings.Contains(l, "hunter2") {
+			t.Errorf("secret in the log tail: %q", l)
+		}
+	}
+	s, _ := state.FindServer("apps-1")
+	if s == nil || s.Host != "root@203.0.113.5" || len(s.Apps) != 1 || s.Apps[0] != "acme-shop" {
+		t.Errorf("inventory: %+v", s)
+	}
+	if out.PreviewURL != "https://acme-shop.203.0.113.5.sslip.io" {
+		t.Errorf("preview %s", out.PreviewURL)
+	}
+}
+
+func TestApplyMissingSecrets(t *testing.T) {
+	_, facts := setup(t)
+	facts["root@203.0.113.5"] = readyFacts(8192)
+	b, err := BuildPlan(context.Background(), Inputs{Source: laravel, Host: "root@203.0.113.5", EnvFile: envFile(t, "APP_KEY=x\n")}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	env, _ := testEnv()
+	_, err = Apply(context.Background(), env, b)
+	if e := commands.AsError(err); e.Code != "MISSING_SECRETS" || strings.Contains(e.Message, "APP_KEY") {
+		t.Errorf("%v", err)
+	}
+}
+
+// TestNewServerThenAddApp is the four-apps-on-one-droplet flow: the first plan creates the
+// droplet, the next app is added to it by name.
+func TestNewServerThenAddApp(t *testing.T) {
+	servers, facts := setup(t)
+	api := fakeDO(t)
+	doClient = func() (*digitalocean.Client, error) { return &digitalocean.Client{Token: "t", BaseURL: api.URL}, nil }
+	key := filepath.Join(t.TempDir(), "id.pub")
+	_ = os.WriteFile(key, []byte("ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl me@laptop\n"), 0o600)
+
+	b, err := BuildPlan(context.Background(), Inputs{Source: laravel, New: true, Server: "apps-1", SSHKey: key, EnvFile: envFile(t, laravelEnv)}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	p := b.Plan
+	if p.Target.Size != "s-2vcpu-4gb" || p.Target.Region != "nyc1" || p.Target.MonthlyUSD != 24 {
+		t.Errorf("target %+v", p.Target)
+	}
+	if ids := actionIDs(p); ids != "ssh-key,create-server,edge,upload,deploy" {
+		t.Errorf("actions %s", ids)
+	}
+	if p.Actions[1].Effect != commands.EffectCostsMoney || !strings.Contains(p.Actions[1].Title, "$24.00/month") {
+		t.Errorf("create action %+v", p.Actions[1])
+	}
+	env, _ := testEnv()
+	out, err := Apply(context.Background(), env, b)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if out.Address != "192.0.2.10" || servers["root@192.0.2.10"] == nil {
+		t.Fatalf("outcome %+v", out)
+	}
+	s, _ := state.FindServer("apps-1")
+	if s.CreatedBy != "paasout" || s.Provider != "digitalocean" || s.ID != "42" || s.Apps[0] != "acme-shop" {
+		t.Errorf("inventory %+v", s)
+	}
+
+	// The second app goes onto the same droplet.
+	facts["root@192.0.2.10"] = readyFacts(4096, runtimes.Manifest{App: "acme-shop", MemoryMB: 2560, Domains: []string{"shop.example.com"}})
+	b2, err := BuildPlan(context.Background(), Inputs{Source: node, Server: "apps-1"}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if b2.Plan.Target.New || actionIDs(b2.Plan) != "upload,deploy" || b2.Plan.Capacity.OtherApps[0] != "acme-shop" || b2.Plan.Blockers != 0 {
+		t.Errorf("second plan: new=%v actions=%s cap=%+v blockers=%d", b2.Plan.Target.New, actionIDs(b2.Plan), b2.Plan.Capacity, b2.Plan.Blockers)
+	}
+	// Planning --new under a name PaaSOut didn't create is refused.
+	_ = state.SaveServer(state.Server{Name: "mine", Host: "root@198.51.100.1", Provider: "ssh"})
+	_, err = BuildPlan(context.Background(), Inputs{Source: node, New: true, Server: "mine", SSHKey: key}, nil)
+	if e := commands.AsError(err); e.Code != "SERVER_EXISTS" {
+		t.Errorf("%v", err)
+	}
+}
+
+func fakeDO(t *testing.T) *httptest.Server {
+	created := false
+	mux := http.NewServeMux()
+	mux.HandleFunc("GET /v2/sizes", func(w http.ResponseWriter, r *http.Request) {
+		json.NewEncoder(w).Encode(map[string]any{"sizes": []map[string]any{
+			{"slug": "s-1vcpu-2gb", "memory": 2048, "vcpus": 1, "disk": 50, "price_monthly": 12, "regions": []string{"nyc1"}, "available": true},
+			{"slug": "s-2vcpu-4gb", "memory": 4096, "vcpus": 2, "disk": 80, "price_monthly": 24, "regions": []string{"nyc1"}, "available": true},
+			{"slug": "s-4vcpu-8gb", "memory": 8192, "vcpus": 4, "disk": 160, "price_monthly": 48, "regions": []string{"nyc1"}, "available": true},
+		}})
+	})
+	mux.HandleFunc("GET /v2/account/keys/{fp}", func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(404) })
+	mux.HandleFunc("POST /v2/account/keys", func(w http.ResponseWriter, r *http.Request) {
+		json.NewEncoder(w).Encode(map[string]any{"ssh_key": map[string]any{"id": 7}})
+	})
+	mux.HandleFunc("GET /v2/droplets", func(w http.ResponseWriter, r *http.Request) {
+		json.NewEncoder(w).Encode(map[string]any{"droplets": []any{}})
+	})
+	mux.HandleFunc("POST /v2/droplets", func(w http.ResponseWriter, r *http.Request) {
+		var req digitalocean.CreateRequest
+		_ = json.NewDecoder(r.Body).Decode(&req)
+		if req.Size != "s-2vcpu-4gb" || req.SSHKeys[0] != 7 || !strings.Contains(req.UserData, "get.docker.com") || req.Tags[0] != "paasout" {
+			t.Errorf("create request %+v", req)
+		}
+		created = true
+		json.NewEncoder(w).Encode(map[string]any{"droplet": map[string]any{"id": 42, "name": req.Name, "status": "new"}})
+	})
+	mux.HandleFunc("GET /v2/droplets/42", func(w http.ResponseWriter, r *http.Request) {
+		if !created {
+			w.WriteHeader(404)
+			return
+		}
+		json.NewEncoder(w).Encode(map[string]any{"droplet": map[string]any{"id": 42, "status": "active",
+			"networks": map[string]any{"v4": []map[string]string{{"ip_address": "10.0.0.2", "type": "private"}, {"ip_address": "192.0.2.10", "type": "public"}}}}})
+	})
+	s := httptest.NewServer(mux)
+	t.Cleanup(s.Close)
+	return s
+}
+
+func actionIDs(p *Plan) string {
+	var ids []string
+	for _, a := range p.Actions {
+		ids = append(ids, a.ID)
+	}
+	return strings.Join(ids, ",")
+}
+
+func hasRule(p *Plan, rule string) bool {
+	for _, g := range p.Gotchas {
+		if g.Rule == rule && g.Severity != gotchas.Info {
+			return true
+		}
+	}
+	return false
+}
