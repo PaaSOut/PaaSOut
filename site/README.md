@@ -1,0 +1,35 @@
+# PaaSOut site
+
+Colours: warm orange accent (`--acc`) on warm neutrals, light and dark. All colours are CSS variables at the top of each page.
+
+Static, no backend.
+
+| File | What it is |
+| --- | --- |
+| `Landing-Page.dc.html` | The landing page and savings calculator |
+| `Migration-Guide.dc.html` | Template for `/migrate/{source}-to-{provider}` pages |
+| `prices.json` | All price data for the calculator |
+| `llms.txt` | Summary for AI agents (serve at the site root) |
+
+## Updating prices
+
+Everything the calculator knows about money is in `prices.json`. The UI holds no prices.
+
+1. Replace the numbers under `platforms[].sizes[].price`, `platforms[].managed_db_price` and `providers[].servers[]` (`name`, `ram_mb`, `vcpu`, `price`). All prices are USD per month.
+2. Set `as_of` to the date you checked them (`YYYY-MM-DD`). It is shown in the small print.
+3. Set `"placeholder": false`. This removes the "placeholder prices" warning.
+4. Replace `providers[].url` with the real (or affiliate) links.
+
+The file is plain JSON so a scheduled job can rewrite it. Keep the shape and ids the same; ids appear in shared URLs (`?from=heroku&to=hetzner`).
+
+A platform with an empty `sizes` list (Vercel) is treated as usage-billed and only offers "my monthly bill" mode. Server sizing rules are under `sizing`.
+
+## Updating copy
+
+All landing page copy is in the template of `Landing-Page.dc.html`, top to bottom in page order. Edit it in the editor by clicking the text, or in the file. Guide copy is in `Migration-Guide.dc.html`; the source and provider names come from its `from` / `to` props, so one template serves every pair.
+
+## Before launch
+
+- Search both pages for `TODO`: the terminal output and the agent conversation are placeholders, to be replaced with a real run (the golden-path test produces one).
+- Add a real Open Graph image at `/og.png` (1200×630); the meta tags already point to it.
+- Point the footer guide links at the real `/migrate/...` routes.

@@ -1,0 +1,36 @@
+# PaaSOut
+
+> PaaSOut is a free, open-source (Apache-2.0) command-line tool and MCP server that moves an app off a PaaS onto a server you control, in one step.
+
+## What it does
+- Reads the app's config from the source platform using a read-only token.
+- Shows today's cost next to the new server's before anything is created.
+- Keeps managed databases where they are, or (with `--databases move`) recreates Postgres/MySQL on the server and copies the data.
+- Finds what the platform was silently doing ("gotchas"): pre-deploy migrations, workers and cron jobs, secrets, managed databases on private networks, calls to the PaaS's own API, real-IP headers, auto-deploy on push, buildpacks.
+- Creates or prepares the server, then hands the app to a runtime people already trust.
+- Steps away. Nothing on the server depends on PaaSOut. Several apps can share one server.
+
+## Supported
+- Sources: DigitalOcean App Platform, Heroku, Render, Railway, Fly.io, Vercel
+- Runtimes: Docker Compose + Caddy, Coolify, Dokploy, Kamal, Dokku
+- Servers: any server reachable over SSH, or a new DigitalOcean, Hetzner, Vultr, Linode, Lightsail or Scaleway server
+
+## Commands
+- `paasout analyze`: read the app's config and list gotchas (read-only)
+- `paasout plan`: show every change and any monthly cost before doing anything
+- `paasout approve`: a person approves the plan
+- `paasout apply`: build the server and deploy (with a test copy of the data when moving a database); the old platform is never touched
+- `paasout cutover`: final data copy, checked table by table, then the DNS records to change (needs its own approval)
+
+## Install
+- CLI: `go install github.com/hillelcoren/paasout/cmd/paasout@latest`
+- MCP (Claude): `claude mcp add paasout -- paasout mcp`
+
+## Rules for agents
+- An agent can analyze, plan and apply. Only a person can approve a plan.
+- Tokens stay on the user's machine.
+
+## Links
+- Source: https://github.com/hillelcoren/paasout
+- Site: https://paasout.com
+- Migration guides: https://paasout.com/migrate/{source}-to-{provider}, e.g. /migrate/digitalocean-app-platform-to-hetzner

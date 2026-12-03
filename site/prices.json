@@ -1,0 +1,42 @@
+{
+  "_README": "PLACEHOLDER DATA. Every price below is a made-up round number, not a real quote. Replace before launch. See README.md.",
+  "placeholder": true,
+  "as_of": "2026-12-03",
+  "currency": "USD",
+  "sizing": {
+    "_note": "server RAM needed = (sum of service RAM x headroom) + overhead_mb + (db_ram_mb per database moved onto the server)",
+    "headroom": 1.25,
+    "overhead_mb": 512,
+    "db_ram_mb": 1024
+  },
+  "platforms": [
+    { "id": "app-platform", "name": "DigitalOcean App Platform", "short": "App Platform", "managed_db_price": 15,
+      "sizes": [ { "ram_mb": 512, "price": 10 }, { "ram_mb": 1024, "price": 20 }, { "ram_mb": 2048, "price": 40 }, { "ram_mb": 4096, "price": 80 }, { "ram_mb": 8192, "price": 160 } ] },
+    { "id": "heroku", "name": "Heroku", "short": "Heroku", "managed_db_price": 15,
+      "sizes": [ { "ram_mb": 512, "price": 10 }, { "ram_mb": 1024, "price": 30 }, { "ram_mb": 2048, "price": 60 }, { "ram_mb": 4096, "price": 120 }, { "ram_mb": 8192, "price": 240 } ] },
+    { "id": "render", "name": "Render", "short": "Render", "managed_db_price": 15,
+      "sizes": [ { "ram_mb": 512, "price": 10 }, { "ram_mb": 1024, "price": 20 }, { "ram_mb": 2048, "price": 40 }, { "ram_mb": 4096, "price": 80 }, { "ram_mb": 8192, "price": 160 } ] },
+    { "id": "railway", "name": "Railway", "short": "Railway", "managed_db_price": 15,
+      "sizes": [ { "ram_mb": 512, "price": 10 }, { "ram_mb": 1024, "price": 20 }, { "ram_mb": 2048, "price": 40 }, { "ram_mb": 4096, "price": 80 }, { "ram_mb": 8192, "price": 160 } ] },
+    { "id": "fly", "name": "Fly.io", "short": "Fly", "managed_db_price": 15,
+      "sizes": [ { "ram_mb": 512, "price": 5 }, { "ram_mb": 1024, "price": 10 }, { "ram_mb": 2048, "price": 20 }, { "ram_mb": 4096, "price": 40 }, { "ram_mb": 8192, "price": 80 } ] },
+    { "id": "vercel", "name": "Vercel", "short": "Vercel", "managed_db_price": 0,
+      "_note": "Usage-billed: no sizes, so the calculator switches to 'my monthly bill' mode.",
+      "sizes": [] }
+  ],
+  "providers": [
+    { "id": "hetzner", "name": "Hetzner", "url": "https://example.com/TODO-hetzner-link",
+      "servers": [ { "name": "PLACEHOLDER-2GB", "ram_mb": 2048, "vcpu": 2, "price": 5 }, { "name": "PLACEHOLDER-4GB", "ram_mb": 4096, "vcpu": 2, "price": 10 }, { "name": "PLACEHOLDER-8GB", "ram_mb": 8192, "vcpu": 4, "price": 20 }, { "name": "PLACEHOLDER-16GB", "ram_mb": 16384, "vcpu": 8, "price": 40 }, { "name": "PLACEHOLDER-32GB", "ram_mb": 32768, "vcpu": 16, "price": 80 } ] },
+    { "id": "digitalocean", "name": "DigitalOcean", "url": "https://example.com/TODO-digitalocean-link",
+      "servers": [ { "name": "PLACEHOLDER-2GB", "ram_mb": 2048, "vcpu": 1, "price": 10 }, { "name": "PLACEHOLDER-4GB", "ram_mb": 4096, "vcpu": 2, "price": 20 }, { "name": "PLACEHOLDER-8GB", "ram_mb": 8192, "vcpu": 4, "price": 40 }, { "name": "PLACEHOLDER-16GB", "ram_mb": 16384, "vcpu": 8, "price": 80 }, { "name": "PLACEHOLDER-32GB", "ram_mb": 32768, "vcpu": 16, "price": 160 } ] },
+    { "id": "vultr", "name": "Vultr", "url": "https://example.com/TODO-vultr-link",
+      "servers": [ { "name": "PLACEHOLDER-2GB", "ram_mb": 2048, "vcpu": 1, "price": 10 }, { "name": "PLACEHOLDER-4GB", "ram_mb": 4096, "vcpu": 2, "price": 20 }, { "name": "PLACEHOLDER-8GB", "ram_mb": 8192, "vcpu": 4, "price": 40 }, { "name": "PLACEHOLDER-16GB", "ram_mb": 16384, "vcpu": 8, "price": 80 }, { "name": "PLACEHOLDER-32GB", "ram_mb": 32768, "vcpu": 16, "price": 160 } ] },
+    { "id": "linode", "name": "Linode", "url": "https://example.com/TODO-linode-link",
+      "servers": [ { "name": "PLACEHOLDER-2GB", "ram_mb": 2048, "vcpu": 1, "price": 10 }, { "name": "PLACEHOLDER-4GB", "ram_mb": 4096, "vcpu": 2, "price": 20 }, { "name": "PLACEHOLDER-8GB", "ram_mb": 8192, "vcpu": 4, "price": 40 }, { "name": "PLACEHOLDER-16GB", "ram_mb": 16384, "vcpu": 8, "price": 80 }, { "name": "PLACEHOLDER-32GB", "ram_mb": 32768, "vcpu": 16, "price": 160 } ] },
+    { "id": "lightsail", "name": "Lightsail", "url": "https://example.com/TODO-lightsail-link",
+      "servers": [ { "name": "PLACEHOLDER-2GB", "ram_mb": 2048, "vcpu": 2, "price": 10 }, { "name": "PLACEHOLDER-4GB", "ram_mb": 4096, "vcpu": 2, "price": 20 }, { "name": "PLACEHOLDER-8GB", "ram_mb": 8192, "vcpu": 2, "price": 40 }, { "name": "PLACEHOLDER-16GB", "ram_mb": 16384, "vcpu": 4, "price": 80 }, { "name": "PLACEHOLDER-32GB", "ram_mb": 32768, "vcpu": 8, "price": 160 } ] },
+    { "id": "scaleway", "name": "Scaleway", "url": "https://example.com/TODO-scaleway-link",
+      "servers": [ { "name": "PLACEHOLDER-2GB", "ram_mb": 2048, "vcpu": 2, "price": 5 }, { "name": "PLACEHOLDER-4GB", "ram_mb": 4096, "vcpu": 2, "price": 10 }, { "name": "PLACEHOLDER-8GB", "ram_mb": 8192, "vcpu": 4, "price": 20 }, { "name": "PLACEHOLDER-16GB", "ram_mb": 16384, "vcpu": 8, "price": 40 }, { "name": "PLACEHOLDER-32GB", "ram_mb": 32768, "vcpu": 16, "price": 80 } ] },
+    { "id": "own", "name": "A server I already have", "own": true, "servers": [] }
+  ]
+}

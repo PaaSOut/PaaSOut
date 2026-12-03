@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<title>Migration guide template · PaaSOut</title>
+<meta name="description" content="Step-by-step guide to moving your app between a PaaS and a server you control with PaaSOut.">
+<meta property="og:type" content="article">
+<meta property="og:image" content="https://paasout.com/og.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;700;800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light;--bg:oklch(0.985 0.005 80);--bg2:oklch(0.955 0.008 80);--ink:oklch(0.2 0.01 60);--mut:oklch(0.43 0.012 60);--line:oklch(0.86 0.01 80);--acc:oklch(0.7 0.19 42);--acc-ink:oklch(0.5 0.18 38);--on-acc:oklch(0.16 0.01 60);--term:oklch(0.2 0.01 60);--term-ink:oklch(0.93 0.01 80);--term-mut:oklch(0.72 0.01 80)}
+@media (prefers-color-scheme:dark){:root{color-scheme:dark;--bg:oklch(0.17 0.008 60);--bg2:oklch(0.215 0.01 60);--ink:oklch(0.95 0.005 80);--mut:oklch(0.74 0.01 80);--line:oklch(0.32 0.01 60);--acc-ink:oklch(0.78 0.15 48);--term:oklch(0.125 0.008 60)}}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:'Schibsted Grotesk',system-ui,sans-serif;font-size:17px;line-height:1.6;-webkit-font-smoothing:antialiased}
+a{color:var(--acc-ink)}a:hover{color:var(--ink)}
+:focus-visible{outline:2px solid var(--acc-ink);outline-offset:2px}
+</style>
+</helmet>
+
+<header style="display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;padding:18px clamp(20px,5vw,48px);max-width:856px;margin:0 auto;box-sizing:border-box">
+  <a href="Landing-Page.dc.html" style="font-weight:800;font-size:22px;letter-spacing:-0.02em;color:var(--ink);text-decoration:none">PaaS<span style="color:var(--acc-ink)">Out</span></a>
+  <a href="https://github.com/hillelcoren/paasout" style="color:var(--ink);text-decoration:none;font-size:15px">GitHub</a>
+</header>
+
+<main style="max-width:760px;margin:0 auto;padding:clamp(16px,4vw,40px) clamp(20px,5vw,48px) clamp(56px,8vw,96px)">
+  <nav aria-label="Breadcrumb" style="font-size:14px;color:var(--mut);margin-bottom:20px"><a href="Landing-Page.dc.html">PaaSOut</a> / Migration guides / {{ from }} to {{ to }}</nav>
+  <h1 style="font-size:clamp(34px,5.5vw,56px);line-height:1.04;letter-spacing:-0.035em;font-weight:800;margin:0 0 16px;text-wrap:balance">Move from {{ from }} to <span style="color:var(--acc-ink)">{{ to }}</span></h1>
+  <p style="font-size:clamp(18px,2vw,20px);color:var(--mut);margin:0 0 28px;text-wrap:pretty">Keep the app, lose the bill. PaaSOut reads your {{ from }} app, builds a {{ to }} server for it and deploys there. Your {{ from }} app is never touched, so you can test first and switch DNS when you're ready.</p>
+
+  <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:16px;border:1.5px solid var(--ink);border-radius:14px;padding:20px;box-shadow:6px 6px 0 var(--acc);margin-bottom:clamp(40px,6vw,64px)">
+    <div><div style="font-weight:800;font-size:20px">How much would you save?</div><div style="color:var(--mut);font-size:15px">The calculator opens with {{ from }} and {{ to }} already chosen.</div></div>
+    <a href="{{ calcHref }}" style="display:inline-flex;align-items:center;font-weight:700;min-height:48px;padding:0 22px;border-radius:10px;background:var(--acc);color:var(--on-acc);text-decoration:none">See your savings</a>
+  </div>
+
+  <h2 style="font-size:clamp(24px,3vw,32px);letter-spacing:-0.02em;margin:0 0 8px">Before you start</h2>
+  <ul style="margin:0 0 clamp(36px,5vw,56px);padding-left:20px;color:var(--mut)">
+    <li>A read-only API token for {{ from }}.</li>
+    <li>An API token for {{ to }}, or SSH access to a server you already have.</li>
+    <li>Go installed, to install PaaSOut.</li>
+  </ul>
+
+  <h2 style="font-size:clamp(24px,3vw,32px);letter-spacing:-0.02em;margin:0 0 16px">The move, step by step</h2>
+  <ol style="list-style:none;padding:0;margin:0 0 clamp(36px,5vw,56px);display:grid;gap:24px">
+    <li>
+      <h3 style="font-size:18px;margin:0 0 6px">1. Install</h3>
+      <pre style="margin:0;background:var(--term);color:var(--term-ink);border-radius:10px;padding:14px 16px;overflow-x:auto;font-family:'JetBrains Mono',ui-monospace,monospace;font-size:13.5px">$ go install github.com/hillelcoren/paasout/cmd/paasout@latest</pre>
+    </li>
+    <li>
+      <h3 style="font-size:18px;margin:0 0 6px">2. Analyze your {{ from }} app</h3>
+      <p style="margin:0 0 10px;color:var(--mut)">Reads the app's config, read-only, and lists what {{ from }} was doing for you.</p>
+      <pre style="margin:0;background:var(--term);color:var(--term-ink);border-radius:10px;padding:14px 16px;overflow-x:auto;font-family:'JetBrains Mono',ui-monospace,monospace;font-size:13.5px;line-height:1.7"><span style="color:var(--term-mut)"># TODO: real output for this source</span>
+$ paasout analyze</pre>
+    </li>
+    <li>
+      <h3 style="font-size:18px;margin:0 0 6px">3. See the plan</h3>
+      <p style="margin:0 0 10px;color:var(--mut)">Shows the {{ to }} server it would create, every change, and the monthly cost. Nothing has happened yet.</p>
+      <pre style="margin:0;background:var(--term);color:var(--term-ink);border-radius:10px;padding:14px 16px;overflow-x:auto;font-family:'JetBrains Mono',ui-monospace,monospace;font-size:13.5px;line-height:1.7"><span style="color:var(--term-mut)"># TODO: real output for this pair</span>
+$ paasout plan</pre>
+    </li>
+    <li>
+      <h3 style="font-size:18px;margin:0 0 6px">4. Approve it</h3>
+      <p style="margin:0 0 10px;color:var(--mut)">Only a person can do this step.</p>
+      <pre style="margin:0;background:var(--term);color:var(--term-ink);border-radius:10px;padding:14px 16px;overflow-x:auto;font-family:'JetBrains Mono',ui-monospace,monospace;font-size:13.5px">$ paasout approve</pre>
+    </li>
+    <li>
+      <h3 style="font-size:18px;margin:0 0 6px">5. Apply</h3>
+      <p style="margin:0 0 10px;color:var(--mut)">Creates the server, deploys the app and prints a preview URL.</p>
+      <pre style="margin:0;background:var(--term);color:var(--term-ink);border-radius:10px;padding:14px 16px;overflow-x:auto;font-family:'JetBrains Mono',ui-monospace,monospace;font-size:13.5px">$ paasout apply</pre>
+    </li>
+    <li>
+      <h3 style="font-size:18px;margin:0 0 6px">6. Test, then switch DNS</h3>
+      <p style="margin:0;color:var(--mut)">Check the app on the preview URL. When you're happy, point your domain at the new server. Remove the {{ from }} app yourself once you no longer need it as a fallback.</p>
+    </li>
+  </ol>
+
+  <h2 style="font-size:clamp(24px,3vw,32px);letter-spacing:-0.02em;margin:0 0 8px">What to watch for on {{ from }}</h2>
+  <p style="margin:0 0 12px;color:var(--mut)">TODO: per-source notes. PaaSOut checks for all of these:</p>
+  <ul style="margin:0 0 clamp(36px,5vw,56px);padding-left:20px;color:var(--mut);columns:2 240px;column-gap:32px">
+    <li>Pre-deploy migrations</li><li>Workers and cron jobs</li><li>Secrets the platform held</li><li>Managed databases on private networks</li><li>Calls to the platform's own API</li><li>Real-IP headers</li><li>Auto-deploy on push</li><li>Buildpacks</li>
+  </ul>
+
+  <h2 style="font-size:clamp(24px,3vw,32px);letter-spacing:-0.02em;margin:0 0 8px">What you end up with</h2>
+  <p style="margin:0 0 clamp(36px,5vw,56px);color:var(--mut)">A {{ to }} server running your app with the runtime you chose: Docker Compose + Caddy, Coolify, Dokploy, Kamal or Dokku. Plain files you can read. Nothing on the server depends on PaaSOut, and more apps can share it later.</p>
+
+  <div style="display:flex;gap:12px;flex-wrap:wrap">
+    <a href="{{ calcHref }}" style="display:inline-flex;align-items:center;font-weight:700;min-height:48px;padding:0 22px;border-radius:10px;background:var(--acc);color:var(--on-acc);text-decoration:none">See your savings</a>
+    <a href="https://github.com/hillelcoren/paasout" style="display:inline-flex;align-items:center;font-weight:700;min-height:48px;padding:0 22px;border:1px solid var(--ink);border-radius:10px;color:var(--ink);text-decoration:none">View on GitHub</a>
+  </div>
+</main>
+
+<footer style="border-top:1px solid var(--line);padding:24px clamp(20px,5vw,48px);font-size:13px;color:var(--mut)">
+  <div style="max-width:760px;margin:0 auto">Some provider links are affiliate links; they never change our recommendation.</div>
+</footer>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props="{&quot;from&quot;:{&quot;editor&quot;:&quot;text&quot;,&quot;default&quot;:&quot;DigitalOcean App Platform&quot;,&quot;tsType&quot;:&quot;string&quot;,&quot;section&quot;:&quot;Pair&quot;},&quot;to&quot;:{&quot;editor&quot;:&quot;text&quot;,&quot;default&quot;:&quot;Hetzner&quot;,&quot;tsType&quot;:&quot;string&quot;,&quot;section&quot;:&quot;Pair&quot;},&quot;fromId&quot;:{&quot;editor&quot;:&quot;enum&quot;,&quot;options&quot;:[&quot;app-platform&quot;,&quot;heroku&quot;,&quot;render&quot;,&quot;railway&quot;,&quot;fly&quot;,&quot;vercel&quot;],&quot;default&quot;:&quot;app-platform&quot;,&quot;tsType&quot;:&quot;string&quot;,&quot;section&quot;:&quot;Calculator link&quot;},&quot;toId&quot;:{&quot;editor&quot;:&quot;enum&quot;,&quot;options&quot;:[&quot;hetzner&quot;,&quot;digitalocean&quot;,&quot;vultr&quot;,&quot;linode&quot;,&quot;lightsail&quot;,&quot;scaleway&quot;,&quot;own&quot;],&quot;default&quot;:&quot;hetzner&quot;,&quot;tsType&quot;:&quot;string&quot;,&quot;section&quot;:&quot;Calculator link&quot;}}">
+class Component extends DCLogic {
+  renderVals() {
+    const from = this.props.from ?? 'DigitalOcean App Platform', to = this.props.to ?? 'Hetzner';
+    const fromId = this.props.fromId ?? 'app-platform', toId = this.props.toId ?? 'hetzner';
+    return { from, to, calcHref: 'Landing-Page.dc.html?from=' + encodeURIComponent(fromId) + '&to=' + encodeURIComponent(toId) + '#calculator' };
+  }
+}
+</script>
+</body>
+</html>
