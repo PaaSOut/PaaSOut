@@ -1,7 +1,9 @@
 package coolify
 
 import (
+	"encoding/base64"
 	"fmt"
+	"regexp"
 	"strconv"
 	"strings"
 
@@ -33,7 +35,7 @@ func createPath(a *selfhosted.Application, acc gitAccess) string {
 func appBody(a *selfhosted.Application, domains, postDeploy string, acc gitAccess) map[string]any {
 	b := map[string]any{
 		"name":                   a.Name,
-		"description":            "Managed by PaaSOut: component " + a.Component,
+		"description":            "Managed by PaaSOut, component " + a.Component,
 		"domains":                domains,
 		"custom_network_aliases": a.Name,
 		"is_auto_deploy_enabled": a.DeployOnPush,
@@ -72,7 +74,7 @@ func appBody(a *selfhosted.Application, domains, postDeploy string, acc gitAcces
 		} else {
 			b["build_pack"] = "nixpacks"
 			if a.BuildCommand != "" {
-				b["build_command"] = a.BuildCommand
+				b["build_command"] = safeCommand(a.BuildCommand)
 			}
 		}
 	}
@@ -83,7 +85,7 @@ func appBody(a *selfhosted.Application, domains, postDeploy string, acc gitAcces
 	}
 	if a.Command != "" {
 		if a.Buildpack() {
-			b["start_command"] = a.Command
+			b["start_command"] = safeCommand(a.Command)
 		} else {
 			b["custom_docker_run_options"] = entrypointOption(a.Command)
 		}
@@ -173,14 +175,38 @@ func hookCommand(s *selfhosted.Spec, a *selfhosted.Application) string {
 	return strings.Join(q, " && ")
 }
 
+// shellSafe is the pattern Coolify v4.7 accepts for commands and custom Docker options
+// (ValidationPatterns::SHELL_SAFE_COMMAND_PATTERN): words of a limited alphabet, &&, ||,
+// single-quoted strings, and double-quoted strings without $, quotes, backticks or backslashes.
+var shellSafe = regexp.MustCompile(`^(?:[ \t]+|&&|\|\||"[^"$` + "`" + `\\\n\r]*"|'[^'\n\r]*'|[a-zA-Z0-9._\-/=:@,+\[\]{}#%^~*?!]+)+$`)
+
+// safeCommand passes a command Coolify's validation accepts: as is when it can, else wrapped
+// in sh -c '...', else base64-encoded (for commands with single quotes or newlines).
+func safeCommand(cmd string) string {
+	if shellSafe.MatchString(cmd) {
+		return cmd
+	}
+	if !strings.ContainsAny(cmd, "'\n\r") {
+		return "sh -c " + selfhosted.Shq(cmd)
+	}
+	return "sh -c '" + decodeAndRun(cmd) + "'"
+}
+
+// decodeAndRun is a shell snippet (no quotes, $ or backslashes) that runs a base64-encoded command.
+func decodeAndRun(cmd string) string {
+	return "echo " + base64.StdEncoding.EncodeToString([]byte(cmd)) + " | base64 -d > /tmp/.paasout-cmd && exec sh /tmp/.paasout-cmd"
+}
+
 // entrypointOption overrides an image's start command through Coolify's custom docker run
-// options: --entrypoint "sh -c '<cmd>'". Three layers unwrap it: Coolify's option parser
-// (\-escapes in double quotes), Compose's interpolation ($$) and Compose's shell-word split.
+// options (--entrypoint). Three layers unwrap it: Coolify's option parser (one quoted string,
+// no escapes in single quotes), Compose's interpolation ($$) and Compose's shell-word split. A
+// command with a single quote or a newline is base64-encoded instead.
 func entrypointOption(cmd string) string {
-	words := "sh -c " + selfhosted.Shq(cmd)
-	words = strings.ReplaceAll(words, "$", "$$")
-	r := strings.NewReplacer(`\`, `\\`, `"`, `\"`, "$", `\$`, "`", "\\`")
-	return `--entrypoint "` + r.Replace(words) + `"`
+	if !strings.ContainsAny(cmd, "'\n\r") {
+		r := strings.NewReplacer(`\`, `\\`, `"`, `\"`, "$", "$$")
+		return `--entrypoint 'sh -c "` + r.Replace(cmd) + `"'`
+	}
+	return `--entrypoint "sh -c '` + decodeAndRun(cmd) + `'"`
 }
 
 // splitImage splits an image reference into Coolify's name and tag.
@@ -210,7 +236,7 @@ func dbEndpoint(e model.Engine) string {
 // dbBody is the create body for a database.
 func dbBody(d selfhosted.Database, projectUUID, serverUUID, env string) map[string]any {
 	b := map[string]any{"server_uuid": serverUUID, "project_uuid": projectUUID, "environment_name": env, "name": d.Name,
-		"description": "Managed by PaaSOut: database " + d.Binding, "instant_deploy": true}
+		"description": "Managed by PaaSOut, database " + d.Binding, "instant_deploy": true}
 	major, _, _ := strings.Cut(d.Version, ".")
 	switch d.Engine {
 	case model.EnginePostgres:

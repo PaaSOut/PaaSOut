@@ -81,12 +81,12 @@ func TestLaravelSpec(t *testing.T) {
 	}
 	q := s.Application("acme-shop-queue")
 	qb := appBody(q, "", "", gitAccess{Mode: "public"})
-	if qb["custom_docker_run_options"] != `--entrypoint "sh -c 'php artisan queue:work --tries=3'"` {
+	if qb["custom_docker_run_options"] != `--entrypoint 'sh -c "php artisan queue:work --tries=3"'` {
 		t.Errorf("worker command: %v", qb["custom_docker_run_options"])
 	}
 	sch := appBody(s.Application("acme-shop-scheduler"), "", "", gitAccess{Mode: "public"})
-	if got := sch["custom_docker_run_options"]; got != `--entrypoint "sh -c 'sh -c '\\''cd /app && php artisan schedule:work'\\'''"` {
-		t.Errorf("nested quotes: %v", got)
+	if got := sch["custom_docker_run_options"].(string); !strings.Contains(got, "base64 -d") || !shellSafe.MatchString(got) {
+		t.Errorf("a command with quotes must be encoded: %v", got)
 	}
 	if !strings.Contains(string(file(t, b, RecordFile)), `"value": "costs $5 a month"`) {
 		t.Error("literal $ not kept")
@@ -512,10 +512,21 @@ func TestDeployAgainstFakeCoolify(t *testing.T) {
 	}
 }
 
-func TestEntrypointOption(t *testing.T) {
-	got := entrypointOption(`echo "$HOME" && echo it's`)
-	want := `--entrypoint "sh -c 'echo \"\$\$HOME\" && echo it'\\''s'"`
-	if got != want {
-		t.Errorf("got  %s\nwant %s", got, want)
+func TestCommandsPassCoolifyValidation(t *testing.T) {
+	for _, cmd := range []string{"npm start", "php artisan queue:work --tries=3", `echo "$HOME" && echo it's`, "a; b | c > d", "x\ny", `say "hi" $X`} {
+		for _, got := range []string{entrypointOption(cmd), safeCommand(cmd)} {
+			if !shellSafe.MatchString(got) {
+				t.Errorf("%q -> %q fails Coolify's validation", cmd, got)
+			}
+		}
+	}
+	if got := entrypointOption(`say "hi" $X`); got != `--entrypoint 'sh -c "say \"hi\" $$X"'` {
+		t.Errorf("%s", got)
+	}
+	if got := safeCommand("npm ci && npm run build"); got != "npm ci && npm run build" {
+		t.Errorf("%s", got)
+	}
+	if got := safeCommand("a; b"); got != "sh -c 'a; b'" {
+		t.Errorf("%s", got)
 	}
 }

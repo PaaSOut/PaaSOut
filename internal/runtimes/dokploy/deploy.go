@@ -385,7 +385,7 @@ func (dp *deployer) applications(ctx context.Context) error {
 				AppName       string `json:"appName"`
 			}
 			if err := dp.api.Do(ctx, "POST", "/application.create", map[string]any{"name": a.Name, "appName": a.Name, "environmentId": dp.envID,
-				"description": "Managed by PaaSOut: component " + a.Component}, &c); err != nil {
+				"description": "Managed by PaaSOut, component " + a.Component}, &c); err != nil {
 				return err
 			}
 			dp.apps[a.Name] = &app{ID: c.ApplicationID, AppName: c.AppName}
