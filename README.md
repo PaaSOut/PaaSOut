@@ -82,7 +82,8 @@ the server with `--approve=auto`.
 ## Install
 
 ```sh
-go install github.com/hillelcoren/paasout/cmd/paasout@latest
+curl -fsSL https://paasout.com/install.sh | sh
+# or: go install github.com/hillelcoren/paasout/cmd/paasout@latest
 ```
 
 ## License

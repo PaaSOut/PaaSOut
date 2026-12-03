@@ -32,7 +32,7 @@ Pre-deploy and release commands, workers and cron, secrets held by the platform,
 - With the Compose runtime, a release that crash-loops is rolled back automatically.
 
 ## Install
-- CLI: `go install github.com/hillelcoren/paasout/cmd/paasout@latest`
+- CLI: `curl -fsSL https://paasout.com/install.sh | sh` (or `go install github.com/hillelcoren/paasout/cmd/paasout@latest`
 - MCP (Claude Code): `claude mcp add paasout -- paasout mcp`
 
 ## Links
