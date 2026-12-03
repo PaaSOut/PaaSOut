@@ -529,7 +529,7 @@ def search_dialog():
 
 
 def page(title, description, url, slug, order, main, toc_html, social, assets, home=False):
-    body = [head(title, description, url, social, assets), "<body>", header(), '<div class="shell">', sidebar(order, slug)]
+    body = [head(title, description, url, social, assets), "<body>", "<!--email_off-->", header(), '<div class="shell">', sidebar(order, slug)]
     if home:
         body.append('<main class="main home" id="content">%s</main>' % main)
     else:
@@ -540,7 +540,7 @@ def page(title, description, url, slug, order, main, toc_html, social, assets, h
     body.append(search_dialog())
     body.append('<div class="sr-only" role="status" aria-live="polite" id="live"></div>')  # announces "Copied"
     body.append('<script src="/docs/search-index.js?v=%s" defer></script>\n<script src="/docs/docs.js?v=%s" defer></script>' % (assets["index"], assets["js"]))
-    body.append("</body>\n</html>\n")
+    body.append("<!--/email_off-->\n</body>\n</html>\n")
     return "\n".join(body)
 
 

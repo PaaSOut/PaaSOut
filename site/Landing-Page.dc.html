@@ -86,7 +86,7 @@ a.wk-t:focus-visible{outline-offset:-3px}
 <section style="padding:clamp(16px,3vw,40px) clamp(20px,5vw,48px) clamp(40px,6vw,72px)">
   <div style="max-width:1200px;margin:0 auto;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,380px),1fr));gap:clamp(28px,4vw,56px);align-items:stretch">
     <div style="display:flex;flex-direction:column;justify-content:center;container-type:inline-size">
-      <p style="font-family:var(--mono);font-size:13.5px;color:var(--mut);margin:0 0 18px;text-wrap:balance"><span style="white-space:nowrap">free, open-source</span> <span style="white-space:nowrap">CLI + MCP server</span> · Apache-2.0</p>
+      <p style="font-family:var(--mono);font-size:13.5px;color:var(--mut);margin:0 0 18px;text-wrap:balance"><span style="white-space:nowrap">free, open-source</span> <span style="white-space:nowrap">CLI + GUI</span> · Apache-2.0</p>
       <h1 style="font-family:var(--disp);font-size:min(max(46px,7.2vw),92px,15cqi);line-height:0.94;letter-spacing:-0.03em;font-weight:800;margin:0 0 22px;text-wrap:balance"><span style="display:block">Get&nbsp;off your&nbsp;PaaS.</span> <span style="display:block;color:var(--acc-ink);margin-top:0.06em">Keep&nbsp;the&nbsp;app, lose&nbsp;the&nbsp;bill.</span></h1>
       <p style="font-size:clamp(18px,2vw,21px);color:var(--mut);margin:0 0 26px;max-width:32em;text-wrap:pretty">PaaSOut moves your app off Heroku, Render, Railway, Fly.io, Vercel, Netlify or DigitalOcean App Platform onto a cheap server you control. Heroku apps often save 70% or more.</p>
       <div style="display:flex;gap:12px;flex-wrap:wrap;margin-bottom:22px">
@@ -293,7 +293,7 @@ a.wk-t:focus-visible{outline-offset:-3px}
           <div><code style="font-family:var(--mono);font-weight:600;font-size:clamp(19px,2.2vw,24px)">paasout cutover</code><p style="margin:6px 0 0;color:var(--mut)">When the preview looks right, you approve the cutover. PaaSOut makes the final data copy, checks every table's row count, and lists the DNS records to change, plus what you're saving when it knows your bill. Then it steps away.</p></div>
         </li>
       </ol>
-      <pre aria-label="Real output of paasout plan" style="margin:0;background:var(--band);color:var(--band-ink);border-radius:10px;padding:clamp(16px,2.5vw,26px);overflow-x:auto;font-family:var(--mono);font-size:13px;line-height:1.75"><span style="color:var(--band-mut)"># a real run: moving an App Platform app, database included, onto a server I already have</span>
+      <!--email_off--><pre aria-label="Real output of paasout plan" style="margin:0;background:var(--band);color:var(--band-ink);border-radius:10px;padding:clamp(16px,2.5vw,26px);overflow-x:auto;font-family:var(--mono);font-size:13px;line-height:1.75"><span style="color:var(--band-mut)"># a real run: moving an App Platform app, database included, onto a server I already have</span>
 $ paasout plan .do/app.yaml --server apps-1 --databases move --env-file app.env
 Plan plan_3f9c2a71b04e8d15: move storefront to apps-1 (root@203.0.113.10) with compose.
   1. [create] Set up the server's shared edge: Caddy on ports 80/443 with automatic HTTPS
@@ -305,7 +305,7 @@ Savings: $40.15/month now (your bill) → $0.00/month (your existing server apps
 Preview URL after apply: https://storefront.203.0.113.10.sslip.io
 Gotchas: 0 blocker, 4 warning, 8 handled/info.
 
-Next: a person approves it, then <span style="color:var(--acc)">paasout apply</span></pre>
+Next: a person approves it, then <span style="color:var(--acc)">paasout apply</span></pre><!--/email_off-->
     </div>
   </div>
 </section>
@@ -536,10 +536,12 @@ Next: a person approves it, then <span style="color:var(--acc)">paasout apply</s
         <li style="display:flex;gap:10px"><span aria-hidden="true" style="color:var(--acc-ink);font-weight:700">✓</span><span>Anyone who wants to back an <span style="white-space:nowrap">open-source</span> project</span></li>
       </ul>
       <p style="margin:18px 0 22px;padding-top:16px;border-top:1px solid var(--line);font-size:14.5px;color:var(--mut);text-wrap:pretty">Sponsors are named as sponsors, not recommendations. Sponsoring never changes what a plan suggests or which providers PaaSOut supports.</p>
+      <!--email_off-->
       <a href="mailto:contact@paasout.com?subject=Sponsoring%20PaaSOut" style="display:flex;align-items:center;justify-content:center;min-height:50px;padding:12px 24px;box-sizing:border-box;border-radius:8px;background:var(--ink);color:var(--bg);font-weight:700;text-decoration:none;text-align:center" style-hover="opacity:0.88;color:var(--bg)">Email us about sponsoring</a>
       <p style="margin:16px 0 8px;font-size:12.5px;color:var(--mut);font-family:var(--mono)">Or write to</p>
       <div style="display:flex;align-items:stretch;background:var(--band);border-radius:8px;overflow:hidden">
         <code style="flex:1;min-width:0;overflow-wrap:anywhere;padding:14px 16px;font-family:var(--mono);font-size:14px;color:var(--band-ink);user-select:all">contact@PaaSOut.com</code>
+      <!--/email_off-->
         <button type="button" onClick="{{ copyEmail }}" aria-label="Copy email address" style="font:inherit;font-size:14px;font-weight:700;min-width:76px;padding:0 14px;border:0;border-left:1px solid var(--band-line);background:transparent;color:var(--band-ink);cursor:pointer">{{ emailCopyLabel }}</button>
       </div>
     </div>
