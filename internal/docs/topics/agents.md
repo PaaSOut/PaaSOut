@@ -1,8 +1,10 @@
 # Using PaaSOut from an agent
 
-Every command exists as an MCP tool (`paasout mcp`, stdio) and as a CLI command with `--json`.
-Both are generated from one registry, so they always match. A tool's name is the command's with
-underscores: `servers inspect` is `servers_inspect`.
+This page is for AI agents that drive PaaSOut, and for the people who set them up. Every command
+exists as an MCP tool (`paasout mcp`, over stdio) and as a CLI command with `--json`. Both are
+generated from one registry, so they always match.
+
+## Set it up
 
     claude mcp add paasout -- paasout mcp
 
@@ -10,39 +12,52 @@ The server also offers every docs topic as a resource (`paasout://docs/<topic>`)
 catalog (`paasout://gotchas`), and a `migrate-app` prompt that walks through analyze, plan, a
 person's approval, apply and verify.
 
-Rules that make it safe and predictable:
+## Inputs and results
 
-- Read and plan tools run freely: `analyze`, `plan`, `export`, `verify`, `servers_list`,
-  `servers_inspect`, `servers_add`, `servers_remove`, `sources`, `sources_apps`, `targets`,
-  `gotchas`, `backup`, `savings`, `docs`, `commands`, `schema`, `version`.
-- `apply` changes servers and may cost money. Over MCP it runs only after a person approves the
-  plan in a terminal with `paasout approve <plan-file>`. An agent can't approve. If `apply`
-  returns NEEDS_APPROVAL, show the person the plan summary and that command, then retry.
-- `cutover` and `remove` need their own approval each time:
-  `paasout approve <plan-file> --cutover` and `paasout approve --remove <app> --server <name>`.
-- A plan has a `plan_id` (a content hash). `apply` recomputes it and refuses with PLAN_STALE if
-  anything changed; run `plan` again.
-- Secret values never appear in any result. Reports list secret names; values go from the env
-  file straight to the server, and server output is redacted. Ask the person for the env file's
-  path, never for the values.
-- Every result has `summary` (short text), `data` (structured) and `next` (the logical next
-  calls, with arguments; a step only a person can take is marked so). Errors have `code`,
-  `message`, `hint` and often `retry_command`.
-- CLI: off a terminal nothing ever prompts; a missing answer is an error naming the flag.
-  `--events` streams NDJSON progress on stdout. `paasout schema <command>` prints a command's
-  input JSON Schema.
+- **Tool names** are the command names with underscores: `servers inspect` is `servers_inspect`.
+- **Inputs** are the CLI's arguments and flags, with underscores for dashes: `--env-file` is
+  `env_file`, the `<source>` argument is `source`. `paasout schema <command>` prints a command's
+  input JSON Schema. `paasout commands` lists every command with its effect.
+- **Results** have `summary` (short text), `data` (structured) and `next`: the logical next
+  calls, with their arguments. A step only a person can take is marked so.
+- **Errors** have `code`, `message`, `hint` and often `retry_command`. Every code and its fix:
+  `paasout docs troubleshooting`.
+- **On the CLI**, off a terminal nothing ever prompts: a missing answer is an error naming the
+  flag. `--events` streams NDJSON progress on stdout.
+
+## What needs a person
+
+| Tools | Effect | Runs |
+|---|---|---|
+| `analyze`, `verify`, `sources`, `sources_apps`, `targets`, `gotchas`, `servers_list`, `servers_inspect`, `backup`, `savings`, `docs`, `commands`, `schema`, `version` | Read only | Freely |
+| `plan`, `export`, `servers_add`, `servers_remove` | Write local files only | Freely |
+| `apply` | Changes a server, may cost money | Only after a person runs `paasout approve <plan-file>` |
+| `cutover` | Replaces the server's data | Only after a person runs `paasout approve <plan-file> --cutover` |
+| `remove` | Takes an app off a server | Only after a person runs `paasout approve --remove <app> --server <name>` |
+
+- `approve` is never an MCP tool. An agent can't approve, and `--yes` is ignored over MCP.
+- If `apply`, `cutover` or `remove` returns NEEDS_APPROVAL, show the person the plan summary and
+  the `approve` command from the hint. When they've run it, call the tool again.
+- A plan has a `plan_id`, a hash of its inputs. `apply` recomputes it and refuses with PLAN_STALE
+  if anything changed: run `plan` again, and the person approves the new plan.
+- `servers_add` with `replace` is refused over MCP: re-pointing a server name is a person's step.
 
 `paasout mcp --approve=auto` lets the agent apply, cut over and remove without a person's
 approval. Use it only where you mean that (`paasout docs approvals`).
 
+## Secrets
+
+Secret values never appear in any result. Reports list secret names; values go from the env file
+straight to the server, and server output is redacted. Ask the person for the env file's path,
+never for the values.
+
 ## Typical flow
 
-1. `analyze` the app.
-2. The person supplies the env file with the secret values.
+1. `analyze` the app, and show the person what moves, what needs them and which secrets to supply.
+2. The person writes the env file with the secret values, and gives you its path.
 3. `plan`, and show the person the actions, the cost and the gotchas.
 4. The person runs `paasout approve <plan-file>`.
-5. `apply`, then `verify`: give the person the preview URL.
+5. `apply`, then `verify`. Give the person the preview URL to try.
 6. The person stops the old app's writes and runs `paasout approve <plan-file> --cutover`.
-7. `cutover`, then `verify` after the person changes DNS.
-
-`cutover` replaces the server's data with a final copy, so it needs its own approval.
+7. `cutover`. Show the person the DNS records to change.
+8. After the person changes DNS, `verify` until each domain points at the server.
