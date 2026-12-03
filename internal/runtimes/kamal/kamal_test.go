@@ -111,9 +111,10 @@ type deployConfig struct {
 		Secret []string          `yaml:"secret"`
 	} `yaml:"env"`
 	Accessories map[string]struct {
-		Image       string   `yaml:"image"`
-		Host        string   `yaml:"host"`
-		Directories []string `yaml:"directories"`
+		Image       string            `yaml:"image"`
+		Host        string            `yaml:"host"`
+		Directories []string          `yaml:"directories"`
+		Labels      map[string]string `yaml:"labels"`
 		Env         struct {
 			Clear  map[string]string `yaml:"clear"`
 			Secret []string          `yaml:"secret"`

@@ -203,6 +203,25 @@ func (g *gen) deployScript() string {
 	w("# from them (dotenv ${VAR} references). Kamal reads it; it never leaves this server.")
 	w(`mkdir -p .kamal && ( umask 077; { echo "# Written by deploy.sh; do not commit."; cat generated.env secrets.env secrets.derived; } > .kamal/secrets.new )`)
 	w(`chmod 600 .kamal/secrets.new && mv .kamal/secrets.new .kamal/secrets`)
+	if len(g.dbs) > 0 {
+		var names []string
+		for _, a := range g.dbs {
+			names = append(names, a.Host)
+		}
+		w("")
+		w("# Kamal names each database accessory's container <app>-<accessory>, which two apps can share")
+		w("# (blog + main-db, blog-main + db), and doesn't boot an accessory whose container exists: never")
+		w("# use a container another app made. Containers carry a %s label; older PaaSOut releases", LabelApp)
+		w("# made unlabelled ones, which this app owns when it recorded them (accessories) or deployed")
+		w("# before it kept that record.")
+		w(`for c in %s; do`, strings.Join(names, " "))
+		w(`  owner=$(docker inspect -f '{{index .Config.Labels "%s"}}' "$c" 2>/dev/null) || continue`, LabelApp)
+		w(`  [ "$owner" = "$APP" ] && continue`)
+		w(`  if [ -z "$owner" ] && { grep -qxF "$c" accessories 2>/dev/null || { [ -f .version ] && [ ! -f accessories ]; }; }; then continue; fi`)
+		w(`  fail "a container named $c already exists and this app didn't make it (another app's database?), so Kamal would use it. Rename the database or the app (--name) and plan again."`)
+		w("done")
+		w(`printf '%%s\n' %s > accessories`, strings.Join(names, " "))
+	}
 	w(`FIRST=""; [ -f %s ] || FIRST=1`, EnvFile(g.name, g.primary()))
 	w(`log "deploying $APP $COMMIT with Kamal (kamal setup)"`)
 	w(`VERSION="$COMMIT" PAASOUT_FIRST_DEPLOY="$FIRST" bin/kamal setup`)

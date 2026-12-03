@@ -64,6 +64,8 @@ const (
 	PackVersion = "v0.38.2"
 	// NotesFile lists what the kamal runtime doesn't carry over; PlanServer turns it into a warning.
 	NotesFile = "NOT-MIGRATED.md"
+	// LabelApp is the label on a database accessory's container naming the app that made it.
+	LabelApp = "paasout.app"
 
 	ipERB   = "<%= ENV.fetch('PAASOUT_SERVER_IP') %>"
 	archERB = "<%= ENV.fetch('PAASOUT_ARCH', 'amd64') %>"
@@ -678,7 +680,8 @@ func (g *gen) accessory(a *accessory) *yaml.Node {
 	default:
 		image, dir = "redis:"+orDefault(majorVersion(d.Version), "7"), "data:/data"
 	}
-	n := mapping("image", image, "host", quoted(g.ip()), "directories", []string{dir})
+	// The label says which app made the container: deploy.sh never uses one another app made.
+	n := mapping("image", image, "host", quoted(g.ip()), "directories", []string{dir}, "labels", mapping(LabelApp, g.name))
 	if len(clear.Content) > 0 || len(secret) > 0 {
 		n.Content = append(n.Content, str("env"), envNode(clear, secret))
 	}
