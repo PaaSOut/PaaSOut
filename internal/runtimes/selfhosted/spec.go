@@ -7,6 +7,7 @@
 package selfhosted
 
 import (
+	"bytes"
 	"encoding/json"
 	"fmt"
 	"path"
@@ -602,8 +603,12 @@ type Call struct {
 
 // JSON renders v indented, with a trailing newline.
 func JSON(v any) []byte {
-	out, _ := json.MarshalIndent(v, "", "  ")
-	return append(out, '\n')
+	var b bytes.Buffer
+	enc := json.NewEncoder(&b)
+	enc.SetEscapeHTML(false)
+	enc.SetIndent("", "  ")
+	_ = enc.Encode(v)
+	return b.Bytes()
 }
 
 // ReadRecord finds and parses the record file in a bundle.

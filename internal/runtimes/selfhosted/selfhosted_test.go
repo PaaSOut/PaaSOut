@@ -1,0 +1,96 @@
+package selfhosted
+
+import (
+	"bytes"
+	"context"
+	"io"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"testing"
+
+	"github.com/hillelcoren/paasout/internal/model"
+	"github.com/hillelcoren/paasout/internal/runtimes/selfhosted/fake"
+)
+
+func TestGitOf(t *testing.T) {
+	for _, c := range []struct{ url, repo, host, ssh string }{
+		{"https://github.com/acme/shop.git", "acme/shop", "github.com", "git@github.com:acme/shop.git"},
+		{"https://oauth2:tok@gitlab.example.com/team/app", "team/app", "gitlab.example.com", "git@gitlab.example.com:team/app.git"},
+		{"git@bitbucket.org:team/app.git", "team/app", "bitbucket.org", "git@bitbucket.org:team/app.git"},
+	} {
+		g := gitOf(&model.GitSource{URL: c.url, Branch: "main"})
+		if g.Repo != c.repo || g.Host != c.host || g.SSHURL() != c.ssh {
+			t.Errorf("%s: %+v %s", c.url, g, g.SSHURL())
+		}
+	}
+}
+
+func TestResolve(t *testing.T) {
+	v := &Values{IP: "203.0.113.9", Hostnames: map[string]string{"api": "shop-api-x1"},
+		DBs:     map[string]DBInfo{"db": {URL: "postgres://u:p@h:5432/d", Password: "p"}},
+		Commits: map[string]string{"https://g/x#main": "abc123"}}
+	a := &Application{Name: "shop-web", Component: "web", Git: &Git{URL: "https://g/x", Branch: "main"}}
+	got, err := v.Resolve("${paasout:preview_url} ${paasout:host:api} ${paasout:db:db:url} ${paasout:db:db:password} ${paasout:commit} ${KEEP}", a)
+	if err != nil || got != "https://shop.203.0.113.9.sslip.io shop-api-x1 postgres://u:p@h:5432/d p abc123 ${KEEP}" {
+		t.Errorf("%q %v", got, err)
+	}
+	if _, err := v.Resolve("${paasout:host:nope}", a); err == nil {
+		t.Error("unknown host must fail")
+	}
+	vars, err := v.ResolveEnv(&Application{Name: "shop-web", Component: "web", Env: []Env{{Key: "S", Secret: true}}}, map[string]string{})
+	if err == nil || vars != nil {
+		t.Error("a missing secret must fail")
+	}
+}
+
+func TestDotEnvQuote(t *testing.T) {
+	for in, want := range map[string]string{"plain": "plain", "a b": "'a b'", "it's": `"it's"`, `'"`: "`'\"`", "": ""} {
+		if got, err := dotenvQuote(in); err != nil || got != want {
+			t.Errorf("%q: %q %v", in, got, err)
+		}
+	}
+	if _, err := dotenvQuote("'\"`"); err == nil {
+		t.Error("every quote kind must fail")
+	}
+}
+
+func TestAPIErrorsAndSecrets(t *testing.T) {
+	ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Header.Get("Authorization") != "Bearer tok-123456" {
+			w.WriteHeader(401)
+			return
+		}
+		w.WriteHeader(422)
+		_, _ = w.Write([]byte(`{"message":"Validation failed.","errors":{"name":["required"]}}`))
+	}))
+	defer ts.Close()
+	srv := fake.New()
+	a := &API{Server: srv, Platform: "X", Base: ts.URL, Headers: []string{"Authorization: Bearer tok-123456"}}
+	err := a.Do(context.Background(), "POST", "/things?x=1", map[string]any{"secret": "body-secret-value"}, nil)
+	if !IsStatus(err, 422) || !strings.Contains(err.Error(), "name: [required]") || strings.Contains(err.Error(), "?x=1") {
+		t.Errorf("%v", err)
+	}
+	// The token and body travel base64-encoded inside the script, never in the clear.
+	var script bytes.Buffer
+	rec := &recorder{Server: srv, script: &script}
+	a.Server = rec
+	_ = a.Do(context.Background(), "POST", "/things", map[string]any{"secret": "body-secret-value"}, nil)
+	if strings.Contains(script.String(), "tok-123456") || strings.Contains(script.String(), "body-secret-value") {
+		t.Error("secrets in the script's clear text")
+	}
+	down := &API{Server: srv, Platform: "X", Base: "http://127.0.0.1:1"}
+	if err := down.Do(context.Background(), "GET", "/", nil, nil); err == nil || !strings.Contains(err.Error(), "unreachable") {
+		t.Errorf("%v", err)
+	}
+}
+
+type recorder struct {
+	*fake.Server
+	script *bytes.Buffer
+}
+
+func (r *recorder) Run(ctx context.Context, script string, out io.Writer) error {
+	r.script.WriteString(script)
+	return r.Server.Run(ctx, script, out)
+}
