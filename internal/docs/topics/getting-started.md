@@ -9,7 +9,14 @@ anything on the old platform.
     paasout verify shop --server apps-1                # preview URL, health, DNS
     paasout cutover paasout-plan-shop.json             # final data copy, DNS records to change
 
-Get the spec of a running App Platform app with `doctl apps spec get <app-id> > app.yaml`.
+Sources: a spec file or repo (`.do/app.yaml`, `render.yaml`, `fly.toml`, `railway.json`,
+`app.json`/`Procfile`, `vercel.json`, `compose.yaml`) or an API reference (`do:<app>`,
+`heroku:<app>`, `render:<service>`, `railway:<project>`, `fly:<app>`, `vercel:<project>`), with a
+read-only token. `paasout sources` lists them; `paasout sources apps do` lists your App Platform apps.
+Without a token, get an App Platform spec with `doctl apps spec get <app-id> > app.yaml`.
+
+Runtimes (`--runtime`): `compose` (default: plain Docker Compose + Caddy), `coolify`, `dokploy`,
+`kamal`, `dokku`. PaaSOut installs the runtime on the server if it isn't there.
 Secret values are never in a spec: put them in an env file (KEY=VALUE lines) and pass
 `--env-file`. `paasout export` writes `secrets.env.example` listing every key the app needs.
 
@@ -38,8 +45,9 @@ Secret values are never in a spec: put them in an env file (KEY=VALUE lines) and
 ## Many apps on one server
 
 Move the first app with `--new --server apps-1`; move the next ones with `--server apps-1`.
-Each app is its own Compose project in `/opt/paasout/apps/<app>`; one shared Caddy routes every
-app's domains with automatic HTTPS. Each plan checks RAM against the apps already there and
+With the compose runtime each app is its own Compose project in `/opt/paasout/apps/<app>` and one
+shared Caddy routes every app's domains with automatic HTTPS; with Coolify, Dokploy, Kamal or
+Dokku each app is one more app there. Each plan checks RAM against the apps already there and
 refuses clashing domains.
 
 ## Databases

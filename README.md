@@ -5,18 +5,20 @@
 **Get off your PaaS. Keep the app, lose the bill.**
 
 PaaSOut is an open-source migration engine. It reads an app from a PaaS (DigitalOcean App
-Platform first; Render, Railway and Heroku next), finds what the platform was doing silently,
-and moves the app onto a cheap server: **a new droplet it creates, or a server you already
-have**, alone or next to your other apps. Then it steps away. Your app runs on plain Docker
-Compose + Caddy (Coolify, Dokploy and Kamal coming), not on PaaSOut.
+Platform, Heroku, Render, Railway, Fly.io, Vercel, or a Docker Compose file), finds what the platform
+was doing silently, and moves the app onto a cheap server: **a new one it creates, or a server you
+already have**, alone or next to your other apps. Then it steps away. Your app runs on tools you
+already trust (plain Docker Compose + Caddy, Coolify, Dokploy, Kamal or Dokku), not on PaaSOut.
 
 It's built to be used equally by a person or an agent: every command is also an MCP tool.
 
 ```sh
-paasout analyze .do/app.yaml                                   # what moves, what needs you
-paasout plan .do/app.yaml --new --server apps-1 --env-file shop.env
+paasout sources apps do                                        # your App Platform apps (read-only token)
+paasout analyze do:acme-shop                                   # what moves, what needs you, the cost today
+paasout plan do:acme-shop --new --server apps-1 --runtime coolify --databases move --env-file shop.env
 paasout apply paasout-plan-acme-shop.json                      # shows the plan, asks, does it
 paasout verify acme-shop --server apps-1                       # preview URL, health, DNS
+paasout approve paasout-plan-acme-shop.json --cutover          # once the old app is in maintenance
 paasout cutover paasout-plan-acme-shop.json                    # final data copy, then switch DNS
 
 # The next app goes onto the same droplet:
@@ -32,7 +34,10 @@ paasout plan ../blog/.do/app.yaml --server apps-1 --env-file blog.env
 - **Never touches the old platform.** Test on the preview URL (`https://<app>.<ip>.sslip.io`),
   switch DNS when you're happy, keep the old app paused until you're sure.
 - **Plain files.** `paasout export` shows exactly what goes on the server: `compose.yml`, a
-  `Caddyfile`, a readable `deploy.sh`. Nothing on the server depends on PaaSOut.
+  `Caddyfile`, a readable `deploy.sh` (or the Coolify, Dokploy, Kamal or Dokku setup). Nothing on
+  the server depends on PaaSOut.
+- **Deploys that don't stay up roll back.** A new release that crash-loops or doesn't answer HTTP
+  is replaced by the previous one automatically.
 
 ## Databases, moved for you
 
@@ -44,7 +49,8 @@ your machine.
 ## See the savings first
 
 Every plan shows today's cost next to the new server's: App Platform's own prices, or your bill
-with `--current-cost`.
+with `--current-cost`. A typical small app (web, workers, database, file storage) saves about
+30–40% with its database moved; several apps sharing one server save more.
 
 ## What it handles
 
