@@ -63,7 +63,7 @@ func (g *gen) deployScript() string {
 	w(`  DOKKU_TAG=%s bash "$tmp/bootstrap.sh"; rm -rf "$tmp"`, Version)
 	w("fi")
 	w(`plugin() { # name repo version`)
-	w(`  dokku plugin:installed "$1" && return`)
+	w(`  dokku plugin:installed "$1" >/dev/null 2>&1 && return`)
 	w(`  log "installing the Dokku $1 plugin"`)
 	w(`  if [ -n "$3" ]; then dokku plugin:install "$2" --committish "$3" --name "$1"; else dokku plugin:install "$2" --name "$1"; fi`)
 	w("}")
@@ -419,6 +419,9 @@ func (g *gen) readme(b *runtimes.Bundle) string {
 	s.WriteString("```\n\nNotes:\n\n")
 	s.WriteString("- PaaSOut points Dokku at `.paasout/app.json` and `.paasout/Procfile`; an `app.json` or `Procfile` in\n  your repo is ignored while those properties are set (`dokku app-json:set` / `dokku ps:set`).\n")
 	s.WriteString("- Before Dokku 0.39 (no `config:import`), secret values reach the containers through\n  `" + EnvFile(g.name) + "` (`docker-options`), so they aren't in `dokku config` and buildpack builds don't see them.\n")
+	if len(g.pre) > 0 || len(g.post) > 0 {
+		s.WriteString("- Dokku runs the predeploy/postdeploy tasks with `/bin/bash -c` inside the image: it needs bash\n  (Alpine and busybox images don't have it). A failing predeploy task stops the deploy.\n")
+	}
 	if g.web() != nil {
 		s.WriteString("- HTTPS: set DOKKU_LETSENCRYPT_EMAIL in your env file and redeploy once DNS points here. The certificate\n  covers every domain, the sslip.io preview included (Let's Encrypt rate-limits sslip.io).\n")
 	}
