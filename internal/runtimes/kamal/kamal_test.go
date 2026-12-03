@@ -67,6 +67,7 @@ type deployConfig struct {
 	Image         string `yaml:"image"`
 	PrimaryRole   string `yaml:"primary_role"`
 	DeployTimeout int    `yaml:"deploy_timeout"`
+	HooksOutput   string `yaml:"hooks_output"`
 	Servers       map[string]struct {
 		Hosts   []string          `yaml:"hosts"`
 		Cmd     string            `yaml:"cmd"`
