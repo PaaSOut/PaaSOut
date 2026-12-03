@@ -210,3 +210,15 @@ func TestStopLeavesEveryDatabaseRunning(t *testing.T) {
 		}
 	}
 }
+
+// A private service (Render's pserv) must never become the public site.
+func TestPrivateServiceIsNotTheSite(t *testing.T) {
+	app := &model.App{Name: "acme", Components: []model.Component{
+		{Name: "internal", Kind: model.KindService, HTTPPort: 9000, Private: true, Build: model.Build{Image: &model.ImageRef{Repository: "i"}}},
+		{Name: "web", Kind: model.KindService, HTTPPort: 3000, Build: model.Build{Image: &model.ImageRef{Repository: "w"}}},
+	}}
+	caddy := file(t, genApp(t, app), "Caddyfile.tmpl")
+	if strings.Contains(caddy, "internal:9000") || !strings.Contains(caddy, "web:3000") {
+		t.Errorf("the private service is served publicly:\n%s", caddy)
+	}
+}
