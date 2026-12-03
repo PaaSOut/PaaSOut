@@ -33,3 +33,13 @@ All landing page copy is in the template of `Landing-Page.dc.html`, top to botto
 - Search both pages for `TODO`: the terminal output and the agent conversation are placeholders, to be replaced with a real run (the golden-path test produces one).
 - Add a real Open Graph image at `/og.png` (1200×630); the meta tags already point to it.
 - Point the footer guide links at the real `/migrate/...` routes.
+
+## Hosting (Cloudflare Pages)
+
+`python3 site/build.py` builds the site into `site/dist`: the landing page as `index.html`, one
+pre-rendered guide per pair at `/migrate/<source>-to-<target>/` (names baked into the HTML for search
+engines), `sitemap.xml`, `robots.txt`, `_headers` (cache rules) and `_redirects`.
+
+Cloudflare Pages settings: build command `python3 site/build.py`, build output directory `site/dist`,
+production branch `main`. Add `paasout.com` as a custom domain (its DNS must be on Cloudflare to
+serve the bare domain).
