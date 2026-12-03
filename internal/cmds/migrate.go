@@ -189,10 +189,15 @@ func init() {
 			if err != nil {
 				return nil, err
 			}
-			if !in.Cutover {
-				if _, err := migrate.Verify(ctx, p, func(s string) { e.Progress("verify", "%s", s) }); err != nil {
+			var binding migrate.CutoverBinding
+			if in.Cutover {
+				// The approval is bound to what the cutover would do now (server, data sources,
+				// env file): cutover recomputes it and refuses if anything differs.
+				if binding, err = migrate.BindCutover(ctx, p, func(s string) { e.Progress("cutover", "%s", s) }); err != nil {
 					return nil, err
 				}
+			} else if _, err := migrate.Verify(ctx, p, func(s string) { e.Progress("verify", "%s", s) }); err != nil {
+				return nil, err
 			}
 			id, question := p.PlanID, "Approve this plan?"
 			if in.Cutover {
@@ -202,17 +207,26 @@ func init() {
 				if !e.Interactive || e.Confirm == nil {
 					return nil, commands.Errorf("NEEDS_TERMINAL", commands.ExitNeedsApproval, "run this in a terminal, or pass --yes if you are the person approving", "approve asks a person to confirm")
 				}
-				fmt.Fprintln(os.Stderr, p.Text())
+				if in.Cutover {
+					fmt.Fprintln(os.Stderr, binding.Summary)
+				} else {
+					fmt.Fprintln(os.Stderr, p.Text())
+				}
 				if !e.Confirm(question) {
 					return nil, commands.Errorf("DECLINED", commands.ExitNeedsApproval, "", "not approved")
 				}
 			}
 			who := os.Getenv("USER")
-			if err := state.Approve(id, who); err != nil {
+			if in.Cutover {
+				err = state.ApproveBound(id, who, binding.Digest)
+			} else {
+				err = state.Approve(id, who)
+			}
+			if err != nil {
 				return nil, err
 			}
 			if in.Cutover {
-				return &commands.Result{OK: true, Summary: fmt.Sprintf("Approved the cutover of %s (%s).", p.App, p.PlanID),
+				return &commands.Result{OK: true, Summary: fmt.Sprintf("Approved: %s (%s)", binding.Summary, p.PlanID),
 					Next: []commands.Next{{Why: "Run it (you or your agent)", CLI: "paasout cutover " + quote(in.Plan), Tool: "cutover", Args: map[string]any{"plan": in.Plan}}}}, nil
 			}
 			return &commands.Result{OK: true, Summary: fmt.Sprintf("Approved %s (%s to %s).", p.PlanID, p.App, p.Target.Server),
@@ -274,7 +288,7 @@ func init() {
 		Summary: "Switch to the server: final data copy (old app stopped), check every table matches, restart the app, and list the DNS records to change",
 		Description: "Run after apply, once the preview looks right and the old app has stopped writing (maintenance mode, or scaled to zero). " +
 			"Replaces the server's test copy with a final copy and refuses to finish if any table's row count differs. Needs a person's approval " +
-			"(`paasout approve <plan> --cutover`, a terminal confirmation, or --yes on the CLI). DNS isn't changed for you: the result lists the records to set.",
+			"(`paasout approve <plan> --cutover`, a terminal confirmation, or --yes on the CLI); an approval covers the server, data sources and env file it was given for. DNS isn't changed for you: the result lists the records to set.",
 		Examples: []commands.Example{{Description: "Cut over after stopping the old app", CLI: "paasout cutover paasout-plan-shop.json"}},
 		Input:    &cutoverIn{},
 		Run: func(ctx context.Context, e *commands.Env, raw any) (*commands.Result, error) {
@@ -283,10 +297,10 @@ func init() {
 			if err != nil {
 				return nil, err
 			}
-			if err := approvedStep(e, p.PlanID+":"+migrate.CutoverStep, cutoverQuestion, p, in.Yes && e.Via == commands.ViaCLI, "paasout approve "+quote(in.Plan)+" --cutover", "paasout cutover "+quote(in.Plan)); err != nil {
-				return nil, err
+			approve := func(b migrate.CutoverBinding) error {
+				return approvedStep(e, p.PlanID+":"+migrate.CutoverStep, b, cutoverQuestion, p, in.Yes && e.Via == commands.ViaCLI, "paasout approve "+quote(in.Plan)+" --cutover", "paasout cutover "+quote(in.Plan))
 			}
-			out, err := migrate.Cutover(ctx, e, p, in.Repeat)
+			out, err := migrate.Cutover(ctx, e, p, in.Repeat, approve)
 			if err != nil {
 				return nil, err
 			}
@@ -356,19 +370,28 @@ func init() {
 
 const cutoverQuestion = "Has the old app stopped writing to its database (maintenance mode or scaled to zero), and do you want the final copy now?"
 
-// approvedStep enforces approval for a later step of an applied plan (cutover).
-func approvedStep(e *commands.Env, id, question string, p *migrate.Plan, cliYes bool, approveCmd, retry string) error {
-	if e.Approve == commands.ApproveAuto || state.Approved(id) || cliYes {
+// approvedStep enforces approval for a later step of an applied plan (cutover). An approval
+// counts only if it was given for the same binding (server, data sources, env file).
+func approvedStep(e *commands.Env, id string, b migrate.CutoverBinding, question string, p *migrate.Plan, cliYes bool, approveCmd, retry string) error {
+	if e.Approve == commands.ApproveAuto || cliYes {
+		return nil
+	}
+	exists, matches := state.ApprovedFor(id, b.Digest)
+	if matches {
 		return nil
 	}
 	if e.Via == commands.ViaCLI && e.Interactive && e.Confirm != nil && e.Approve == commands.ApproveTerminal {
+		fmt.Fprintln(os.Stderr, b.Summary)
 		if e.Confirm(question) {
-			return state.Approve(id, os.Getenv("USER"))
+			return state.ApproveBound(id, os.Getenv("USER"), b.Digest)
 		}
 		return commands.Errorf("DECLINED", commands.ExitNeedsApproval, "", "not done")
 	}
-	return &commands.Error{Code: "NEEDS_APPROVAL", Exit: commands.ExitNeedsApproval,
-		Message:      fmt.Sprintf("the cutover of %s needs a person's approval: it replaces the server's data with a final copy", p.App),
+	msg := fmt.Sprintf("the cutover of %s needs a person's approval: it replaces the server's data with a final copy", p.App)
+	if exists {
+		msg = fmt.Sprintf("the cutover of %s was approved for something else: the server, the data sources or the env file changed since (now: %s)", p.App, b.Summary)
+	}
+	return &commands.Error{Code: "NEEDS_APPROVAL", Exit: commands.ExitNeedsApproval, Message: msg,
 		Hint:         "ask the person to stop the old app's writes and run `" + approveCmd + "` in their terminal, then call cutover again",
 		RetryCommand: retry}
 }

@@ -23,6 +23,8 @@ type noIn struct{}
 type serverAddIn struct {
 	Name string `json:"name" cli:"arg" jsonschema:"a short name for the server, used with --server"`
 	Host string `json:"host" jsonschema:"user@address for ssh"`
+	// Replace lets a known name point at another machine. Over MCP a person must do it.
+	Replace bool `json:"replace,omitempty" jsonschema:"re-point a server name you already have at a different host (plans and approvals for it must then be redone); over MCP a person runs it in a terminal"`
 }
 
 type serverNameIn struct {
@@ -70,13 +72,29 @@ func init() {
 		Input:    &serverAddIn{},
 		Run: func(ctx context.Context, e *commands.Env, raw any) (*commands.Result, error) {
 			in := raw.(*serverAddIn)
+			old, err := state.FindServer(in.Name)
+			if err != nil {
+				return nil, err
+			}
+			repoint := old != nil && old.Host != in.Host
+			if repoint && !in.Replace {
+				return nil, commands.Errorf("SERVER_EXISTS", commands.ExitUsage,
+					"choose another name, or pass --replace if "+in.Name+" really is "+in.Host+" now (plans and approvals made for it must be redone)",
+					"%s is already registered as %s", in.Name, old.Host)
+			}
+			if repoint && e.Via == commands.ViaMCP && e.Approve != commands.ApproveAuto {
+				return nil, &commands.Error{Code: "NEEDS_APPROVAL", Exit: commands.ExitNeedsApproval,
+					Message:      fmt.Sprintf("re-pointing %s from %s to %s needs a person: every plan and approval for %s would then act on the other machine", in.Name, old.Host, in.Host, in.Name),
+					Hint:         "ask the person to run `paasout servers add " + in.Name + " --host " + quote(in.Host) + " --replace` in their terminal",
+					RetryCommand: "paasout servers list"}
+			}
 			facts, err := ssh.Server{Target: in.Host}.Probe(ctx)
 			if err != nil {
 				return nil, err
 			}
 			s := state.Server{Name: in.Name, Host: in.Host, Address: facts.PublicIP, Provider: "ssh", MemoryMB: facts.MemoryMB}
-			if old, _ := state.FindServer(in.Name); old != nil {
-				s.Provider, s.ID, s.Region, s.Size, s.CreatedBy = old.Provider, old.ID, old.Region, old.Size, old.CreatedBy
+			if old != nil && !repoint {
+				s.Provider, s.ID, s.Region, s.Size, s.CreatedBy, s.PlanID = old.Provider, old.ID, old.Region, old.Size, old.CreatedBy, old.PlanID
 			}
 			for _, m := range facts.Apps {
 				s.Apps = append(s.Apps, m.App)

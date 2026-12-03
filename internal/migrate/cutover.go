@@ -2,8 +2,12 @@ package migrate
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
 	"fmt"
 	"net"
+	"sort"
 	"strings"
 
 	"github.com/hillelcoren/paasout/internal/commands"
@@ -39,10 +43,25 @@ type CutoverOutcome struct {
 // the live data, so apply never copies over it and cutover refuses to run again by default.
 func CutoverKey(server, app string) string { return "cutover:" + server + ":" + app }
 
-// Cutover makes the final data copy of an applied plan (the old app must have stopped writing):
-// it stops the app on the server, copies, checks every table matches exactly, starts the app,
-// and lists the DNS records to change. repeat allows a second cutover (it overwrites live data).
-func Cutover(ctx context.Context, e *commands.Env, p *Plan, repeat bool) (*CutoverOutcome, error) {
+// CutoverBinding is what a cutover approval is for: a digest of everything that decides what the
+// cutover does (the plan id, the plan's target and inputs, the inventory server's host and
+// address, the data copies' sources, the env file's keys and settings), recomputed at cutover,
+// and a summary for the person approving. It holds no secret values.
+type CutoverBinding struct {
+	Digest  string `json:"digest"`
+	Summary string `json:"summary"`
+}
+
+type cutoverPrep struct {
+	srv     *state.Server
+	in      Inputs
+	built   *Built
+	binding CutoverBinding
+}
+
+// prepareCutover rebuilds the plan on the server as it is now and binds what the cutover would
+// do. It changes nothing.
+func prepareCutover(ctx context.Context, p *Plan, progress func(string)) (*cutoverPrep, error) {
 	srvState, err := state.FindServer(p.Target.Server)
 	if err != nil || srvState == nil {
 		return nil, commands.Errorf("NOT_APPLIED", commands.ExitUsage, "run `paasout apply` on the plan first", "server %s isn't in your inventory: the plan hasn't been applied", p.Target.Server)
@@ -50,17 +69,68 @@ func Cutover(ctx context.Context, e *commands.Env, p *Plan, repeat bool) (*Cutov
 	// Rebuild the app and bundle from the plan's inputs, on the server as it is now.
 	in := p.Inputs
 	in.New, in.Server, in.Host = false, srvState.Name, ""
-	built, err := BuildPlan(ctx, in, func(s string) { e.Progress("cutover", "%s", s) })
+	built, err := BuildPlan(ctx, in, progress)
 	if err != nil {
 		return nil, err
 	}
+	// The final copy must come from the database in the plan.
+	if err := sameCopies(p.DataCopies, built.Plan.DataCopies); err != nil {
+		return nil, err
+	}
+	values := map[string]string{}
+	if in.EnvFile != "" {
+		if values, err = secrets.ReadEnvFile(in.EnvFile); err != nil {
+			return nil, commands.Errorf("ENV_FILE", commands.ExitUsage, "check the path and KEY=VALUE format", "cannot read the env file: %v", err)
+		}
+	}
+	copies := append([]DataCopy(nil), built.Plan.DataCopies...)
+	sort.Slice(copies, func(i, j int) bool { return copies[i].Database < copies[j].Database })
+	data, _ := json.Marshal(struct {
+		PlanID, PlanServer    string
+		Inputs                Inputs
+		Server, Host, Address string
+		Copies                []DataCopy
+		EnvKeys               []string
+		Settings              string
+	}{p.PlanID, p.Target.Server, p.Inputs, srvState.Name, srvState.Host, srvState.Address, copies, secrets.Keys(values), settingsDigest(values)})
+	sum := sha256.Sum256(data)
+	var from []string
+	for _, c := range copies {
+		from = append(from, c.Database+" from "+c.From)
+	}
+	what := "no data to copy"
+	if len(from) > 0 {
+		what = "final copy of " + strings.Join(from, ", ")
+	}
+	return &cutoverPrep{srv: srvState, in: in, built: built, binding: CutoverBinding{Digest: hex.EncodeToString(sum[:]),
+		Summary: fmt.Sprintf("Cutover of %s on %s (%s): %s.", built.Plan.App, srvState.Name, srvState.Host, what)}}, nil
+}
+
+// BindCutover returns what approving the plan's cutover now would approve.
+func BindCutover(ctx context.Context, p *Plan, progress func(string)) (CutoverBinding, error) {
+	prep, err := prepareCutover(ctx, p, progress)
+	if err != nil {
+		return CutoverBinding{}, err
+	}
+	return prep.binding, nil
+}
+
+// Cutover makes the final data copy of an applied plan (the old app must have stopped writing):
+// it stops the app on the server, copies, checks every table matches exactly, starts the app,
+// and lists the DNS records to change. repeat allows a second cutover (it overwrites live data).
+// approve is called with the cutover's binding before anything changes; an error stops it.
+func Cutover(ctx context.Context, e *commands.Env, p *Plan, repeat bool, approve func(CutoverBinding) error) (*CutoverOutcome, error) {
+	prep, err := prepareCutover(ctx, p, func(s string) { e.Progress("cutover", "%s", s) })
+	if err != nil {
+		return nil, err
+	}
+	srvState, in, built := prep.srv, prep.in, prep.built
 	if len(built.Plan.DataCopies) > 0 && state.Marked(CutoverKey(srvState.Name, built.Plan.App)) && !repeat {
 		return nil, commands.Errorf("ALREADY_CUT_OVER", commands.ExitBlocked,
 			"the server's database is the live one now; a second cutover would replace it with the old platform's data. Only if that's really what you want: approve again with `paasout approve <plan> --cutover` and run cutover with --repeat",
 			"%s was already cut over on %s", built.Plan.App, srvState.Name)
 	}
-	// The final copy must come from the database the person approved.
-	if err := sameCopies(p.DataCopies, built.Plan.DataCopies); err != nil {
+	if err := approve(prep.binding); err != nil {
 		return nil, err
 	}
 	dataRT, _ := built.Runtime.(runtimes.DataRuntime)

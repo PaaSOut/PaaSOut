@@ -230,6 +230,31 @@ func Approved(planID string) bool {
 	return err == nil
 }
 
+// ApproveBound records a person's approval of id for exactly what digest describes (e.g. a
+// cutover's target server and data sources): ApprovedFor checks the digest still matches.
+func ApproveBound(id, by, digest string) error {
+	dir := filepath.Join(Home(), "approvals")
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		return err
+	}
+	rec, _ := json.Marshal(map[string]any{"plan_id": id, "approved_by": by, "at": time.Now().UTC(), "digest": digest})
+	return writeAtomic(filepath.Join(dir, safe(id)+".json"), rec)
+}
+
+// ApprovedFor reports whether id was approved (exists) and whether that approval was for digest
+// (matches). An approval recorded without a digest matches nothing.
+func ApprovedFor(id, digest string) (exists, matches bool) {
+	data, err := os.ReadFile(filepath.Join(Home(), "approvals", safe(id)+".json"))
+	if err != nil {
+		return false, false
+	}
+	var rec struct {
+		Digest string `json:"digest"`
+	}
+	_ = json.Unmarshal(data, &rec)
+	return true, rec.Digest != "" && rec.Digest == digest
+}
+
 func safe(id string) string {
 	out := []rune{}
 	for _, r := range id {
