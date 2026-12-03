@@ -224,10 +224,20 @@ func Approve(planID, by string) error {
 	return writeAtomic(filepath.Join(dir, safe(planID)+".json"), rec)
 }
 
-// Approved reports whether a plan id was approved.
+// Approved reports whether a plan id was approved. Only an approval record counts, not any
+// file at its path (an agent's tools can write files, e.g. a plan file through plan's --out).
 func Approved(planID string) bool {
-	_, err := os.Stat(filepath.Join(Home(), "approvals", safe(planID)+".json"))
-	return err == nil
+	data, err := os.ReadFile(filepath.Join(Home(), "approvals", safe(planID)+".json"))
+	if err != nil {
+		return false
+	}
+	var rec map[string]json.RawMessage
+	if json.Unmarshal(data, &rec) != nil {
+		return false
+	}
+	var id string
+	_, by := rec["approved_by"]
+	return by && json.Unmarshal(rec["plan_id"], &id) == nil && id == planID
 }
 
 // ApproveBound records a person's approval of id for exactly what digest describes (e.g. a
