@@ -79,7 +79,7 @@ after it: `apply` refuses with `PLAN_STALE`. Plan again, and approve the new pla
 Delete the binary (`rm /usr/local/bin/paasout` or `rm ~/.local/bin/paasout`), or
 `brew uninstall paasout`.
 
-PaaSOut keeps its local state in `~/.paasout` (or `$PAASOUT_HOME`): the server inventory
+PaaSOut keeps its local state in `~/.paasout` (or `$PAASOUT_HOME`): your servers list
 (`servers.json`), approvals and run records. It holds no secrets. Delete it too if you won't use
 PaaSOut again. Your servers and the apps on them keep running: everything PaaSOut set up there is
 plain files, containers and cron jobs (`paasout docs server-layout`).

@@ -66,7 +66,7 @@ the server by hand.
 ## What PaaSOut never does
 
 - print, log or store a secret value on your machine (plans hold key names; approvals and the
-  inventory hold no secrets);
+  servers list hold no secrets);
 - put a value on a command line on the server (values travel in files or on stdin);
 - send a token anywhere but where it's meant to go: source tokens to the platform's API, provider
   tokens to the provider's API, `PAASOUT_GIT_TOKEN` to the git host.

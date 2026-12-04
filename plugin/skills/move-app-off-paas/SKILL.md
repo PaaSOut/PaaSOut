@@ -70,8 +70,8 @@ Ask what should stay behind (`keep`, e.g. a docs site) and whether databases sho
 (`databases: move` copies the data onto the server; the default `attach` leaves the managed
 database where it is). Ask where the app goes: a new server (`new`, with `provider`, `region`,
 `size`: DigitalOcean, Hetzner, Vultr, Linode, Lightsail, Scaleway; needs that provider's token),
-a server they have (`host: root@<address>`), or one in the inventory (`server`, see
-`servers_list`). And which runtime: `compose` (default), `coolify`, `dokploy`, `kamal` or `dokku`.
+a server they already run (`host: root@<address>`), or next to an app they've moved
+(`server`, see `servers_list`). And which runtime: `compose` (default), `coolify`, `dokploy`, `kamal` or `dokku`.
 
 ## 3. The env file (Person)
 

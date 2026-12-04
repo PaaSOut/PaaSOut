@@ -43,9 +43,10 @@ paasout analyze do:acme-shop
 
 ### 2. Plan
 
-Choose where it goes (a new server, or one you have) and what it runs on, and give it your env
-file. The plan lists every action, the monthly cost before and after, whether the app fits, and
-the preview URL. It's a file on your machine; nothing has changed yet.
+Choose where it goes (a new server, one you already run, or next to an app you've moved) and
+what it runs on, and give it your env file. The plan lists every action, the monthly cost before
+and after, whether the app fits, and the preview URL. It's a file on your machine; nothing has
+changed yet.
 
 ![The Target step: a new Hetzner server named apps-1, the cpx22 size picked for the app's 4 GB, and Docker Compose + Caddy as the runtime](docs/screenshots/03-target.png)
 

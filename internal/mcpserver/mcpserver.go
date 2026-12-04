@@ -57,7 +57,7 @@ func New(approve commands.ApproveMode) (*mcp.Server, error) {
 		Description: "Walks through analyze, plan, a person's approval, apply and verify.",
 		Arguments: []*mcp.PromptArgument{
 			{Name: "source", Description: "the app's spec file or repo directory", Required: true},
-			{Name: "target", Description: "where it goes, e.g. 'a new droplet called apps-1' or 'server apps-1' or 'root@203.0.113.10'"},
+			{Name: "target", Description: "where it goes, e.g. 'a new server called apps-1', 'next to the apps on apps-1' or 'root@203.0.113.10'"},
 		},
 	}, func(ctx context.Context, req *mcp.GetPromptRequest) (*mcp.GetPromptResult, error) {
 		src, target := req.Params.Arguments["source"], req.Params.Arguments["target"]

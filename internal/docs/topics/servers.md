@@ -5,8 +5,8 @@ Every plan needs a server to move the app to. Give it one of three ways:
 | Flags on `plan` | What it means |
 |---|---|
 | `--new [--provider NAME] [--server NAME]` | Create a server at a cloud provider (default DigitalOcean) |
-| `--host user@address [--server NAME]` | A server you already have, reached over ssh |
-| `--server NAME` | A server already in your inventory (`paasout servers list`) |
+| `--host user@address [--server NAME]` | A server you already run, reached over SSH |
+| `--server NAME` | Next to an app you've moved: a server from an earlier move, or one you saved with `servers add` (`paasout servers list`) |
 
     paasout plan do:acme-shop --new --server apps-1 --env-file shop.env
     paasout plan do:acme-shop --host root@203.0.113.10 --server apps-1 --env-file shop.env
@@ -61,8 +61,8 @@ need. `paasout targets` lists the providers. PaaSOut never prints credentials.
 
 ### Name, region and size
 
-- **Name**: `--server apps-1` names the server (at the provider and in your inventory). Without
-  it the name is `paasout-<app>`. A name that's already in your inventory is refused with
+- **Name**: `--server apps-1` names the server (at the provider and in `paasout servers list`). Without
+  it the name is `paasout-<app>`. A name you already have a server under is refused with
   `--new`, unless PaaSOut itself created that server: then the plan targets it as the existing
   server it is.
 - **Region**: `--region nyc1` picks one. Otherwise PaaSOut picks the provider's region nearest
@@ -107,7 +107,7 @@ If an apply fails after the server was created, run the same plan again: PaaSOut
 server it created (same plan, provider, region and size) and reuses it instead of creating a
 second one.
 
-## Use a server you already have
+## Use a server you already run
 
 `--host user@address` uses a server you already run, over ssh with your own keys and
 `~/.ssh/config`. The user must be root or have passwordless sudo. For a non-standard port or a
@@ -136,16 +136,16 @@ PaaSOut never changes security settings on a server it didn't create. The plan a
       | sudo tee /etc/ssh/sshd_config.d/00-paasout.conf
     sudo sshd -t && (sudo systemctl reload ssh || sudo systemctl reload sshd)
 
-The first apply to a `--host` server saves it in your inventory, under `--server NAME` or, without
-it, under its address.
+The first apply to a `--host` server saves it in your servers list, under `--server NAME` or,
+without it, under its address.
 
-## The server inventory
+## Your servers list
 
 PaaSOut remembers servers in `~/.paasout/servers.json` (or `$PAASOUT_HOME`): the ones it created
 and the ones you used or added. It holds names, hosts, provider, size and app names; no secrets.
 
     paasout servers list                                   # every server and its apps
-    paasout servers add apps-2 --host root@203.0.113.20    # register one you have
+    paasout servers add apps-2 --host root@203.0.113.20    # save one you already run
     paasout servers inspect apps-1                         # read-only look at it
     paasout servers remove apps-2                          # forget it
 

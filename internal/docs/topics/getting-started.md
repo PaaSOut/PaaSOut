@@ -133,7 +133,7 @@ The choices you make here:
 
 | Choice | Flags | More |
 |---|---|---|
-| Where the app goes | `--new` creates a server (`--provider`, `--region`, `--size`). `--host root@203.0.113.10` uses one you have. `--server apps-1` reuses one from your inventory | `paasout docs servers` |
+| Where the app goes | `--new` creates a server (`--provider`, `--region`, `--size`). `--host root@203.0.113.10` uses one you already run. `--server apps-1` puts it next to an app you've moved | `paasout docs servers` |
 | What it runs on | `--runtime compose` (the default: Docker Compose and Caddy), `coolify`, `dokploy`, `kamal` or `dokku` | `paasout docs runtimes` |
 | The databases | `--databases attach` (the default) keeps a managed database where it is. `--databases move` recreates it on the server and copies the data | `paasout docs databases` |
 | Parts that stay | `--keep NAME` leaves a component on the old platform, or a database where it is | `paasout docs keep-and-skip` |

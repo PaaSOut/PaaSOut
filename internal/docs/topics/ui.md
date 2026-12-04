@@ -21,7 +21,7 @@ The page walks through nine steps, each one a command you could run yourself:
 |---|---|---|
 | 01 Source | Pick the spec file, repo folder or reference, or list a platform account's apps | `analyze`, `sources apps` |
 | 02 Analyze | See what moves and what stays, the gotchas, the secret names and today's cost | `analyze --keep` |
-| 03 Target | Choose a new server (with its provider token and size), one you have, or one PaaSOut set up; the runtime; what to skip | `targets sizes` (choices for `plan`) |
+| 03 Target | Choose a new server (with its provider token and size), one you already run, or a server next to an app you've moved; the runtime; what to skip | `targets sizes` (choices for `plan`) |
 | 04 Secrets | Choose your env file, or write a new one | `analyze --env-file` |
 | 05 Plan | Read every action, the cost before and after, the capacity; download the plan file | `plan` |
 | 06 Approve | Approve the plan | `approve <plan-file>` |
