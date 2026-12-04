@@ -65,6 +65,39 @@ After changing a command, a flag or a gotcha rule, regenerate them and commit:
 
 `go test ./...` (and so CI) fails while they're out of date.
 
+## Comparison pages (/compare/)
+
+`comparesite.py` builds `/compare/` (a hub) and three pages: `/compare/paas-platforms/` (every
+platform PaaSOut reads apps from), `/compare/self-hosted-paas/` (every runtime) and
+`/compare/vps-providers/` (every provider, and your own server). Nothing on them is typed twice:
+
+| What | Comes from |
+| --- | --- |
+| The platforms, runtimes and providers; reference forms, tokens, setup notes, regions | `docs/sources.json`, `docs/targets.json` (the CLI's registry, regenerated as above) |
+| The gotcha rules per platform | `docs/gotchas.json` |
+| Prices, sizes, the as-of date | `prices.json` (the calculator's file); the typical app is the calculator's `typical` |
+| Per-runtime behaviour (proxy, builds, cron, deploy on push, dashboard), first boot | the tables and sections of `internal/docs/topics/runtimes.md`, `deploy-on-push.md`, `servers.md` |
+| Vendor facts (licences, billing, what a product is), our "choose it if" wording | `compare.json` |
+
+In `compare.json` every fact is `{text, url, as_of}`: the url is the vendor's own page or a
+`internal/docs/topics` file. No prices there. Each platform sorts its gotcha rules into `handled`,
+`noted` or `flagged`.
+
+The build stops with a list of what disagrees when:
+
+- `compare.json` lacks a platform, runtime or provider the CLI supports, or has one it doesn't;
+  `prices.json`'s platforms and providers, and `build.py`'s guide slugs, don't match them;
+- a fact has no https source (or no existing docs file) or no past `as_of` date;
+- a gotcha rule isn't sorted (or is sorted twice) for its platform;
+- the runtimes table in `runtimes.md` or the runtime table in `deploy-on-push.md` misses a runtime;
+- the landing page's logo grid doesn't have exactly one tile per platform, runtime and server, each
+  linking to its section here, in a row laid out for that many tiles (`wk-8`, `wk-6`, `wk-7`);
+- the guide template's quirks list or calculator ids miss a platform or provider;
+- the savings quoted in the guide template, the landing page's FAQ or `llms.txt` (the typical App
+  Platform app on Hetzner and DigitalOcean) differ from what `prices.json` gives;
+- a sentence in the landing page, guide template, `llms.txt` or a docs topic names most platforms
+  or providers but not all (add the rest, or list a deliberate subset in `SUBSETS_OK`).
+
 ## Brand
 
 - `icon.svg` (also `brand/icon.svg`): the green block with the exit arrow, `#75F269` on `#110C09`.
@@ -97,7 +130,8 @@ After changing a command, a flag or a gotcha rule, regenerate them and commit:
 ## Outbound links
 
 - Links to sites that aren't ours (anything but PaaSOut.com and github.com/hillelcoren/paasout)
-  use `rel="nofollow noopener noreferrer"`; the logo grid also opens them in a new tab.
+  use `rel="nofollow noopener noreferrer"`. The landing page's logo grid links to our own
+  comparison pages (same tab); those pages link out to each vendor, nofollow.
 - An affiliate or paid link must use `rel="sponsored nofollow noopener"` and be labelled as one
   on the page (the footer's provider links carry "Some provider links are affiliate links").
 

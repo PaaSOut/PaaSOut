@@ -1,0 +1,665 @@
+{
+  "_README": "Facts for the /compare/ pages that the code can't give. site/build.py reads it with site/docs/sources.json and targets.json (generated from the CLI's registry), site/docs/gotchas.json and site/prices.json, and fails the build when an id here is missing or extra against those, when a gotcha rule isn't sorted into handled/noted/flagged, or when a fact has no source. A fact is {text, url, as_of}: url is the vendor's own page (https) or a file in this repo (internal/docs/topics/...), as_of the day it was checked (YYYY-MM-DD). Prices never go here: they come from prices.json. Plain strings (choose_if, look_elsewhere_if, intro) are our own wording and must only restate facts shown on the page.",
+  "sources": {
+    "digitalocean-app-platform": {
+      "name": "DigitalOcean App Platform",
+      "anchor": "digitalocean-app-platform",
+      "price_id": "app-platform",
+      "site": "https://www.digitalocean.com/products/app-platform",
+      "facts": [
+        {
+          "text": "App Platform bills each component by its container size. The smallest sizes (512 MB and the fixed 1 GB) can't scale past one instance.",
+          "url": "https://docs.digitalocean.com/products/app-platform/details/pricing/",
+          "as_of": "2026-12-03"
+        },
+        {
+          "text": "Its managed Postgres is a separate DigitalOcean Managed Database with its own monthly price; the cheaper dev database has 512 MB, no backups, and is deleted with the app.",
+          "url": "https://www.digitalocean.com/pricing/managed-databases",
+          "as_of": "2026-12-03"
+        }
+      ],
+      "intro": "App Platform reads your repo or a container image, builds it, and runs services, workers, jobs and static sites side by side, with bindable variables such as `${db.DATABASE_URL}` wiring them together. PaaSOut reads the same app spec, so most of the shape carries over as it is.",
+      "handled": [],
+      "noted": [],
+      "flagged": [
+        "repo-spec-may-be-stale",
+        "vpc-private-network"
+      ]
+    },
+    "heroku": {
+      "name": "Heroku",
+      "anchor": "heroku",
+      "price_id": "heroku",
+      "site": "https://www.heroku.com/",
+      "facts": [
+        {
+          "text": "Heroku has no 2, 4 or 8 GB dyno: after Standard-2X (1 GB) the next size is Performance-M (2.5 GB). Eco dynos sleep when idle.",
+          "url": "https://www.heroku.com/pricing",
+          "as_of": "2026-12-03"
+        },
+        {
+          "text": "The cheapest Heroku Postgres plan that doesn't expire is Essential-0, with 1 GB of storage and 20 connections.",
+          "url": "https://devcenter.heroku.com/articles/heroku-postgres-plans",
+          "as_of": "2026-12-03"
+        }
+      ],
+      "intro": "Heroku runs process types from a Procfile on dynos, with a release phase before each deploy and add-ons for data. The jump between dyno sizes is what makes Heroku apps the biggest savers when they move.",
+      "handled": [
+        "heroku-release-phase",
+        "heroku-eco-sleep"
+      ],
+      "noted": [
+        "heroku-ephemeral-filesystem",
+        "heroku-optional-env",
+        "heroku-scaled-to-zero"
+      ],
+      "flagged": [
+        "heroku-repo-unknown",
+        "heroku-data-addons",
+        "heroku-scheduler",
+        "heroku-platform-vars",
+        "heroku-postdeploy-once",
+        "heroku-addons",
+        "heroku-container-stack"
+      ]
+    },
+    "render": {
+      "name": "Render",
+      "anchor": "render",
+      "price_id": "render",
+      "site": "https://render.com/",
+      "facts": [
+        {
+          "text": "Render prices each service's instance type on top of the workspace plan (Hobby is free, Pro has a monthly fee per workspace). There is no 1 GB instance type.",
+          "url": "https://render.com/pricing",
+          "as_of": "2026-12-03"
+        }
+      ],
+      "intro": "Render runs web services, private services, background workers and cron jobs, each billed and scaled on its own, with persistent disks and Render Postgres alongside. Render has no app grouping, so PaaSOut reads several services as one app when you list them together.",
+      "handled": [
+        "render-private-services",
+        "render-free-sleep",
+        "render-cron-utc"
+      ],
+      "noted": [
+        "render-suspended"
+      ],
+      "flagged": [
+        "render-repo-unknown",
+        "render-persistent-disks",
+        "render-unrouted-services",
+        "render-postgres",
+        "render-preview-environments",
+        "render-initial-deploy-hook"
+      ]
+    },
+    "railway": {
+      "name": "Railway",
+      "anchor": "railway",
+      "price_id": "railway",
+      "site": "https://railway.com/",
+      "facts": [
+        {
+          "text": "Railway bills RAM and CPU per second of use, not by instance size, on top of a plan fee that includes the same amount of usage credit. The prices here assume 1 vCPU per 2 GB, fully used, so a real bill is often lower.",
+          "url": "https://docs.railway.com/reference/pricing/plans",
+          "as_of": "2026-12-03"
+        }
+      ],
+      "intro": "Railway runs services and databases in a project, wired together with reference variables and private `*.railway.internal` hostnames, and builds with Nixpacks or Railpack when there's no Dockerfile.",
+      "handled": [],
+      "noted": [
+        "railway-platform-env",
+        "railway-sleep"
+      ],
+      "flagged": [
+        "railway-internal-hosts",
+        "railway-volumes",
+        "railway-builder",
+        "railway-database-access",
+        "railway-no-source",
+        "railway-conflicting-variables",
+        "railway-config-only",
+        "railway-unrouted",
+        "railway-multi-region"
+      ]
+    },
+    "fly-io": {
+      "name": "Fly.io",
+      "anchor": "fly",
+      "price_id": "fly",
+      "site": "https://fly.io/",
+      "facts": [
+        {
+          "text": "Fly bills Machines per second by CPU and RAM, and prices differ by region; the prices here are for the cheapest regions (iad and ewr). Managed Postgres is a separate plan, plus storage.",
+          "url": "https://docs.fly.io/about/pricing",
+          "as_of": "2026-12-03"
+        }
+      ],
+      "intro": "Fly.io runs your image as Machines close to your users, can stop them when idle, and gives apps private `.internal` and `.flycast` networking. Its Machines are already cheap per GB, so the database decides whether a move pays.",
+      "handled": [],
+      "noted": [
+        "fly-platform-env"
+      ],
+      "flagged": [
+        "fly-volumes",
+        "fly-auto-stop",
+        "fly-multi-region",
+        "fly-private-network",
+        "fly-registry",
+        "fly-certificates",
+        "fly-tcp-services"
+      ]
+    },
+    "vercel": {
+      "name": "Vercel",
+      "anchor": "vercel",
+      "price_id": "vercel",
+      "site": "https://vercel.com/",
+      "facts": [
+        {
+          "text": "Vercel bills by usage, so there's no instance size to compare. Vercel Postgres moved to Neon in December 2024; Postgres now comes from Marketplace providers, billed separately.",
+          "url": "https://vercel.com/docs/postgres",
+          "as_of": "2026-12-03"
+        }
+      ],
+      "intro": "Vercel builds a frontend framework on every push and serves it from its edge network, with Functions, Edge Middleware, image optimization and cron alongside. PaaSOut moves static and Node apps; serverless and edge code is flagged, not converted.",
+      "handled": [
+        "vercel-image-optimization",
+        "vercel-standalone",
+        "vercel-cron"
+      ],
+      "noted": [
+        "vercel-isr-cache",
+        "vercel-system-env"
+      ],
+      "flagged": [
+        "vercel-functions",
+        "vercel-routing",
+        "vercel-adapter",
+        "vercel-static-toolchain",
+        "vercel-framework-unsupported",
+        "vercel-json-only"
+      ]
+    },
+    "netlify": {
+      "name": "Netlify",
+      "anchor": "netlify",
+      "price_id": "netlify",
+      "site": "https://www.netlify.com/",
+      "facts": [
+        {
+          "text": "Netlify plans are credit-based: production deploys, compute, bandwidth and web requests all draw credits, so there are no instance sizes to compare.",
+          "url": "https://www.netlify.com/pricing/",
+          "as_of": "2026-12-03"
+        }
+      ],
+      "intro": "Netlify builds and serves sites, and adds Functions, Edge Functions, Forms, Identity, Blobs and an Image CDN around them. PaaSOut moves static and Node sites and lists every Netlify feature the site uses that a server won't have.",
+      "handled": [
+        "netlify-env-contexts"
+      ],
+      "noted": [
+        "netlify-deploy-previews",
+        "netlify-base-dir"
+      ],
+      "flagged": [
+        "netlify-functions",
+        "netlify-forms",
+        "netlify-identity",
+        "netlify-blobs",
+        "netlify-image-cdn",
+        "netlify-split-testing",
+        "netlify-build-plugins",
+        "netlify-redirects",
+        "netlify-system-env",
+        "netlify-adapter",
+        "netlify-static-toolchain",
+        "netlify-toml-only"
+      ]
+    },
+    "docker-compose": {
+      "name": "Docker Compose",
+      "anchor": "docker-compose",
+      "price_id": null,
+      "site": "https://docs.docker.com/compose/",
+      "facts": [
+        {
+          "text": "Docker Compose is a tool for defining and running multi-container applications from one YAML file.",
+          "url": "https://docs.docker.com/compose/",
+          "as_of": "2026-12-04"
+        }
+      ],
+      "intro": "Not a PaaS, but a common starting point: an app that already runs from a compose.yaml, on a laptop or an old server. PaaSOut reads the file and sets the app up on a server with HTTPS, backups and deploys like any other source.",
+      "handled": [],
+      "noted": [
+        "compose-env-files",
+        "compose-healthcheck-command"
+      ],
+      "flagged": [
+        "compose-volumes",
+        "compose-database-data",
+        "compose-database-engine",
+        "compose-hostnames",
+        "compose-no-http"
+      ]
+    }
+  },
+  "every_platform": {
+    "handled": [
+      "bindable-variables",
+      "release-jobs",
+      "scheduled-jobs",
+      "deploy-on-push",
+      "scaling",
+      "managed-database",
+      "real-ip-header",
+      "domains-cutover",
+      "static-sites",
+      "health-checks",
+      "object-storage"
+    ],
+    "noted": [
+      "secrets-required",
+      "deploy-downtime"
+    ],
+    "flagged": [
+      "private-repo-access",
+      "buildpack-build",
+      "private-registry",
+      "app-calls-paas-api",
+      "platform-extras",
+      "unmapped-settings"
+    ]
+  },
+  "runtimes": {
+    "compose": {
+      "name": "Docker Compose + Caddy",
+      "anchor": "docker-compose-caddy",
+      "site": "https://docs.docker.com/compose/",
+      "licence": {
+        "text": "Apache-2.0 (Docker Compose and Caddy)",
+        "url": "https://github.com/docker/compose",
+        "as_of": "2026-12-04"
+      },
+      "facts": [
+        {
+          "text": "Caddy serves every site over HTTPS by default, obtaining and renewing certificates itself.",
+          "url": "https://caddyserver.com/docs/automatic-https",
+          "as_of": "2026-12-04"
+        },
+        {
+          "text": "Caddy is licensed Apache-2.0.",
+          "url": "https://github.com/caddyserver/caddy",
+          "as_of": "2026-12-04"
+        },
+        {
+          "text": "With Compose, a new release that crash-loops or doesn't answer HTTP is replaced by the previous one automatically.",
+          "url": "internal/docs/topics/runtimes.md",
+          "as_of": "2026-12-04"
+        }
+      ],
+      "volumes": {
+        "text": "A Docker volume named <app>--<volume>",
+        "url": "internal/docs/topics/runtimes.md",
+        "as_of": "2026-12-04"
+      },
+      "suits": "People who want plain files and nothing to log in to",
+      "choose_if": [
+        "you want plain files on the server that you can read and edit, and no dashboard to secure",
+        "you want deploy on push without setting up a webhook: the server checks the branch itself",
+        "you want the automatic rollback when a release crash-loops"
+      ],
+      "look_elsewhere_if": [
+        "you want to click through logs, deploys and settings in a browser: Coolify and Dokploy have a dashboard",
+        "several people who don't use SSH need to manage the apps"
+      ]
+    },
+    "coolify": {
+      "name": "Coolify",
+      "anchor": "coolify",
+      "site": "https://coolify.io/",
+      "licence": {
+        "text": "Apache-2.0",
+        "url": "https://github.com/coollabsio/coolify/blob/main/LICENSE",
+        "as_of": "2026-12-04"
+      },
+      "facts": [
+        {
+          "text": "Coolify describes itself as an open-source, self-hostable PaaS alternative to Vercel, Heroku and Netlify.",
+          "url": "https://github.com/coollabsio/coolify",
+          "as_of": "2026-12-04"
+        },
+        {
+          "text": "One Coolify can manage many servers over SSH.",
+          "url": "https://github.com/coollabsio/coolify",
+          "as_of": "2026-12-04"
+        },
+        {
+          "text": "Self-hosting Coolify is free; Coolify Cloud is a paid hosted dashboard that still deploys to your own servers.",
+          "url": "https://coolify.io/pricing",
+          "as_of": "2026-12-04"
+        }
+      ],
+      "volumes": {
+        "text": "A Docker volume named <app>--<volume>",
+        "url": "internal/docs/topics/runtimes.md",
+        "as_of": "2026-12-04"
+      },
+      "suits": "Teams who want a web dashboard for logs, deploys and settings",
+      "choose_if": [
+        "you want a dashboard for logs, deploys, variables and databases (Coolify's runs on port 8000)",
+        "you'll add more servers later and want to manage them from one place",
+        "you already run Coolify: PaaSOut adds the app next to what's there"
+      ],
+      "look_elsewhere_if": [
+        "you'd rather not keep a web dashboard secured and updated on the server",
+        "you want pre-deploy migrations to stop a bad release: Coolify's post-deployment command logs a failure but doesn't roll back"
+      ]
+    },
+    "dokploy": {
+      "name": "Dokploy",
+      "anchor": "dokploy",
+      "site": "https://dokploy.com/",
+      "licence": {
+        "text": "Apache-2.0, except folders named /proprietary",
+        "url": "https://github.com/Dokploy/dokploy/blob/canary/LICENSE.MD",
+        "as_of": "2026-12-04"
+      },
+      "facts": [
+        {
+          "text": "Dokploy calls itself a free, self-hostable alternative to platforms like Heroku, Vercel and Netlify.",
+          "url": "https://docs.dokploy.com/docs/core",
+          "as_of": "2026-12-04"
+        },
+        {
+          "text": "Dokploy can deploy to remote servers from one dashboard.",
+          "url": "https://docs.dokploy.com/docs/core/remote-servers",
+          "as_of": "2026-12-04"
+        },
+        {
+          "text": "Self-hosting is free; Dokploy Cloud is a paid hosted plan.",
+          "url": "https://dokploy.com/pricing",
+          "as_of": "2026-12-04"
+        }
+      ],
+      "volumes": {
+        "text": "A Docker volume named <app>--<volume>",
+        "url": "internal/docs/topics/runtimes.md",
+        "as_of": "2026-12-04"
+      },
+      "suits": "Teams who want a dashboard, on Docker Swarm",
+      "choose_if": [
+        "you want a dashboard (port 3000) and like Dokploy's take on it",
+        "you want Docker Swarm underneath, which Dokploy sets up as a single-node manager",
+        "you plan to add remote servers to the same dashboard later"
+      ],
+      "look_elsewhere_if": [
+        "you need health checks and memory limits carried over: PaaSOut lists them in the plan but Dokploy doesn't get them",
+        "you want pre/post-deploy jobs on every deploy: Dokploy has no deploy hooks, so they run only on deploys PaaSOut starts"
+      ]
+    },
+    "kamal": {
+      "name": "Kamal",
+      "anchor": "kamal",
+      "site": "https://kamal-deploy.org/",
+      "licence": {
+        "text": "MIT",
+        "url": "https://github.com/basecamp/kamal",
+        "as_of": "2026-12-04"
+      },
+      "facts": [
+        {
+          "text": "Kamal is made by 37signals and offers zero-downtime deploys and rolling restarts.",
+          "url": "https://kamal-deploy.org/",
+          "as_of": "2026-12-04"
+        },
+        {
+          "text": "Kamal uses kamal-proxy to switch requests between the old and new containers.",
+          "url": "https://github.com/basecamp/kamal",
+          "as_of": "2026-12-04"
+        },
+        {
+          "text": "Kamal splits servers into roles, each with its own configuration, so one config can deploy to many hosts.",
+          "url": "https://kamal-deploy.org/docs/configuration/servers/",
+          "as_of": "2026-12-04"
+        }
+      ],
+      "volumes": {
+        "text": "A directory, /opt/paasout/volumes/<app>/<volume>",
+        "url": "internal/docs/topics/runtimes.md",
+        "as_of": "2026-12-04"
+      },
+      "suits": "Developers who want to deploy from a laptop or CI with Kamal 2",
+      "choose_if": [
+        "you want a standard Kamal 2 project (config/deploy.yml, .kamal/secrets, hooks) to copy into your repo and run from your laptop or CI",
+        "you like a CLI-first workflow with no dashboard",
+        "you expect to spread the app over several hosts later"
+      ],
+      "look_elsewhere_if": [
+        "you want deploy on push without a CI job: nothing watches the repo (PaaSOut generates a GitHub Action)",
+        "the app has static sites or more than one instance per role: those aren't carried over"
+      ]
+    },
+    "dokku": {
+      "name": "Dokku",
+      "anchor": "dokku",
+      "site": "https://dokku.com/",
+      "licence": {
+        "text": "MIT",
+        "url": "https://github.com/dokku/dokku",
+        "as_of": "2026-12-04"
+      },
+      "facts": [
+        {
+          "text": "Dokku describes itself as a docker-powered PaaS that helps you build and manage the lifecycle of applications.",
+          "url": "https://github.com/dokku/dokku",
+          "as_of": "2026-12-04"
+        },
+        {
+          "text": "Dokku deploys with git push to the server, Heroku style.",
+          "url": "https://dokku.com/docs/deployment/methods/git/",
+          "as_of": "2026-12-04"
+        },
+        {
+          "text": "Dokku itself is a CLI; Dokku Pro is a separate, paid web UI, sold as a lifetime licence and not a hosted service.",
+          "url": "https://pro.dokku.com/",
+          "as_of": "2026-12-04"
+        }
+      ],
+      "volumes": {
+        "text": "A directory, /var/lib/dokku/data/storage/<app>--<volume>",
+        "url": "internal/docs/topics/runtimes.md",
+        "as_of": "2026-12-04"
+      },
+      "suits": "Heroku users who like its CLI and buildpacks",
+      "choose_if": [
+        "you're coming from Heroku and want the same habits on the server: dokku logs, dokku run, Procfiles and buildpacks",
+        "you want one app per Dokku app with process types, as on Heroku",
+        "you're happy on the command line"
+      ],
+      "look_elsewhere_if": [
+        "the app has static sites, routes with path prefixes or components built from another repo: those aren't carried over",
+        "you want deploy on push without a CI job (PaaSOut generates a GitHub Action)"
+      ]
+    }
+  },
+  "servers": {
+    "hetzner": {
+      "name": "Hetzner",
+      "anchor": "hetzner",
+      "site": "https://www.hetzner.com/cloud/",
+      "line": {
+        "text": "Regular Performance (CPX, shared AMD x86) servers, at the price in Helsinki, the cheapest location; Nuremberg and Falkenstein cost about 18% more. The cheaper Cost-Optimized CX line was marked not available, so it isn't used.",
+        "url": "https://www.hetzner.com/cloud/regular-performance/",
+        "as_of": "2026-12-03"
+      },
+      "facts": [
+        {
+          "text": "Hetzner Cloud servers have both a price per hour and a monthly price cap.",
+          "url": "https://docs.hetzner.com/cloud/billing/faq/",
+          "as_of": "2026-12-04"
+        },
+        {
+          "text": "Hetzner bills in EUR; PaaSOut shows the price as about-USD.",
+          "url": "internal/docs/topics/servers.md",
+          "as_of": "2026-12-04"
+        }
+      ],
+      "choose_if": [
+        "its price at the size you need is the lowest in the table above (it often is at the larger sizes)",
+        "your users are near one of its regions listed below"
+      ],
+      "look_elsewhere_if": [
+        "your users are far from every region below: apps from those areas would be served from a distant region"
+      ]
+    },
+    "digitalocean": {
+      "name": "DigitalOcean",
+      "anchor": "digitalocean",
+      "site": "https://www.digitalocean.com/products/droplets",
+      "line": {
+        "text": "Basic Droplets (shared CPU, Regular). There is no 32 GB Basic Droplet.",
+        "url": "https://www.digitalocean.com/pricing/droplets",
+        "as_of": "2026-12-03"
+      },
+      "facts": [
+        {
+          "text": "Droplets are billed per second with a 60-second minimum, and bundled plans have a monthly cap.",
+          "url": "https://www.digitalocean.com/pricing/droplets",
+          "as_of": "2026-12-04"
+        },
+        {
+          "text": "An App Platform app moving to DigitalOcean gets the same region, so the Droplet can join the app's VPC and private database hostnames keep working.",
+          "url": "internal/docs/topics/servers.md",
+          "as_of": "2026-12-04"
+        }
+      ],
+      "choose_if": [
+        "you're leaving App Platform and want to keep a DigitalOcean managed database or VPC during the move",
+        "you already have a DigitalOcean account and billing set up"
+      ],
+      "look_elsewhere_if": [
+        "price per GB decides it: check the table, other providers list lower prices at most sizes"
+      ]
+    },
+    "vultr": {
+      "name": "Vultr",
+      "anchor": "vultr",
+      "site": "https://www.vultr.com/",
+      "line": {
+        "text": "Cloud Compute Regular Performance (vc2) plans, from Vultr's official plans API.",
+        "url": "https://api.vultr.com/v2/plans?type=vc2",
+        "as_of": "2026-12-03"
+      },
+      "facts": [],
+      "choose_if": [
+        "you want a region close to users in more places: see the regions PaaSOut picks from below",
+        "its price at your size suits you"
+      ],
+      "look_elsewhere_if": [
+        "you want an API key limited to servers: Vultr keys have full account access (restrict them to your IP)"
+      ]
+    },
+    "linode": {
+      "name": "Linode",
+      "anchor": "linode",
+      "site": "https://www.akamai.com/cloud",
+      "line": {
+        "text": "Shared CPU plans at Linode's base price; a few regions cost a little more.",
+        "url": "https://api.linode.com/v4/linode/types",
+        "as_of": "2026-12-03"
+      },
+      "facts": [
+        {
+          "text": "Akamai bills hourly usage up to a monthly cap.",
+          "url": "https://techdocs.akamai.com/cloud-computing/docs/understanding-how-billing-works",
+          "as_of": "2026-12-04"
+        }
+      ],
+      "choose_if": [
+        "you want a token scoped to Linodes only (plus VPCs if you use one)",
+        "you want a region close to users in more places: see the regions below"
+      ],
+      "look_elsewhere_if": [
+        "price per GB decides it: check the table for cheaper options at your size"
+      ]
+    },
+    "lightsail": {
+      "name": "Lightsail",
+      "anchor": "lightsail",
+      "site": "https://aws.amazon.com/lightsail/",
+      "line": {
+        "text": "Linux General Purpose bundles with a public IPv4 address, each with a data transfer allowance.",
+        "url": "https://aws.amazon.com/lightsail/pricing/",
+        "as_of": "2026-12-03"
+      },
+      "facts": [
+        {
+          "text": "Lightsail plans have a fixed monthly price that includes a data transfer allowance.",
+          "url": "https://aws.amazon.com/lightsail/pricing/",
+          "as_of": "2026-12-04"
+        },
+        {
+          "text": "Lightsail's server user is ubuntu rather than root.",
+          "url": "internal/docs/topics/servers.md",
+          "as_of": "2026-12-04"
+        }
+      ],
+      "choose_if": [
+        "your company already runs on AWS and wants the server on the same bill",
+        "you want a fixed price with transfer included"
+      ],
+      "look_elsewhere_if": [
+        "you want more vCPU for the money: compare the vCPU counts in the table"
+      ]
+    },
+    "scaleway": {
+      "name": "Scaleway",
+      "anchor": "scaleway",
+      "site": "https://www.scaleway.com/",
+      "line": {
+        "text": "Shared-vCPU x86 Instances (DEV1 for 2 to 8 GB, PRO2 for 16 and 32 GB) in Paris, from Scaleway's public product catalog. The flexible IPv4 address and block storage are billed separately.",
+        "url": "https://api.scaleway.com/product-catalog/v2alpha1/public-catalog/products?product_types=instance&zone=fr-par-1",
+        "as_of": "2026-12-03"
+      },
+      "facts": [
+        {
+          "text": "Scaleway bills in EUR; PaaSOut shows the price as about-USD.",
+          "url": "internal/docs/topics/servers.md",
+          "as_of": "2026-12-04"
+        }
+      ],
+      "choose_if": [
+        "you want the server in Europe",
+        "its price at your size is the lowest in the table"
+      ],
+      "look_elsewhere_if": [
+        "your users are outside Europe: see the regions below"
+      ]
+    },
+    "own": {
+      "name": "Your own server",
+      "anchor": "your-own-server",
+      "site": null,
+      "line": null,
+      "facts": [
+        {
+          "text": "Any Linux server you reach over SSH, as root or a user with passwordless sudo. The plan inspects it read-only first.",
+          "url": "internal/docs/topics/servers.md",
+          "as_of": "2026-12-04"
+        },
+        {
+          "text": "PaaSOut installs Docker, the Compose plugin, git, curl and openssl if they're missing, and never changes security settings on a server it didn't create: it reports them, with the commands to change each.",
+          "url": "internal/docs/topics/servers.md",
+          "as_of": "2026-12-04"
+        }
+      ],
+      "choose_if": [
+        "you already pay for a server with room to spare",
+        "your hosting is somewhere PaaSOut has no API for"
+      ],
+      "look_elsewhere_if": [
+        "you want PaaSOut to set up the firewall, swap, security updates and key-only SSH for you: it does that only on servers it creates"
+      ]
+    }
+  }
+}

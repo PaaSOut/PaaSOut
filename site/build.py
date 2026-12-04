@@ -5,6 +5,9 @@
   pair, with the names baked into the HTML so search engines see real text, not {{ from }}.
 - /docs/ is rendered from internal/docs/topics/*.md (what `paasout docs` prints) and
   site/docs/*.json (generated from the CLI's registry); see docsite.py.
+- /compare/ (the hub) and /compare/paas-platforms/, /compare/self-hosted-paas/ and
+  /compare/vps-providers/ are built from the CLI's registry, prices.json and compare.json, after
+  checks that they all agree; see comparesite.py.
 - sitemap.xml, robots.txt and _headers (cache rules) are generated.
 Run: python3 site/build.py   (Cloudflare Pages: build command `python3 site/build.py`,
 output directory `site/dist`)
@@ -13,6 +16,7 @@ import hashlib, html, json, os, re, shutil, sys
 
 sys.dont_write_bytecode = True  # keep site/ free of __pycache__
 import docsite  # noqa: E402
+import comparesite  # noqa: E402
 
 SITE = os.path.dirname(os.path.abspath(__file__))
 DIST = os.path.join(SITE, "dist")
@@ -318,6 +322,7 @@ def main():
             write(path + "index.html", guide(template, s, dict(t, name=name)))
             urls.append("/" + path)
     urls += docsite.build(write, ORIGIN, social)
+    urls += comparesite.build(write, ORIGIN, social, SOURCE_SLUGS, TARGET_SLUGS)
     write("sitemap.xml", '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
           + "".join("  <url><loc>%s%s</loc></url>\n" % (ORIGIN, u) for u in urls) + "</urlset>\n")
     write("robots.txt", "User-agent: *\nAllow: /\nSitemap: %s/sitemap.xml\n" % ORIGIN)
