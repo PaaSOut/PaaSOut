@@ -187,6 +187,25 @@ lists every rule it checks.
 | Runtimes | Docker Compose + Caddy, Coolify, Dokploy, Kamal, Dokku |
 | Servers | Any server over SSH; new servers on DigitalOcean, Hetzner, Vultr, Linode, Lightsail, Scaleway |
 
+## Why not just ask your agent?
+
+It will try. On its own, Claude Code, Cursor or any other agent improvises a new migration every
+time, from whatever it remembers, in a terminal that holds your tokens. PaaSOut gives it a safe,
+tested tool instead:
+
+- **The same tested steps.** Every move runs the same code, tested end to end on every runtime.
+- **95 gotchas, written down.** Release commands, cron, workers, private database networks,
+  buildpacks, proxy headers: `paasout gotchas` lists every rule, and every app is checked
+  against all of them.
+- **A plan a person approves.** Every change and its cost is in a plan whose id is a hash of what
+  it depends on. The agent can't approve its own plan, and a changed plan is refused.
+- **Secrets the agent never sees.** Values go from your env file to your server; every result
+  carries names only, so the agent needs the file's path, never the values.
+- **Data checked table by table**, and DNS records listed with their old values for rollback.
+- **One run at a time** per plan and per server, whoever starts it.
+
+The best setup is both: your agent driving PaaSOut over MCP (below).
+
 ## For agents
 
 In Claude Code, install the PaaSOut plugin: the MCP server plus a skill that walks the move from
@@ -209,6 +228,20 @@ Schema, structured results with `next` steps, and structured errors with hints
 (`paasout docs agents`). An agent can analyze, plan, apply an approved plan, verify and cut over;
 only a person can approve, with `paasout approve`, unless you start the server with
 `--approve=auto`.
+
+## Share what bit you
+
+An agent's lesson ends with the chat; PaaSOut's lessons ship in the next release. If your
+platform did something silently that bit you when you moved (or that PaaSOut missed), please
+[open an issue](https://github.com/PaaSOut/PaaSOut/issues) saying what happened: it gets fixed
+or added as a rule once, in the open, and everyone's next plan catches it. Test moves on a real
+DigitalOcean account have hardened it this way already (the GitHub token each runtime needs,
+deploy keys an organisation turns off, Coolify health checks that need curl in the image, SSH
+dropping while a new server restarts it).
+
+Code is welcome too: a gotcha rule is a small Go function with one fixture that triggers it and
+one that doesn't, and a new platform, runtime or provider is one adapter directory
+(`paasout docs writing-an-adapter`, and `AGENTS.md` for the ground rules).
 
 ## License
 
