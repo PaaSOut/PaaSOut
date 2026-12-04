@@ -38,6 +38,9 @@ h1,h2{font-weight:800;font-variant-ligatures:no-common-ligatures}
 :focus-visible{outline:2px solid var(--acc-ink);outline-offset:2px}
 summary{cursor:pointer}
 /* "Will it work for my app?": other companies' marks (brand/logos: Simple Icons, or the project's own file), monochrome, as compatibility only. Each tile links to its section of a /compare/ page (site/build.py checks every platform, runtime and server has one). */
+/* On a phone the header keeps How it works, Docs and Compare on one line; GitHub is the hero's second button, and "Is it safe?" is the next section but one. */
+header nav a{white-space:nowrap}
+@media (max-width:440px){.nav-gh,.nav-opt{display:none}}
 .wk{display:grid;gap:clamp(28px,3.5vw,40px)}
 .wk-h{margin:0 0 12px;font-family:var(--mono);font-size:12.5px;font-weight:400;text-transform:uppercase;letter-spacing:.14em;color:var(--mut)}
 /* Column counts that divide each group evenly, so no tile sits alone on a row: 8 platforms in 2 or 4
@@ -145,9 +148,10 @@ a.wk-t:focus-visible{outline-offset:-3px}
   <a href="#top" aria-label="PaaSOut home" style="font-size:25px;color:var(--ink);text-decoration:none"><span style="font-family:'IBM Plex Sans',var(--disp);font-weight:700;letter-spacing:-0.01em;display:inline-flex;align-items:center;line-height:1"><svg viewBox="0 0 64 64" aria-hidden="true" style="width:1em;height:1em;margin-right:.28em;flex:none"><rect width="64" height="64" rx="14" fill="#75F269"/><path d="M19 45 L44 20 M24 20 H44 V40" fill="none" stroke="#110C09" stroke-width="8"/></svg>PaaS<span style="color:var(--acc-ink)">Out</span></span></a>
   <nav aria-label="Main" style="display:flex;align-items:center;gap:clamp(12px,2.5vw,26px);font-size:15px">
     <a href="#how" style="color:var(--ink);text-decoration:none">How it works</a>
-    <a href="#safe" style="color:var(--ink);text-decoration:none">Is it safe?</a>
+    <a class="nav-opt" href="#safe" style="color:var(--ink);text-decoration:none">Is it safe?</a>
     <a href="/docs/" style="color:var(--ink);text-decoration:none">Docs</a>
-    <a href="https://github.com/hillelcoren/paasout" style="color:var(--ink);text-decoration:none">GitHub</a>
+    <a href="/compare/" style="color:var(--ink);text-decoration:none">Compare</a>
+    <a class="nav-gh" href="https://github.com/hillelcoren/paasout" style="color:var(--ink);text-decoration:none">GitHub</a>
     <button type="button" onClick="{{ toggleTheme }}" aria-label="Switch between light and dark mode" style="font:inherit;font-size:14px;min-height:36px;padding:6px 12px;border:1px solid var(--line);border-radius:999px;background:transparent;color:var(--ink);cursor:pointer">{{ themeLabel }}</button>
   </nav>
 </header>
@@ -652,7 +656,7 @@ a.wk-t:focus-visible{outline-offset:-3px}
 </main>
 
 <footer style="padding:clamp(40px,6vw,72px) clamp(20px,5vw,48px)">
-  <div style="max-width:1200px;margin:0 auto;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:32px;font-size:15px">
+  <div style="max-width:1200px;margin:0 auto;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr));gap:32px;font-size:15px">
     <div>
       <div style="font-size:22px;margin-bottom:8px"><span style="font-family:'IBM Plex Sans',var(--disp);font-weight:700;letter-spacing:-0.01em;display:inline-flex;align-items:center;line-height:1"><svg viewBox="0 0 64 64" aria-hidden="true" style="width:1em;height:1em;margin-right:.28em;flex:none"><rect width="64" height="64" rx="14" fill="#75F269"/><path d="M19 45 L44 20 M24 20 H44 V40" fill="none" stroke="#110C09" stroke-width="8"/></svg>PaaS<span style="color:var(--acc-ink)">Out</span></span></div>
       <p style="margin:0;color:var(--mut)">Free and open source.<br>Apache-2.0.</p>
@@ -670,6 +674,13 @@ a.wk-t:focus-visible{outline-offset:-3px}
       <a href="Migration-Guide.dc.html">Heroku to Hetzner</a>
       <a href="Migration-Guide.dc.html">Render to DigitalOcean</a>
       <a href="Migration-Guide.dc.html">Railway to Vultr</a>
+    </nav>
+    <nav aria-label="Compare" style="display:grid;gap:8px;align-content:start">
+      <div style="font-weight:700">Compare</div>
+      <a href="/compare/paas-platforms/">PaaS platforms</a>
+      <a href="/compare/self-hosted-paas/">Self-hosted PaaS</a>
+      <a href="/compare/vps-providers/">VPS providers</a>
+      <a href="/compare/">All comparisons</a>
     </nav>
     <div style="display:grid;gap:8px;align-content:start">
       <div style="font-weight:700">Server providers</div>

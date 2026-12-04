@@ -483,7 +483,8 @@ def header():
     <button type="button" class="search-btn" aria-label="Search the docs">%s<span>Search docs</span><kbd>/</kbd></button>
     <a href="/docs/" aria-current="true" class="hide-sm">Docs</a>
     <a href="/docs/commands/" class="hide-sm">Commands</a>
-    <a href="%s">GitHub</a>
+    <a href="/compare/">Compare</a>
+    <a href="%s" class="hide-sm">GitHub</a>
     <button type="button" class="theme-btn" aria-label="Switch between light and dark mode">Dark</button>
   </nav>
 </div></header>
@@ -536,6 +537,7 @@ def pager(flat, slug):
 def footer():
     return """<footer class="foot"><div>
   <span>PaaSOut: Get off your PaaS. Keep the app, lose the bill. Free and open source (Apache-2.0).</span>
+  <span>Compare: <a href="/compare/paas-platforms/">PaaS platforms</a> &nbsp; <a href="/compare/self-hosted-paas/">Self-hosted PaaS</a> &nbsp; <a href="/compare/vps-providers/">VPS providers</a></span>
   <span><a href="/">PaaSOut.com</a> &nbsp; <a href="%s">GitHub</a> &nbsp; <a href="/llms.txt">llms.txt</a></span>
 </div></footer>
 """ % REPO
