@@ -14,6 +14,7 @@ to Coolify, Coolify next to Dokploy, and so on.
 | Dev databases | Compose services | Coolify databases | Dokploy databases | Dokku plugins | Kamal accessories |
 | Cron jobs | `/etc/cron.d` | Coolify scheduled tasks | Dokploy schedules | app.json `cron` | `/etc/cron.d` |
 | Pre-deploy jobs | before the new containers start | Coolify post-deployment command | `docker exec` after the deploy PaaSOut starts | `scripts.dokku.predeploy` | `.kamal/hooks/pre-deploy` |
+| Health checks | Caddy, from outside the container | Coolify, with curl or wget inside the container | not copied | Dokku, over HTTP from the host | kamal-proxy, over HTTP |
 | Deploy on push | the server checks the branch every minute | Coolify, once GitHub has its webhook | Dokploy, once GitHub has its webhook | none (GitHub Action) | none (GitHub Action) |
 | Dashboard | none | port 8000 | port 3000 | none (`dokku` CLI) | none (`kamal` CLI) |
 
@@ -93,7 +94,19 @@ What the deploy creates (found by name the next time, so re-running updates, nev
   container right after it starts, on every deploy. A failure there is logged, not rolled back.
 
 Then it deploys every application (`POST /deploy`) and polls each deployment until it finishes,
-printing the end of Coolify's log if one fails. Private repos: on GitHub, PaaSOut makes a deploy
+printing the end of Coolify's log if one fails.
+
+Health checks: Coolify runs an application's HTTP health check *inside* the new container, with
+`curl` or else `wget`, and rolls back to the old container when it fails. Coolify adds both to the
+images Nixpacks builds, but Nixpacks starts Go and Rust apps in a bare `ubuntu:noble` image that
+has neither, and nothing can add them there (`NIXPACKS_APT_PKGS` only reaches the build stage). So
+PaaSOut turns Coolify's check off for a buildpack app the source says is Go or Rust (Coolify itself
+does that for Rust). For any other application whose check fails because the image has neither
+(the log says `curl: not found` and `wget: not found`: a Go app the source didn't name, a
+distroless or `-slim` image), PaaSOut turns the check off for it and deploys it again, and says so.
+Without the check, a new version replaces the old one as soon as it starts; `paasout verify`
+checks the health path over HTTPS. To keep Coolify's check, install `curl` in the image (a
+Dockerfile build); each apply tries it again. Private repos: on GitHub, PaaSOut makes a deploy
 key on the server, stores its private half in Coolify (`/security/keys`) and adds the public
 half to the repo, read-only, with `PAASOUT_GIT_TOKEN` (which needs admin rights on the repo: fine-grained, Administration:
 Read and write; apply checks it before it creates anything);
