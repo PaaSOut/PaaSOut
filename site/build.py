@@ -378,7 +378,18 @@ def bold_name_everywhere():
                         fh.write(new)
 
 
+def check_gotcha_count():
+    """The landing page and README quote how many gotcha rules there are ("95 gotchas"); that must
+    be the number of rules in docs/gotchas.json, so the claim can't go stale when a rule is added."""
+    want = len(json.loads(read("docs/gotchas.json")))
+    for name in ["Landing-Page.dc.html", "../README.md"]:
+        for n in re.findall(r"\b(\d+) gotcha", read(name)):
+            if int(n) != want:
+                raise SystemExit("%s says %s gotchas, docs/gotchas.json has %d rules: update the number" % (name, n, want))
+
+
 def main():
+    check_gotcha_count()
     shutil.rmtree(DIST, ignore_errors=True)
     os.makedirs(DIST)
     prices = json.loads(read("prices.json"))
