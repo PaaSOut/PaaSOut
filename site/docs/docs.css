@@ -284,5 +284,6 @@ kbd{font-size:11.5px;line-height:1;padding:3px 5px;border:1px solid var(--hair);
   .pager{grid-template-columns:1fr}.pager .next{grid-column:1}
 }
 @media (max-width:520px){.brand-sep{display:none}.theme-btn{padding:6px 10px}}
+@media (max-width:420px){.top-in{column-gap:10px}}
 @media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
 @media print{.top,.side,.toc,.pager,.copy,.mtoc{display:none!important}.shell{display:block}.term{border-color:#999}}
