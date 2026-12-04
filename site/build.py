@@ -9,7 +9,7 @@
 Run: python3 site/build.py   (Cloudflare Pages: build command `python3 site/build.py`,
 output directory `site/dist`)
 """
-import html, json, os, re, shutil, sys
+import hashlib, html, json, os, re, shutil, sys
 
 sys.dont_write_bytecode = True  # keep site/ free of __pycache__
 import docsite  # noqa: E402
@@ -224,6 +224,56 @@ def cli_steps():
     return '<!--email_off--><script type="application/json" id="cli-steps">%s</script><!--/email_off-->' % data
 
 
+# The landing page's "What the install script does" modal explains install.sh step by step and
+# shows each step's real lines. The build fills <pre data-install-lines="a-b"> from install.sh, and
+# fails if the script's length or any line changes (every line is covered below, the comments
+# included), so the modal's words can never describe an old script. When install.sh changes:
+# update the modal's steps and "never does" list in Landing-Page.dc.html, then the hashes here.
+INSTALL_SH_LINES = 22
+INSTALL_SH_RANGES = [  # (first line, last line, first 16 hex of sha256 of those lines joined by "\n")
+    (1, 4, "b08d9f4acd5a6b03"),     # comments (not shown as a step)
+    (5, 10, "b0ff7c7c12d83e5e"),    # set -eu; check OS and CPU
+    (11, 12, "cdac4a9fa710d0de"),   # ask GitHub's API for the latest tag
+    (13, 16, "853b779397d4240d"),   # download the archive into a temp folder
+    (17, 18, "4007d1c68c87f706"),   # checksums.txt, SHA-256
+    (19, 21, "0ac6c688dd28b9ba"),   # extract the binary, install it
+    (22, 22, "f98cc823635d9dc5"),   # say where, run paasout version
+]
+INSTALL_PRE = re.compile(r'<pre([^>]*?) data-install-lines="(\d+)-(\d+)"([^>]*)></pre>')
+
+
+def install_script(page):
+    with open(os.path.join(SITE, "..", "install.sh"), encoding="utf-8") as f:
+        lines = f.read().rstrip("\n").split("\n")
+    fix = "; update the install script modal in site/Landing-Page.dc.html and INSTALL_SH_* in site/build.py"
+    if len(lines) != INSTALL_SH_LINES:
+        raise SystemExit("install.sh has %d lines, the landing page explains %d%s" % (len(lines), INSTALL_SH_LINES, fix))
+    nxt = 1
+    for a, b, want in INSTALL_SH_RANGES:
+        if a != nxt:
+            raise SystemExit("INSTALL_SH_RANGES must cover install.sh line by line (expected a range from line %d)" % nxt)
+        got = hashlib.sha256("\n".join(lines[a - 1:b]).encode()).hexdigest()[:16]
+        if got != want:
+            raise SystemExit("install.sh lines %d-%d changed (sha256 %s, expected %s)%s" % (a, b, got, want, fix))
+        nxt = b + 1
+    if nxt != len(lines) + 1:
+        raise SystemExit("INSTALL_SH_RANGES stops at line %d of %d" % (nxt - 1, len(lines)))
+    shown = []
+
+    def fill(m):
+        a, b = int(m.group(2)), int(m.group(3))
+        shown.append((a, b))
+        rows = "".join('<span class="isx-l"><span class="isx-n" aria-hidden="true">%d</span><span>%s\n</span></span>'
+                       % (n, html.escape(lines[n - 1], quote=False)) for n in range(a, b + 1))
+        return "<pre%s%s><code>%s</code></pre>" % (m.group(1), m.group(4), rows)
+
+    page = INSTALL_PRE.sub(fill, page)
+    want = [(a, b) for a, b, _ in INSTALL_SH_RANGES if a > 4]
+    if shown != want:
+        raise SystemExit("Landing-Page.dc.html: the install script modal shows lines %s, expected %s" % (shown, want))
+    return page
+
+
 def bold_name_everywhere():
     for root, _, files in os.walk(DIST):
         for f in files:
@@ -241,7 +291,7 @@ def main():
     shutil.rmtree(DIST, ignore_errors=True)
     os.makedirs(DIST)
     prices = json.loads(read("prices.json"))
-    landing = links(read("Landing-Page.dc.html")).replace("<!--cli-steps-->", cli_steps(), 1)
+    landing = install_script(links(read("Landing-Page.dc.html")).replace("<!--cli-steps-->", cli_steps(), 1))
     landing = landing.replace('href="Migration-Guide.dc.html">App Platform to Hetzner', 'href="/migrate/digitalocean-app-platform-to-hetzner/">App Platform to Hetzner')
     landing = landing.replace('href="Migration-Guide.dc.html">Heroku to Hetzner', 'href="/migrate/heroku-to-hetzner/">Heroku to Hetzner')
     landing = landing.replace('href="Migration-Guide.dc.html">Render to DigitalOcean', 'href="/migrate/render-to-digitalocean/">Render to DigitalOcean')

@@ -43,6 +43,11 @@ All landing page copy is in the template of `Landing-Page.dc.html`, top to botto
 pre-rendered guide per pair at `/migrate/<source>-to-<target>/` (names baked into the HTML for search
 engines), `sitemap.xml`, `robots.txt`, `_headers` (cache rules) and `_redirects`.
 
+It also copies `install.sh` from the repo root. The landing page's "read the script" links open a
+modal that explains it step by step with its real lines, which the build fills in from the script.
+The build fails if `install.sh` changes at all; then update the modal's words in
+`Landing-Page.dc.html` and the line hashes (`INSTALL_SH_RANGES`) in `build.py`.
+
 Cloudflare Pages settings: build command `python3 site/build.py`, build output directory `site/dist`,
 production branch `main`. Add `PaaSOut.com` as a custom domain (its DNS must be on Cloudflare to
 serve the bare domain).
