@@ -221,7 +221,7 @@ input:focus,select:focus{border-color:var(--acc-ink);box-shadow:0 0 0 3px var(--
 .li .r{justify-self:end;text-align:right}
 .li .r.m{font-family:var(--mono);font-size:13px}
 .finds .li{grid-template-columns:auto minmax(0,1fr);align-items:start}
-.fix{margin-top:6px;padding:8px 10px;border-left:2px solid var(--acc-ink);background:var(--chip);border-radius:0 6px 6px 0;font-size:13.5px;color:var(--ink)}
+.fix{margin-top:6px;padding:8px 10px;background:var(--chip);border-radius:6px;font-size:13.5px;color:var(--ink)}
 .fix b{font-family:var(--mono);font-size:10.5px;letter-spacing:.16em;color:var(--acc-ink);margin-right:8px}
 details.more>summary{list-style:none;cursor:pointer;padding:12px 0 2px;font-size:13.5px;color:var(--mut2);border-top:1px solid var(--line3)}
 details.more>summary::-webkit-details-marker{display:none}

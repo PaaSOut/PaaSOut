@@ -876,7 +876,7 @@ def providers_page(d):
 
 def hub_page(d):
     cmp_, prices = d["compare"], d["prices"]
-    cards = "".join('<a class="card big" href="%s"><span class="kicker">%s</span><strong>%s</strong><span>%s</span></a>' % (
+    cards = "".join('<a class="card big" href="%s"><span class="kicker">%s</span><strong>%s</strong><span>%s</span><span class="go" aria-hidden="true">Open the comparison \u2192</span></a>' % (
         PAGES[k], kick, esc(NAV_LABELS[k]), esc(d["blurbs"][k])) for k, kick in (
         ("paas-platforms", "Where you're leaving"), ("self-hosted-paas", "What runs your app"), ("vps-providers", "Where it runs")))
     groups = []
