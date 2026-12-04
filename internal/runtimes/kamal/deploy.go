@@ -6,10 +6,10 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/hillelcoren/paasout/internal/commands"
-	"github.com/hillelcoren/paasout/internal/gotchas"
-	"github.com/hillelcoren/paasout/internal/runtimes"
-	"github.com/hillelcoren/paasout/internal/secrets"
+	"github.com/paasout/paasout/internal/commands"
+	"github.com/paasout/paasout/internal/gotchas"
+	"github.com/paasout/paasout/internal/runtimes"
+	"github.com/paasout/paasout/internal/secrets"
 )
 
 // otherOwners own ports 80/443 with their own proxy; kamal-proxy can't share a server with them.

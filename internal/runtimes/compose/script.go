@@ -6,8 +6,8 @@ import (
 	"regexp"
 	"strings"
 
-	"github.com/hillelcoren/paasout/internal/model"
-	"github.com/hillelcoren/paasout/internal/runtimes"
+	"github.com/paasout/paasout/internal/model"
+	"github.com/paasout/paasout/internal/runtimes"
 )
 
 // shq quotes s for a POSIX shell.

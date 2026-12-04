@@ -6,8 +6,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/hillelcoren/paasout/internal/model"
-	"github.com/hillelcoren/paasout/internal/sources/digitalocean"
+	"github.com/paasout/paasout/internal/model"
+	"github.com/paasout/paasout/internal/sources/digitalocean"
 )
 
 func fixture(t *testing.T, name string) *model.App {

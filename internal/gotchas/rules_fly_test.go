@@ -7,9 +7,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/hillelcoren/paasout/internal/model"
-	"github.com/hillelcoren/paasout/internal/sources/fly"
-	"github.com/hillelcoren/paasout/internal/sources/gitinfo"
+	"github.com/paasout/paasout/internal/model"
+	"github.com/paasout/paasout/internal/sources/fly"
+	"github.com/paasout/paasout/internal/sources/gitinfo"
 )
 
 func flyToml(t *testing.T, name string) *model.App {

@@ -6,13 +6,13 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
-	"github.com/hillelcoren/paasout/internal/commands"
+	"github.com/paasout/paasout/internal/commands"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 
-	_ "github.com/hillelcoren/paasout/internal/cmds"
+	_ "github.com/paasout/paasout/internal/cmds"
 )
 
 const fixture = "../../testdata/digitalocean/laravel-multi.yaml"

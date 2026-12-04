@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/hillelcoren/paasout/internal/providers"
+	"github.com/paasout/paasout/internal/providers"
 )
 
 // fakeSizesProvider is a provider whose client only lists sizes.

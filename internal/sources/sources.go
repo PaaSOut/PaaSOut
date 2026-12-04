@@ -13,7 +13,7 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/hillelcoren/paasout/internal/model"
+	"github.com/paasout/paasout/internal/model"
 )
 
 // Source reads apps from one kind of input.

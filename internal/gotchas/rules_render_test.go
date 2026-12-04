@@ -6,8 +6,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/hillelcoren/paasout/internal/model"
-	"github.com/hillelcoren/paasout/internal/sources/render"
+	"github.com/paasout/paasout/internal/model"
+	"github.com/paasout/paasout/internal/sources/render"
 )
 
 // renderFixture loads a testdata/render Blueprint, copied outside this git repo so its remote

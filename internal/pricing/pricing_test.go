@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/hillelcoren/paasout/internal/model"
+	"github.com/paasout/paasout/internal/model"
 )
 
 func app() *model.App {

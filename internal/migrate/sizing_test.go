@@ -7,10 +7,10 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/hillelcoren/paasout/internal/model"
-	"github.com/hillelcoren/paasout/internal/providers"
-	"github.com/hillelcoren/paasout/internal/providers/digitalocean"
-	"github.com/hillelcoren/paasout/internal/state"
+	"github.com/paasout/paasout/internal/model"
+	"github.com/paasout/paasout/internal/providers"
+	"github.com/paasout/paasout/internal/providers/digitalocean"
+	"github.com/paasout/paasout/internal/state"
 )
 
 // Databases that run on the server (moved, or dev databases recreated there) need RAM too: the

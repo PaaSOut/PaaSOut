@@ -5,8 +5,8 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/hillelcoren/paasout/internal/model"
-	"github.com/hillelcoren/paasout/internal/sources/vercel"
+	"github.com/paasout/paasout/internal/model"
+	"github.com/paasout/paasout/internal/sources/vercel"
 )
 
 // Kind is this source's Origin.Kind (API and netlify.toml alike).

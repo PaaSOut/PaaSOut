@@ -10,8 +10,8 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/hillelcoren/paasout/internal/model"
-	"github.com/hillelcoren/paasout/internal/sources/imageref"
+	"github.com/paasout/paasout/internal/model"
+	"github.com/paasout/paasout/internal/sources/imageref"
 )
 
 // Kind is this source's Origin.Kind (API and config file alike).

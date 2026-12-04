@@ -10,9 +10,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/hillelcoren/paasout/internal/model"
-	"github.com/hillelcoren/paasout/internal/runtimes"
-	"github.com/hillelcoren/paasout/internal/runtimes/selfhosted/fake"
+	"github.com/paasout/paasout/internal/model"
+	"github.com/paasout/paasout/internal/runtimes"
+	"github.com/paasout/paasout/internal/runtimes/selfhosted/fake"
 )
 
 func TestGitOf(t *testing.T) {

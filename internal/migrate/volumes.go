@@ -4,9 +4,9 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/hillelcoren/paasout/internal/commands"
-	"github.com/hillelcoren/paasout/internal/gotchas"
-	"github.com/hillelcoren/paasout/internal/model"
+	"github.com/paasout/paasout/internal/commands"
+	"github.com/paasout/paasout/internal/gotchas"
+	"github.com/paasout/paasout/internal/model"
 )
 
 func init() {

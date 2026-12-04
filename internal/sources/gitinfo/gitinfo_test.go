@@ -5,7 +5,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/hillelcoren/paasout/internal/sources/gitinfo/gittest"
+	"github.com/paasout/paasout/internal/sources/gitinfo/gittest"
 )
 
 func TestParse(t *testing.T) {

@@ -8,9 +8,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/hillelcoren/paasout/internal/commands"
-	"github.com/hillelcoren/paasout/internal/gotchas"
-	"github.com/hillelcoren/paasout/internal/state"
+	"github.com/paasout/paasout/internal/commands"
+	"github.com/paasout/paasout/internal/gotchas"
+	"github.com/paasout/paasout/internal/state"
 )
 
 func backupAction(p *Plan) *Action {

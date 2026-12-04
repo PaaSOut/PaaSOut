@@ -5,7 +5,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/hillelcoren/paasout/internal/model"
+	"github.com/paasout/paasout/internal/model"
 )
 
 // volumeArchive is the file a volume's data is copied through.

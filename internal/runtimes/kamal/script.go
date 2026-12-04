@@ -4,9 +4,9 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/hillelcoren/paasout/internal/model"
-	"github.com/hillelcoren/paasout/internal/runtimes"
-	"github.com/hillelcoren/paasout/internal/runtimes/compose"
+	"github.com/paasout/paasout/internal/model"
+	"github.com/paasout/paasout/internal/runtimes"
+	"github.com/paasout/paasout/internal/runtimes/compose"
 )
 
 // shq quotes s for a POSIX shell.

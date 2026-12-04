@@ -10,8 +10,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/hillelcoren/paasout/internal/model"
-	"github.com/hillelcoren/paasout/internal/runtimes"
+	"github.com/paasout/paasout/internal/model"
+	"github.com/paasout/paasout/internal/runtimes"
 )
 
 // runBash runs a script with bash, stub commands first on PATH. It returns the combined output.

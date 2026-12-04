@@ -13,15 +13,15 @@ import (
 	"sync"
 	"time"
 
-	"github.com/hillelcoren/paasout/internal/commands"
-	"github.com/hillelcoren/paasout/internal/datamove"
-	"github.com/hillelcoren/paasout/internal/migrate"
-	"github.com/hillelcoren/paasout/internal/pricing"
-	"github.com/hillelcoren/paasout/internal/providers"
-	"github.com/hillelcoren/paasout/internal/providers/digitalocean"
-	"github.com/hillelcoren/paasout/internal/providers/hetzner"
-	"github.com/hillelcoren/paasout/internal/runtimes"
-	"github.com/hillelcoren/paasout/internal/state"
+	"github.com/paasout/paasout/internal/commands"
+	"github.com/paasout/paasout/internal/datamove"
+	"github.com/paasout/paasout/internal/migrate"
+	"github.com/paasout/paasout/internal/pricing"
+	"github.com/paasout/paasout/internal/providers"
+	"github.com/paasout/paasout/internal/providers/digitalocean"
+	"github.com/paasout/paasout/internal/providers/hetzner"
+	"github.com/paasout/paasout/internal/runtimes"
+	"github.com/paasout/paasout/internal/state"
 )
 
 // Demo mode (`paasout ui --demo`) shows every screen with example data, for trying the UI and

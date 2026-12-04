@@ -6,14 +6,14 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/hillelcoren/paasout/internal/commands"
-	"github.com/hillelcoren/paasout/internal/docs"
-	"github.com/hillelcoren/paasout/internal/gotchas"
-	"github.com/hillelcoren/paasout/internal/migrate"
-	"github.com/hillelcoren/paasout/internal/providers"
-	"github.com/hillelcoren/paasout/internal/runtimes"
-	"github.com/hillelcoren/paasout/internal/sources"
-	"github.com/hillelcoren/paasout/internal/version"
+	"github.com/paasout/paasout/internal/commands"
+	"github.com/paasout/paasout/internal/docs"
+	"github.com/paasout/paasout/internal/gotchas"
+	"github.com/paasout/paasout/internal/migrate"
+	"github.com/paasout/paasout/internal/providers"
+	"github.com/paasout/paasout/internal/runtimes"
+	"github.com/paasout/paasout/internal/sources"
+	"github.com/paasout/paasout/internal/version"
 )
 
 type schemaIn struct {

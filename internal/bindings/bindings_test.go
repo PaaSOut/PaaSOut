@@ -3,7 +3,7 @@ package bindings
 import (
 	"testing"
 
-	"github.com/hillelcoren/paasout/internal/model"
+	"github.com/paasout/paasout/internal/model"
 )
 
 // ${<component>.PUBLIC_URL} is where the component answers, as on App Platform: the app's URL

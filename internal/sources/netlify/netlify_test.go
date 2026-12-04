@@ -10,10 +10,10 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/hillelcoren/paasout/internal/adaptertest"
-	"github.com/hillelcoren/paasout/internal/model"
-	composert "github.com/hillelcoren/paasout/internal/runtimes/compose"
-	"github.com/hillelcoren/paasout/internal/sources/gitinfo/gittest"
+	"github.com/paasout/paasout/internal/adaptertest"
+	"github.com/paasout/paasout/internal/model"
+	composert "github.com/paasout/paasout/internal/runtimes/compose"
+	"github.com/paasout/paasout/internal/sources/gitinfo/gittest"
 )
 
 const (

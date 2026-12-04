@@ -4,9 +4,9 @@ import (
 	"context"
 	"fmt"
 
-	"github.com/hillelcoren/paasout/internal/commands"
-	"github.com/hillelcoren/paasout/internal/migrate"
-	"github.com/hillelcoren/paasout/internal/pricing"
+	"github.com/paasout/paasout/internal/commands"
+	"github.com/paasout/paasout/internal/migrate"
+	"github.com/paasout/paasout/internal/pricing"
 )
 
 type savingsIn struct {

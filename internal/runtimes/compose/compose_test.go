@@ -1,16 +1,16 @@
 package compose
 
 import (
-	"github.com/hillelcoren/paasout/internal/adaptertest"
+	"github.com/paasout/paasout/internal/adaptertest"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
 
-	"github.com/hillelcoren/paasout/internal/model"
-	"github.com/hillelcoren/paasout/internal/runtimes"
-	"github.com/hillelcoren/paasout/internal/sources/digitalocean"
+	"github.com/paasout/paasout/internal/model"
+	"github.com/paasout/paasout/internal/runtimes"
+	"github.com/paasout/paasout/internal/sources/digitalocean"
 )
 
 func generate(t *testing.T, fixture string) *runtimes.Bundle {

@@ -19,10 +19,10 @@ In Claude Code, the PaaSOut plugin adds the MCP server and a skill, `move-app-of
 walks the whole move: analyze, the env file, plan, the person's approval, apply, verify, cutover,
 DNS and rollback. In a Claude Code session:
 
-    /plugin marketplace add hillelcoren/paasout
+    /plugin marketplace add paasout/paasout
     /plugin install paasout@paasout
 
-Or from your shell: `claude plugin install paasout --marketplace hillelcoren/paasout`.
+Or from your shell: `claude plugin install paasout --marketplace paasout/paasout`.
 
 The skill starts when someone asks to move an app off App Platform, Heroku, Render, Railway, Fly,
 Vercel or Netlify, or to cut their hosting bill; `/paasout:migrate` starts it by hand. The plugin

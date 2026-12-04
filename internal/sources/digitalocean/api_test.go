@@ -10,10 +10,10 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/hillelcoren/paasout/internal/adaptertest"
-	"github.com/hillelcoren/paasout/internal/runtimes"
-	"github.com/hillelcoren/paasout/internal/runtimes/compose"
-	"github.com/hillelcoren/paasout/internal/sources"
+	"github.com/paasout/paasout/internal/adaptertest"
+	"github.com/paasout/paasout/internal/runtimes"
+	"github.com/paasout/paasout/internal/runtimes/compose"
+	"github.com/paasout/paasout/internal/sources"
 )
 
 const liveID = "4f6c71e2-1e90-4762-9fee-6cc4a0a9f2cf"

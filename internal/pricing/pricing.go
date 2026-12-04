@@ -13,8 +13,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/hillelcoren/paasout/internal/model"
-	"github.com/hillelcoren/paasout/internal/providers"
+	"github.com/paasout/paasout/internal/model"
+	"github.com/paasout/paasout/internal/providers"
 )
 
 // Current is the app's monthly cost on its PaaS.

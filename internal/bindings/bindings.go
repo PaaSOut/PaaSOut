@@ -8,7 +8,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/hillelcoren/paasout/internal/model"
+	"github.com/paasout/paasout/internal/model"
 )
 
 // Context is what the target knows when resolving.

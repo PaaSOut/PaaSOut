@@ -5,8 +5,8 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/hillelcoren/paasout/internal/commands"
-	"github.com/hillelcoren/paasout/internal/sources"
+	"github.com/paasout/paasout/internal/commands"
+	"github.com/paasout/paasout/internal/sources"
 )
 
 type sourceAppsIn struct {

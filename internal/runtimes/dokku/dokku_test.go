@@ -11,12 +11,12 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/hillelcoren/paasout/internal/adaptertest"
-	"github.com/hillelcoren/paasout/internal/dbenv"
-	"github.com/hillelcoren/paasout/internal/gotchas"
-	"github.com/hillelcoren/paasout/internal/model"
-	"github.com/hillelcoren/paasout/internal/runtimes"
-	"github.com/hillelcoren/paasout/internal/sources/digitalocean"
+	"github.com/paasout/paasout/internal/adaptertest"
+	"github.com/paasout/paasout/internal/dbenv"
+	"github.com/paasout/paasout/internal/gotchas"
+	"github.com/paasout/paasout/internal/model"
+	"github.com/paasout/paasout/internal/runtimes"
+	"github.com/paasout/paasout/internal/sources/digitalocean"
 )
 
 func load(t *testing.T, fixture string) *model.App {

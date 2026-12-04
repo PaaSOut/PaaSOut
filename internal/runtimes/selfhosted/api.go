@@ -11,7 +11,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/hillelcoren/paasout/internal/runtimes"
+	"github.com/paasout/paasout/internal/runtimes"
 )
 
 // API calls a platform's HTTP API from the server itself, with curl over ssh: the platform's

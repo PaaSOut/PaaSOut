@@ -6,13 +6,13 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/hillelcoren/paasout/internal/commands"
-	"github.com/hillelcoren/paasout/internal/gotchas"
-	"github.com/hillelcoren/paasout/internal/model"
+	"github.com/paasout/paasout/internal/commands"
+	"github.com/paasout/paasout/internal/gotchas"
+	"github.com/paasout/paasout/internal/model"
 
-	_ "github.com/hillelcoren/paasout/internal/runtimes/coolify"
-	_ "github.com/hillelcoren/paasout/internal/runtimes/dokku"
-	_ "github.com/hillelcoren/paasout/internal/runtimes/kamal"
+	_ "github.com/paasout/paasout/internal/runtimes/coolify"
+	_ "github.com/paasout/paasout/internal/runtimes/dokku"
+	_ "github.com/paasout/paasout/internal/runtimes/kamal"
 )
 
 const parts = "../../testdata/digitalocean/acme-parts.yaml"

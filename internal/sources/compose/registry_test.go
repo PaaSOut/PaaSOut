@@ -4,8 +4,8 @@ import (
 	"path/filepath"
 	"testing"
 
-	_ "github.com/hillelcoren/paasout/internal/cmds" // every adapter, as in the binary
-	"github.com/hillelcoren/paasout/internal/sources"
+	_ "github.com/paasout/paasout/internal/cmds" // every adapter, as in the binary
+	"github.com/paasout/paasout/internal/sources"
 )
 
 // TestRegistryPicksEachFileSource checks that with every source registered, each file (and the

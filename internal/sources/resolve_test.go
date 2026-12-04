@@ -7,15 +7,15 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/hillelcoren/paasout/internal/sources"
-	_ "github.com/hillelcoren/paasout/internal/sources/compose"
-	_ "github.com/hillelcoren/paasout/internal/sources/digitalocean"
-	_ "github.com/hillelcoren/paasout/internal/sources/fly"
-	_ "github.com/hillelcoren/paasout/internal/sources/heroku"
-	_ "github.com/hillelcoren/paasout/internal/sources/netlify"
-	_ "github.com/hillelcoren/paasout/internal/sources/railway"
-	_ "github.com/hillelcoren/paasout/internal/sources/render"
-	_ "github.com/hillelcoren/paasout/internal/sources/vercel"
+	"github.com/paasout/paasout/internal/sources"
+	_ "github.com/paasout/paasout/internal/sources/compose"
+	_ "github.com/paasout/paasout/internal/sources/digitalocean"
+	_ "github.com/paasout/paasout/internal/sources/fly"
+	_ "github.com/paasout/paasout/internal/sources/heroku"
+	_ "github.com/paasout/paasout/internal/sources/netlify"
+	_ "github.com/paasout/paasout/internal/sources/railway"
+	_ "github.com/paasout/paasout/internal/sources/render"
+	_ "github.com/paasout/paasout/internal/sources/vercel"
 )
 
 // A directory resolves to the first spec file a source accepts, not the first that exists: an

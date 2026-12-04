@@ -17,11 +17,11 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/hillelcoren/paasout/internal/bindings"
-	"github.com/hillelcoren/paasout/internal/gotchas"
-	"github.com/hillelcoren/paasout/internal/model"
-	"github.com/hillelcoren/paasout/internal/runtimes"
-	"github.com/hillelcoren/paasout/internal/version"
+	"github.com/paasout/paasout/internal/bindings"
+	"github.com/paasout/paasout/internal/gotchas"
+	"github.com/paasout/paasout/internal/model"
+	"github.com/paasout/paasout/internal/runtimes"
+	"github.com/paasout/paasout/internal/version"
 )
 
 // Spec is what an app becomes on a platform. Values may hold placeholders (${paasout:...})

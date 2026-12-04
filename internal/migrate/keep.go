@@ -6,10 +6,10 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/hillelcoren/paasout/internal/commands"
-	"github.com/hillelcoren/paasout/internal/dbenv"
-	"github.com/hillelcoren/paasout/internal/gotchas"
-	"github.com/hillelcoren/paasout/internal/model"
+	"github.com/paasout/paasout/internal/commands"
+	"github.com/paasout/paasout/internal/dbenv"
+	"github.com/paasout/paasout/internal/gotchas"
+	"github.com/paasout/paasout/internal/model"
 )
 
 // Opting out part by part: --keep NAME leaves a component on the old platform, or a database

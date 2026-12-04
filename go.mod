@@ -1,4 +1,4 @@
-module github.com/hillelcoren/paasout
+module github.com/paasout/paasout
 
 go 1.27.4
 

@@ -10,11 +10,11 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/hillelcoren/paasout/internal/commands"
-	"github.com/hillelcoren/paasout/internal/providers"
-	"github.com/hillelcoren/paasout/internal/providers/digitalocean"
-	"github.com/hillelcoren/paasout/internal/state"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
+	"github.com/paasout/paasout/internal/commands"
+	"github.com/paasout/paasout/internal/providers"
+	"github.com/paasout/paasout/internal/providers/digitalocean"
+	"github.com/paasout/paasout/internal/state"
 )
 
 // An agent can write files through its tools (plan's out, export's out). None of them may stand

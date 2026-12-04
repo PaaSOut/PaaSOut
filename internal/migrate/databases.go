@@ -5,11 +5,11 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/hillelcoren/paasout/internal/commands"
-	"github.com/hillelcoren/paasout/internal/dbenv"
-	"github.com/hillelcoren/paasout/internal/gotchas"
-	"github.com/hillelcoren/paasout/internal/model"
-	"github.com/hillelcoren/paasout/internal/runtimes"
+	"github.com/paasout/paasout/internal/commands"
+	"github.com/paasout/paasout/internal/dbenv"
+	"github.com/paasout/paasout/internal/gotchas"
+	"github.com/paasout/paasout/internal/model"
+	"github.com/paasout/paasout/internal/runtimes"
 )
 
 // prepareDatabases finds databases the app reaches through its own variables, checks --keep

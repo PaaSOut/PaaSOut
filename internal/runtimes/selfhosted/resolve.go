@@ -9,7 +9,7 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/hillelcoren/paasout/internal/secrets"
+	"github.com/paasout/paasout/internal/secrets"
 )
 
 // DBInfo is a database's connection details on the platform (it holds a password: never log it).

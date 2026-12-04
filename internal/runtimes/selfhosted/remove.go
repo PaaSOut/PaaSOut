@@ -4,7 +4,7 @@ import (
 	"context"
 	"fmt"
 
-	"github.com/hillelcoren/paasout/internal/runtimes"
+	"github.com/paasout/paasout/internal/runtimes"
 )
 
 // LoadRecord reads the deploy record Deploy left in the app's directory on the server into

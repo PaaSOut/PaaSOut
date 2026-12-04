@@ -11,7 +11,7 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/hillelcoren/paasout/internal/model"
+	"github.com/paasout/paasout/internal/model"
 )
 
 // URL-style keys, in order of preference, with the engine their name implies ("" = from the URL).

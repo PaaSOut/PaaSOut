@@ -7,7 +7,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/hillelcoren/paasout/internal/commands"
+	"github.com/paasout/paasout/internal/commands"
 )
 
 // message is one server-sent event: a command starting, a progress event, or its end.

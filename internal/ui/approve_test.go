@@ -10,10 +10,10 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/hillelcoren/paasout/internal/commands"
-	"github.com/hillelcoren/paasout/internal/providers"
-	"github.com/hillelcoren/paasout/internal/providers/digitalocean"
-	"github.com/hillelcoren/paasout/internal/state"
+	"github.com/paasout/paasout/internal/commands"
+	"github.com/paasout/paasout/internal/providers"
+	"github.com/paasout/paasout/internal/providers/digitalocean"
+	"github.com/paasout/paasout/internal/state"
 )
 
 // The Approve step approves the plan the page showed. If the plan file was rewritten meanwhile

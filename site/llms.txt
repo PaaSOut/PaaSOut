@@ -35,12 +35,12 @@ Pre-deploy and release commands, workers and cron, secrets held by the platform,
 - With the Compose runtime, a release that crash-loops is rolled back automatically.
 
 ## Install
-- CLI: `curl -fsSL https://PaaSOut.com/install.sh | sh` (or `brew install hillelcoren/tap/paasout`, or `go install github.com/hillelcoren/paasout/cmd/paasout@latest`)
-- Claude Code plugin (MCP server plus a migration skill, `/paasout:migrate`): `/plugin marketplace add hillelcoren/paasout`, then `/plugin install paasout@paasout` (or from a shell: `claude plugin install paasout --marketplace hillelcoren/paasout`); needs the `paasout` binary on PATH
+- CLI: `curl -fsSL https://PaaSOut.com/install.sh | sh` (or `brew install paasout/tap/paasout`, or `go install github.com/paasout/paasout/cmd/paasout@latest`)
+- Claude Code plugin (MCP server plus a migration skill, `/paasout:migrate`): `/plugin marketplace add paasout/paasout`, then `/plugin install paasout@paasout` (or from a shell: `claude plugin install paasout --marketplace paasout/paasout`); needs the `paasout` binary on PATH
 - MCP server only: `paasout mcp` over stdio (in Claude Code: `claude mcp add paasout -- paasout mcp`)
 
 ## Links
-- Source: https://github.com/hillelcoren/paasout
+- Source: https://github.com/paasout/paasout
 - Docs: https://PaaSOut.com/docs/ (the same topics offline: `paasout docs`)
 - Site and savings calculator: https://PaaSOut.com
 - Migration guides: https://PaaSOut.com/migrate/{source}-to-{provider}/, e.g. /migrate/heroku-to-hetzner/ or /migrate/digitalocean-app-platform-to-your-own-server/

@@ -9,8 +9,8 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/hillelcoren/paasout/internal/bindings"
-	"github.com/hillelcoren/paasout/internal/model"
+	"github.com/paasout/paasout/internal/bindings"
+	"github.com/paasout/paasout/internal/model"
 )
 
 const doKind = "digitalocean-app-platform"

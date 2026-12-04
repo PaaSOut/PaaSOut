@@ -118,8 +118,8 @@ with it.
 
 ```sh
 curl -fsSL https://PaaSOut.com/install.sh | sh
-# or: brew install hillelcoren/tap/paasout
-# or: go install github.com/hillelcoren/paasout/cmd/paasout@latest
+# or: brew install paasout/tap/paasout
+# or: go install github.com/paasout/paasout/cmd/paasout@latest
 ```
 
 ## Why it's safe to try
@@ -193,11 +193,11 @@ In Claude Code, install the PaaSOut plugin: the MCP server plus a skill that wal
 analyze to cutover (ask "move my Heroku app to my server", or type `/paasout:migrate`):
 
 ```text
-/plugin marketplace add hillelcoren/paasout
+/plugin marketplace add paasout/paasout
 /plugin install paasout@paasout
 ```
 
-Or from your shell: `claude plugin install paasout --marketplace hillelcoren/paasout`. The plugin
+Or from your shell: `claude plugin install paasout --marketplace paasout/paasout`. The plugin
 runs `paasout mcp`, so the `paasout` binary must be on your `PATH`. Any other MCP client:
 
 ```sh

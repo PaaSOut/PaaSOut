@@ -8,12 +8,12 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/hillelcoren/paasout/internal/backup"
-	"github.com/hillelcoren/paasout/internal/commands"
-	"github.com/hillelcoren/paasout/internal/model"
-	"github.com/hillelcoren/paasout/internal/runtimes"
-	"github.com/hillelcoren/paasout/internal/runtimes/compose"
-	"github.com/hillelcoren/paasout/internal/state"
+	"github.com/paasout/paasout/internal/backup"
+	"github.com/paasout/paasout/internal/commands"
+	"github.com/paasout/paasout/internal/model"
+	"github.com/paasout/paasout/internal/runtimes"
+	"github.com/paasout/paasout/internal/runtimes/compose"
+	"github.com/paasout/paasout/internal/state"
 )
 
 // Binding is what a one-shot approval (cutover, remove) is for: a digest of what decides what

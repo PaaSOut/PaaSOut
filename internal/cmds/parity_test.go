@@ -3,7 +3,7 @@ package cmds
 import (
 	"testing"
 
-	"github.com/hillelcoren/paasout/internal/commands"
+	"github.com/paasout/paasout/internal/commands"
 )
 
 // TestEveryCommandIsAgentReady fails if a command can't be used equally well by an agent: no

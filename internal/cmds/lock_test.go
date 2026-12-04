@@ -11,9 +11,9 @@ import (
 	"syscall"
 	"testing"
 
-	"github.com/hillelcoren/paasout/internal/commands"
-	"github.com/hillelcoren/paasout/internal/migrate"
-	"github.com/hillelcoren/paasout/internal/secrets"
+	"github.com/paasout/paasout/internal/commands"
+	"github.com/paasout/paasout/internal/migrate"
+	"github.com/paasout/paasout/internal/secrets"
 )
 
 // Two runs of the same plan at once (two UI tabs, the UI and the CLI, two agents) could create

@@ -6,7 +6,7 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/hillelcoren/paasout/internal/model"
+	"github.com/paasout/paasout/internal/model"
 )
 
 // Kind is this source's Origin.Kind (API and vercel.json alike).

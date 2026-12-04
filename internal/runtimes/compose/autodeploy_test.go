@@ -8,8 +8,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/hillelcoren/paasout/internal/runtimes"
-	"github.com/hillelcoren/paasout/internal/sources/digitalocean"
+	"github.com/paasout/paasout/internal/runtimes"
+	"github.com/paasout/paasout/internal/sources/digitalocean"
 )
 
 // autodeploy.sh, run with stub git, flock and deploy.sh: it deploys a new commit once, leaves a

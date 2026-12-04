@@ -7,11 +7,11 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/hillelcoren/paasout/internal/commands"
-	"github.com/hillelcoren/paasout/internal/model"
-	"github.com/hillelcoren/paasout/internal/pricing"
-	"github.com/hillelcoren/paasout/internal/runtimes"
-	"github.com/hillelcoren/paasout/internal/state"
+	"github.com/paasout/paasout/internal/commands"
+	"github.com/paasout/paasout/internal/model"
+	"github.com/paasout/paasout/internal/pricing"
+	"github.com/paasout/paasout/internal/runtimes"
+	"github.com/paasout/paasout/internal/state"
 )
 
 // dataRuntime is a runtime that takes data copies, with a restart that can be made to fail.

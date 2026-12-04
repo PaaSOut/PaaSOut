@@ -5,8 +5,8 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/hillelcoren/paasout/internal/runtimes"
-	"github.com/hillelcoren/paasout/internal/runtimes/selfhosted"
+	"github.com/paasout/paasout/internal/runtimes"
+	"github.com/paasout/paasout/internal/runtimes/selfhosted"
 )
 
 // Remove deletes the app's applications from Dokploy (application.delete: their services,

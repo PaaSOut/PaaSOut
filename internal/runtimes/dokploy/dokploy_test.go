@@ -15,15 +15,15 @@ import (
 	"testing"
 	"time"
 
-	"github.com/hillelcoren/paasout/internal/adaptertest"
-	"github.com/hillelcoren/paasout/internal/dbenv"
-	"github.com/hillelcoren/paasout/internal/gotchas"
-	"github.com/hillelcoren/paasout/internal/model"
-	"github.com/hillelcoren/paasout/internal/runtimes"
-	"github.com/hillelcoren/paasout/internal/runtimes/selfhosted"
-	"github.com/hillelcoren/paasout/internal/runtimes/selfhosted/fake"
-	"github.com/hillelcoren/paasout/internal/secrets"
-	"github.com/hillelcoren/paasout/internal/sources/digitalocean"
+	"github.com/paasout/paasout/internal/adaptertest"
+	"github.com/paasout/paasout/internal/dbenv"
+	"github.com/paasout/paasout/internal/gotchas"
+	"github.com/paasout/paasout/internal/model"
+	"github.com/paasout/paasout/internal/runtimes"
+	"github.com/paasout/paasout/internal/runtimes/selfhosted"
+	"github.com/paasout/paasout/internal/runtimes/selfhosted/fake"
+	"github.com/paasout/paasout/internal/secrets"
+	"github.com/paasout/paasout/internal/sources/digitalocean"
 )
 
 func load(t *testing.T, fixture string) *model.App {

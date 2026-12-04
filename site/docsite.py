@@ -22,7 +22,7 @@ import hashlib, html, json, os, re
 
 SITE = os.path.dirname(os.path.abspath(__file__))
 TOPICS_DIR = os.path.join(SITE, "..", "internal", "docs", "topics")
-REPO = "https://github.com/hillelcoren/paasout"
+REPO = "https://github.com/paasout/paasout"
 
 # Sidebar order. "commands" is the generated reference; topics not listed here go under Reference.
 GROUPS = [
@@ -186,7 +186,7 @@ class Converter:
             text, url = m.group(1), html.unescape(m.group(2))
             if not re.match(r"^(https?://|/|#|mailto:)", url):
                 return text
-            ours = not re.match(r"^https?://", url) or re.match(r"^https?://(www\.)?(paasout\.com|github\.com/hillelcoren/paasout)([/?#]|$)", url, re.I)
+            ours = not re.match(r"^https?://", url) or re.match(r"^https?://(www\.)?(paasout\.com|github\.com/paasout/paasout)([/?#]|$)", url, re.I)
             rel = "" if ours else ' rel="nofollow noopener noreferrer"'  # not ours: see site/README.md
             return '<a href="%s"%s>%s</a>' % (esc(url), rel, text)
 
@@ -731,8 +731,8 @@ def gotcha_rules(rules, conv):
 
 def install_tabs():
     tabs = [("curl", "Script", "curl -fsSL https://PaaSOut.com/install.sh | sh"),
-            ("brew", "Homebrew", "brew install hillelcoren/tap/paasout"),
-            ("go", "Go", "go install github.com/hillelcoren/paasout/cmd/paasout@latest")]
+            ("brew", "Homebrew", "brew install paasout/tap/paasout"),
+            ("go", "Go", "go install github.com/paasout/paasout/cmd/paasout@latest")]
     radios = "".join('<input type="radio" name="inst" id="i-%s"%s>' % (k, " checked" if i == 0 else "") for i, (k, _l, _c) in enumerate(tabs))
     labels = "".join('<label for="i-%s">%s</label>' % (k, esc(l)) for k, l, _c in tabs)
     panels = "".join('<div class="panel p-%s">%s</div>' % (k, terminal([c], "inst-" + k)) for k, _l, c in tabs)

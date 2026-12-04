@@ -6,9 +6,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/hillelcoren/paasout/internal/model"
-	"github.com/hillelcoren/paasout/internal/sources/compose"
-	"github.com/hillelcoren/paasout/internal/sources/gitinfo"
+	"github.com/paasout/paasout/internal/model"
+	"github.com/paasout/paasout/internal/sources/compose"
+	"github.com/paasout/paasout/internal/sources/gitinfo"
 )
 
 func composeFixture(t *testing.T, rel string) *model.App {

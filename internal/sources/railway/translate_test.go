@@ -3,8 +3,8 @@ package railway
 import (
 	"testing"
 
-	"github.com/hillelcoren/paasout/internal/dbenv"
-	"github.com/hillelcoren/paasout/internal/model"
+	"github.com/paasout/paasout/internal/dbenv"
+	"github.com/paasout/paasout/internal/model"
 )
 
 type srcT = struct {

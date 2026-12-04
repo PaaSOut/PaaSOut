@@ -1,12 +1,12 @@
 package digitalocean
 
 import (
-	"github.com/hillelcoren/paasout/internal/adaptertest"
+	"github.com/paasout/paasout/internal/adaptertest"
 	"os"
 	"path/filepath"
 	"testing"
 
-	"github.com/hillelcoren/paasout/internal/model"
+	"github.com/paasout/paasout/internal/model"
 )
 
 func load(t *testing.T, name string) *model.App {

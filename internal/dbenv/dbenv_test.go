@@ -3,7 +3,7 @@ package dbenv
 import (
 	"testing"
 
-	"github.com/hillelcoren/paasout/internal/model"
+	"github.com/paasout/paasout/internal/model"
 )
 
 func laravel() *model.App {

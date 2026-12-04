@@ -10,10 +10,10 @@ import (
 	"regexp"
 	"slices"
 
-	"github.com/hillelcoren/paasout/internal/commands"
-	"github.com/hillelcoren/paasout/internal/providers"
-	"github.com/hillelcoren/paasout/internal/secrets"
-	"github.com/hillelcoren/paasout/internal/sources"
+	"github.com/paasout/paasout/internal/commands"
+	"github.com/paasout/paasout/internal/providers"
+	"github.com/paasout/paasout/internal/secrets"
+	"github.com/paasout/paasout/internal/sources"
 )
 
 // Secret values come in through two routes only, and never go back out: a source or provider

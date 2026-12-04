@@ -9,12 +9,12 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/hillelcoren/paasout/internal/commands"
-	"github.com/hillelcoren/paasout/internal/migrate"
-	"github.com/hillelcoren/paasout/internal/secrets"
+	"github.com/paasout/paasout/internal/commands"
+	"github.com/paasout/paasout/internal/migrate"
+	"github.com/paasout/paasout/internal/secrets"
 
-	_ "github.com/hillelcoren/paasout/internal/runtimes/compose"
-	_ "github.com/hillelcoren/paasout/internal/sources/digitalocean"
+	_ "github.com/paasout/paasout/internal/runtimes/compose"
+	_ "github.com/paasout/paasout/internal/sources/digitalocean"
 )
 
 const parts = "../../testdata/digitalocean/acme-parts.yaml"

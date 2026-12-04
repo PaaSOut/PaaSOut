@@ -3,7 +3,7 @@ package gotchas
 import (
 	"strings"
 
-	"github.com/hillelcoren/paasout/internal/model"
+	"github.com/paasout/paasout/internal/model"
 )
 
 const composeKind = "docker-compose"

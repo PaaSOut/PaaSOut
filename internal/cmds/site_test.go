@@ -10,9 +10,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/hillelcoren/paasout/internal/commands"
-	"github.com/hillelcoren/paasout/internal/gotchas"
-	"github.com/hillelcoren/paasout/internal/sources"
+	"github.com/paasout/paasout/internal/commands"
+	"github.com/paasout/paasout/internal/gotchas"
+	"github.com/paasout/paasout/internal/sources"
 )
 
 var updateSite = flag.Bool("update-site", false, "rewrite site/docs/*.json from the registry")

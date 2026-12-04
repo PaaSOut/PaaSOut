@@ -3,7 +3,7 @@ package selfhosted
 import (
 	"strings"
 
-	"github.com/hillelcoren/paasout/internal/model"
+	"github.com/paasout/paasout/internal/model"
 )
 
 // ImageVersion is the version of a database image ("postgres:16-alpine", "mysql:8.4.3",

@@ -11,12 +11,12 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/hillelcoren/paasout/internal/adaptertest"
-	"github.com/hillelcoren/paasout/internal/bindings"
-	"github.com/hillelcoren/paasout/internal/model"
-	"github.com/hillelcoren/paasout/internal/runtimes"
-	"github.com/hillelcoren/paasout/internal/runtimes/compose"
-	"github.com/hillelcoren/paasout/internal/sources"
+	"github.com/paasout/paasout/internal/adaptertest"
+	"github.com/paasout/paasout/internal/bindings"
+	"github.com/paasout/paasout/internal/model"
+	"github.com/paasout/paasout/internal/runtimes"
+	"github.com/paasout/paasout/internal/runtimes/compose"
+	"github.com/paasout/paasout/internal/sources"
 )
 
 var apiSecrets = []string{"render-acme-fixture-pw", "render-acme-fixture-secret", "render-acme-fixture-mailer"}

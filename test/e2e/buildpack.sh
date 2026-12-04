@@ -25,7 +25,7 @@ mkdir -p "$WORK/repo" && cp -R examples/node-postgres/. "$WORK/repo/" && cd "$WO
 git init -q -b main && git add -A && git -c user.email=e2e@example.com -c user.name=e2e commit -qm app
 git clone -q --bare . "$WORK/repo.git" && cd - >/dev/null
 docker cp "$WORK/repo.git" "$NAME:/srv/node.git"
-sed -e "s|github: { repo: hillelcoren/paasout, branch: main, deploy_on_push: true }|git: { repo_clone_url: 'file:///srv/node.git', branch: main }|" \
+sed -e "s|github: { repo: paasout/paasout, branch: main, deploy_on_push: true }|git: { repo_clone_url: 'file:///srv/node.git', branch: main }|" \
     -e "s|source_dir: examples/node-postgres|source_dir: /|" examples/node-postgres/.do/app.yaml > "$WORK/app.yaml"
 
 export PAASOUT_HOME="$WORK/home" PAASOUT_SSH_OPTIONS="-p $PORT -i $WORK/key -o UserKnownHostsFile=$WORK/known_hosts"

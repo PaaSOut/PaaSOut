@@ -66,8 +66,8 @@ First public release.
 - **Agents:** every command except `approve`, `migrate` and `ui` (which a person runs) is an MCP
   tool (`paasout mcp`), with JSON results, next steps and structured errors. An agent can do
   everything but approve. A Claude Code plugin (`/plugin install paasout --marketplace
-  hillelcoren/paasout`) adds the MCP server and a skill that walks an agent through the move,
+  paasout/paasout`) adds the MCP server and a skill that walks an agent through the move,
   from analyze to cutover.
 - **Docs:** PaaSOut.com/docs, the same topics `paasout docs` prints offline, with a commands
   reference, every gotcha, and a troubleshooting page for every error code.
-- **Install:** the install script, `brew install hillelcoren/tap/paasout`, or `go install`.
+- **Install:** the install script, `brew install paasout/tap/paasout`, or `go install`.

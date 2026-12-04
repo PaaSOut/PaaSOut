@@ -5,7 +5,7 @@ import (
 	"regexp"
 	"time"
 
-	"github.com/hillelcoren/paasout/internal/secrets"
+	"github.com/paasout/paasout/internal/secrets"
 )
 
 // Interface says who is calling.

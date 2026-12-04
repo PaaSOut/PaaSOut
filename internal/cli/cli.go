@@ -16,9 +16,9 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/hillelcoren/paasout/internal/commands"
-	"github.com/hillelcoren/paasout/internal/secrets"
-	"github.com/hillelcoren/paasout/internal/version"
+	"github.com/paasout/paasout/internal/commands"
+	"github.com/paasout/paasout/internal/secrets"
+	"github.com/paasout/paasout/internal/version"
 )
 
 // Globals are flags every command accepts.

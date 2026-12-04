@@ -6,9 +6,9 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/hillelcoren/paasout/internal/model"
-	"github.com/hillelcoren/paasout/internal/sources/gitinfo"
-	"github.com/hillelcoren/paasout/internal/sources/railway"
+	"github.com/paasout/paasout/internal/model"
+	"github.com/paasout/paasout/internal/sources/gitinfo"
+	"github.com/paasout/paasout/internal/sources/railway"
 )
 
 // railwaySnapshot builds the API fixture's snapshot without a server.

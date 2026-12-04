@@ -12,8 +12,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/hillelcoren/paasout/internal/model"
-	"github.com/hillelcoren/paasout/internal/runtimes"
+	"github.com/paasout/paasout/internal/model"
+	"github.com/paasout/paasout/internal/runtimes"
 )
 
 var eps = map[string]runtimes.DBEndpoint{

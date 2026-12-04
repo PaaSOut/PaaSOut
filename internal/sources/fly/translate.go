@@ -10,9 +10,9 @@ import (
 	"strings"
 
 	"github.com/BurntSushi/toml"
-	"github.com/hillelcoren/paasout/internal/model"
-	"github.com/hillelcoren/paasout/internal/sources/gitinfo"
-	"github.com/hillelcoren/paasout/internal/sources/imageref"
+	"github.com/paasout/paasout/internal/model"
+	"github.com/paasout/paasout/internal/sources/gitinfo"
+	"github.com/paasout/paasout/internal/sources/imageref"
 )
 
 // Kind is this source's Origin.Kind (fly.toml and the API alike).

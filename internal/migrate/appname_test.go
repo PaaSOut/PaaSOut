@@ -7,9 +7,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/hillelcoren/paasout/internal/commands"
-	"github.com/hillelcoren/paasout/internal/model"
-	"github.com/hillelcoren/paasout/internal/state"
+	"github.com/paasout/paasout/internal/commands"
+	"github.com/paasout/paasout/internal/model"
+	"github.com/paasout/paasout/internal/state"
 )
 
 // Two apps on a server never share a volume: acme---staging and acme-staging would both get

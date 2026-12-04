@@ -7,8 +7,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/hillelcoren/paasout/internal/runtimes"
-	"github.com/hillelcoren/paasout/internal/sources/digitalocean"
+	"github.com/paasout/paasout/internal/runtimes"
+	"github.com/paasout/paasout/internal/sources/digitalocean"
 )
 
 // Finding: the git token's header went to any git host; it's a GitHub token.

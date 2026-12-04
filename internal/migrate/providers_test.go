@@ -10,13 +10,13 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/hillelcoren/paasout/internal/commands"
-	"github.com/hillelcoren/paasout/internal/providers"
-	"github.com/hillelcoren/paasout/internal/providers/hetzner"
-	"github.com/hillelcoren/paasout/internal/providers/lightsail"
-	"github.com/hillelcoren/paasout/internal/providers/linode"
-	"github.com/hillelcoren/paasout/internal/providers/scaleway"
-	"github.com/hillelcoren/paasout/internal/providers/vultr"
+	"github.com/paasout/paasout/internal/commands"
+	"github.com/paasout/paasout/internal/providers"
+	"github.com/paasout/paasout/internal/providers/hetzner"
+	"github.com/paasout/paasout/internal/providers/lightsail"
+	"github.com/paasout/paasout/internal/providers/linode"
+	"github.com/paasout/paasout/internal/providers/scaleway"
+	"github.com/paasout/paasout/internal/providers/vultr"
 )
 
 // TestPlanNewOnEachProvider plans --new on every provider through a fake of its size listing

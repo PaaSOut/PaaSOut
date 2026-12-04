@@ -7,8 +7,8 @@ import (
 	"os/exec"
 	"runtime"
 
-	"github.com/hillelcoren/paasout/internal/commands"
-	"github.com/hillelcoren/paasout/internal/ui"
+	"github.com/paasout/paasout/internal/commands"
+	"github.com/paasout/paasout/internal/ui"
 )
 
 type uiIn struct {

@@ -28,7 +28,7 @@ so people always know whether they're getting the official PaaSOut or someone el
 
 ## The official distribution
 
-The official PaaSOut is the one released from https://github.com/hillelcoren/paasout and
+The official PaaSOut is the one released from https://github.com/paasout/paasout and
 described on https://PaaSOut.com. It may include clearly labelled referral links to server
 providers. Those links never change what PaaSOut recommends: providers are listed by price
 and fit, and using your own server is always offered first.

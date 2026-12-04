@@ -7,10 +7,10 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/hillelcoren/paasout/internal/gotchas"
-	"github.com/hillelcoren/paasout/internal/runtimes"
+	"github.com/paasout/paasout/internal/gotchas"
+	"github.com/paasout/paasout/internal/runtimes"
 
-	_ "github.com/hillelcoren/paasout/internal/sources/render"
+	_ "github.com/paasout/paasout/internal/sources/render"
 )
 
 func TestSkipNames(t *testing.T) {

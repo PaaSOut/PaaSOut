@@ -6,7 +6,7 @@ envs:
   - { key: DATABASE_URL, scope: RUN_TIME, value: '${db.DATABASE_URL}' }
 services:
   - name: web
-    github: { repo: hillelcoren/paasout, branch: main, deploy_on_push: true }
+    github: { repo: paasout/paasout, branch: main, deploy_on_push: true }
     source_dir: examples/node-postgres
     http_port: 8080
     instance_size_slug: apps-s-1vcpu-0.5gb

@@ -8,9 +8,9 @@ import (
 	"strings"
 	"testing"
 
-	_ "github.com/hillelcoren/paasout/internal/cmds"
-	"github.com/hillelcoren/paasout/internal/commands"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
+	_ "github.com/paasout/paasout/internal/cmds"
+	"github.com/paasout/paasout/internal/commands"
 )
 
 const fixture = "../../testdata/digitalocean/laravel-multi.yaml"

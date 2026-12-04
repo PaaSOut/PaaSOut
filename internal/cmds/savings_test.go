@@ -5,9 +5,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/hillelcoren/paasout/internal/migrate"
-	"github.com/hillelcoren/paasout/internal/model"
-	"github.com/hillelcoren/paasout/internal/pricing"
+	"github.com/paasout/paasout/internal/migrate"
+	"github.com/paasout/paasout/internal/model"
+	"github.com/paasout/paasout/internal/pricing"
 )
 
 func TestSavingsShareText(t *testing.T) {

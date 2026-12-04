@@ -9,10 +9,10 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/hillelcoren/paasout/internal/commands"
-	"github.com/hillelcoren/paasout/internal/migrate"
-	"github.com/hillelcoren/paasout/internal/secrets"
-	"github.com/hillelcoren/paasout/internal/state"
+	"github.com/paasout/paasout/internal/commands"
+	"github.com/paasout/paasout/internal/migrate"
+	"github.com/paasout/paasout/internal/secrets"
+	"github.com/paasout/paasout/internal/state"
 )
 
 const (

@@ -4,8 +4,8 @@ import (
 	"context"
 	"testing"
 
-	"github.com/hillelcoren/paasout/internal/commands"
-	"github.com/hillelcoren/paasout/internal/migrate"
+	"github.com/paasout/paasout/internal/commands"
+	"github.com/paasout/paasout/internal/migrate"
 )
 
 func TestBackupCommand(t *testing.T) {

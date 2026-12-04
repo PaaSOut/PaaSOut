@@ -14,17 +14,17 @@ import (
 	"strings"
 	"time"
 
-	"github.com/hillelcoren/paasout/internal/commands"
-	"github.com/hillelcoren/paasout/internal/gotchas"
-	"github.com/hillelcoren/paasout/internal/model"
-	"github.com/hillelcoren/paasout/internal/pricing"
-	"github.com/hillelcoren/paasout/internal/providers"
-	"github.com/hillelcoren/paasout/internal/providers/digitalocean"
-	"github.com/hillelcoren/paasout/internal/providers/ssh"
-	"github.com/hillelcoren/paasout/internal/runtimes"
-	"github.com/hillelcoren/paasout/internal/runtimes/compose"
-	"github.com/hillelcoren/paasout/internal/secrets"
-	"github.com/hillelcoren/paasout/internal/state"
+	"github.com/paasout/paasout/internal/commands"
+	"github.com/paasout/paasout/internal/gotchas"
+	"github.com/paasout/paasout/internal/model"
+	"github.com/paasout/paasout/internal/pricing"
+	"github.com/paasout/paasout/internal/providers"
+	"github.com/paasout/paasout/internal/providers/digitalocean"
+	"github.com/paasout/paasout/internal/providers/ssh"
+	"github.com/paasout/paasout/internal/runtimes"
+	"github.com/paasout/paasout/internal/runtimes/compose"
+	"github.com/paasout/paasout/internal/secrets"
+	"github.com/paasout/paasout/internal/state"
 )
 
 // Inputs are everything a plan is computed from. Apply recomputes the plan from them and

@@ -6,8 +6,8 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/hillelcoren/paasout/internal/model"
-	"github.com/hillelcoren/paasout/internal/sources/heroku"
+	"github.com/paasout/paasout/internal/model"
+	"github.com/paasout/paasout/internal/sources/heroku"
 )
 
 // herokuFixture loads a testdata/heroku repo, copied outside this git repo so its remote

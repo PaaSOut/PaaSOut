@@ -4,8 +4,8 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/hillelcoren/paasout/internal/commands"
-	"github.com/hillelcoren/paasout/internal/runtimes"
+	"github.com/paasout/paasout/internal/commands"
+	"github.com/paasout/paasout/internal/runtimes"
 )
 
 // Features PaaSOut adds on the server that a person may opt out of with --skip NAME. Each

@@ -13,8 +13,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/hillelcoren/paasout/internal/adaptertest"
-	"github.com/hillelcoren/paasout/internal/providers"
+	"github.com/paasout/paasout/internal/adaptertest"
+	"github.com/paasout/paasout/internal/providers"
 )
 
 func TestContract(t *testing.T) { adaptertest.Provider(t, Provider{}) }

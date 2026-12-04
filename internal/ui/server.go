@@ -31,8 +31,8 @@ import (
 	"sync"
 	"time"
 
-	"github.com/hillelcoren/paasout/internal/commands"
-	"github.com/hillelcoren/paasout/internal/secrets"
+	"github.com/paasout/paasout/internal/commands"
+	"github.com/paasout/paasout/internal/secrets"
 )
 
 //go:embed static

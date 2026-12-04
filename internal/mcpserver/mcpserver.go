@@ -11,12 +11,12 @@ import (
 	"strings"
 	"sync/atomic"
 
-	"github.com/hillelcoren/paasout/internal/commands"
-	"github.com/hillelcoren/paasout/internal/docs"
-	"github.com/hillelcoren/paasout/internal/gotchas"
-	"github.com/hillelcoren/paasout/internal/secrets"
-	"github.com/hillelcoren/paasout/internal/version"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
+	"github.com/paasout/paasout/internal/commands"
+	"github.com/paasout/paasout/internal/docs"
+	"github.com/paasout/paasout/internal/gotchas"
+	"github.com/paasout/paasout/internal/secrets"
+	"github.com/paasout/paasout/internal/version"
 )
 
 // New builds the server.

@@ -14,11 +14,11 @@ import (
 	"testing"
 	"time"
 
-	_ "github.com/hillelcoren/paasout/internal/cmds"
-	"github.com/hillelcoren/paasout/internal/providers"
-	"github.com/hillelcoren/paasout/internal/providers/hetzner"
-	"github.com/hillelcoren/paasout/internal/state"
-	"github.com/hillelcoren/paasout/internal/ui"
+	_ "github.com/paasout/paasout/internal/cmds"
+	"github.com/paasout/paasout/internal/providers"
+	"github.com/paasout/paasout/internal/providers/hetzner"
+	"github.com/paasout/paasout/internal/state"
+	"github.com/paasout/paasout/internal/ui"
 )
 
 const fixture = "../../testdata/digitalocean/node-buildpack.yaml"

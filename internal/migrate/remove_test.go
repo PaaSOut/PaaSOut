@@ -12,11 +12,11 @@ import (
 	"testing"
 	"time"
 
-	"github.com/hillelcoren/paasout/internal/backup"
-	"github.com/hillelcoren/paasout/internal/commands"
-	"github.com/hillelcoren/paasout/internal/runtimes"
-	"github.com/hillelcoren/paasout/internal/runtimes/compose"
-	"github.com/hillelcoren/paasout/internal/state"
+	"github.com/paasout/paasout/internal/backup"
+	"github.com/paasout/paasout/internal/commands"
+	"github.com/paasout/paasout/internal/runtimes"
+	"github.com/paasout/paasout/internal/runtimes/compose"
+	"github.com/paasout/paasout/internal/state"
 )
 
 // removeServer answers what Remove asks a server: the app's manifest (when deployed), its

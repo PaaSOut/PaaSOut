@@ -11,14 +11,14 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/hillelcoren/paasout/internal/commands"
-	"github.com/hillelcoren/paasout/internal/dbenv"
-	"github.com/hillelcoren/paasout/internal/gotchas"
-	"github.com/hillelcoren/paasout/internal/migrate"
-	"github.com/hillelcoren/paasout/internal/pricing"
-	"github.com/hillelcoren/paasout/internal/runtimes"
-	"github.com/hillelcoren/paasout/internal/secrets"
-	"github.com/hillelcoren/paasout/internal/state"
+	"github.com/paasout/paasout/internal/commands"
+	"github.com/paasout/paasout/internal/dbenv"
+	"github.com/paasout/paasout/internal/gotchas"
+	"github.com/paasout/paasout/internal/migrate"
+	"github.com/paasout/paasout/internal/pricing"
+	"github.com/paasout/paasout/internal/runtimes"
+	"github.com/paasout/paasout/internal/secrets"
+	"github.com/paasout/paasout/internal/state"
 )
 
 type analyzeIn struct {

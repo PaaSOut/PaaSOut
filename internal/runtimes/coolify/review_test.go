@@ -7,9 +7,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/hillelcoren/paasout/internal/model"
-	"github.com/hillelcoren/paasout/internal/runtimes/selfhosted"
-	"github.com/hillelcoren/paasout/internal/runtimes/selfhosted/fake"
+	"github.com/paasout/paasout/internal/model"
+	"github.com/paasout/paasout/internal/runtimes/selfhosted"
+	"github.com/paasout/paasout/internal/runtimes/selfhosted/fake"
 )
 
 func TestAccessMatches(t *testing.T) {

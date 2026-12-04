@@ -6,7 +6,7 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/hillelcoren/paasout/internal/runtimes"
+	"github.com/paasout/paasout/internal/runtimes"
 )
 
 // Remove takes the app off the server (runtimes.Remover): its routes leave the shared edge

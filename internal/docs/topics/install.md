@@ -11,7 +11,7 @@ nothing on a server depends on PaaSOut staying installed.
 The script:
 
 - detects your OS (Linux or macOS) and CPU (amd64 or arm64), and stops on anything else;
-- asks GitHub's public release API for the latest release of `hillelcoren/paasout`;
+- asks GitHub's public release API for the latest release of `paasout/paasout`;
 - downloads `paasout_<version>_<os>_<arch>.tar.gz` and `checksums.txt` from that release, and
   refuses to install if the SHA-256 checksum doesn't match;
 - installs the binary to `/usr/local/bin/paasout` when that directory is writable by you, else to
@@ -24,7 +24,7 @@ To install a particular version, set `PAASOUT_VERSION` for the shell that runs t
 
 ## Homebrew
 
-    brew install hillelcoren/tap/paasout
+    brew install paasout/tap/paasout
 
 On macOS the binaries aren't notarized, so the cask removes the quarantine flag on install;
 otherwise macOS would refuse to run it.
@@ -33,7 +33,7 @@ otherwise macOS would refuse to run it.
 
 With Go 1.27.4 or later:
 
-    go install github.com/hillelcoren/paasout/cmd/paasout@latest
+    go install github.com/paasout/paasout/cmd/paasout@latest
 
 This builds from source into `$(go env GOPATH)/bin`. A build made this way reports its version as
 `dev`, because release builds get their version number at build time.
@@ -41,7 +41,7 @@ This builds from source into `$(go env GOPATH)/bin`. A build made this way repor
 ## Windows
 
 Download `paasout_<version>_windows_amd64.zip` (or `_arm64`) from the GitHub releases page of
-`hillelcoren/paasout` and put `paasout.exe` on your `PATH`. The install script doesn't run on
+`paasout/paasout` and put `paasout.exe` on your `PATH`. The install script doesn't run on
 Windows.
 
 ## Check that it works

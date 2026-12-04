@@ -8,7 +8,7 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/hillelcoren/paasout/internal/runtimes"
+	"github.com/paasout/paasout/internal/runtimes"
 )
 
 // Capture runs a script and returns its output without passing it on (it may hold secrets).

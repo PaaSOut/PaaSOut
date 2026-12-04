@@ -7,8 +7,8 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/hillelcoren/paasout/internal/model"
-	"github.com/hillelcoren/paasout/internal/sources"
+	"github.com/paasout/paasout/internal/model"
+	"github.com/paasout/paasout/internal/sources"
 )
 
 func init() { sources.Register(&APISource{}) }

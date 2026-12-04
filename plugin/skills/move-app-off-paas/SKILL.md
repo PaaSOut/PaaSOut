@@ -41,8 +41,8 @@ the hint before retrying (`paasout docs troubleshooting`).
 Run `paasout version`. If it's missing, ask the person before installing, offering one of:
 
     curl -fsSL https://PaaSOut.com/install.sh | sh
-    brew install hillelcoren/tap/paasout
-    go install github.com/hillelcoren/paasout/cmd/paasout@latest
+    brew install paasout/tap/paasout
+    go install github.com/paasout/paasout/cmd/paasout@latest
 
 After installing, the MCP server starts with the next session (or reconnect it in `/mcp`). Until
 then, use the CLI.

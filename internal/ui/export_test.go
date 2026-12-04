@@ -3,7 +3,7 @@ package ui
 import (
 	"context"
 
-	"github.com/hillelcoren/paasout/internal/migrate"
+	"github.com/paasout/paasout/internal/migrate"
 )
 
 // Hooks for the external tests (package ui_test, which can import cmds to register commands).

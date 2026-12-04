@@ -10,10 +10,10 @@ import (
 	"strings"
 	"time"
 
-	"github.com/hillelcoren/paasout/internal/commands"
-	"github.com/hillelcoren/paasout/internal/model"
-	"github.com/hillelcoren/paasout/internal/runtimes"
-	"github.com/hillelcoren/paasout/internal/runtimes/selfhosted"
+	"github.com/paasout/paasout/internal/commands"
+	"github.com/paasout/paasout/internal/model"
+	"github.com/paasout/paasout/internal/runtimes"
+	"github.com/paasout/paasout/internal/runtimes/selfhosted"
 )
 
 // Timeouts (tests shorten them).

@@ -5,9 +5,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/hillelcoren/paasout/internal/commands"
-	"github.com/hillelcoren/paasout/internal/migrate"
-	"github.com/hillelcoren/paasout/internal/state"
+	"github.com/paasout/paasout/internal/commands"
+	"github.com/paasout/paasout/internal/migrate"
+	"github.com/paasout/paasout/internal/state"
 )
 
 // A removal needs a person: `paasout approve --remove` records an approval for that server,

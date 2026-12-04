@@ -10,11 +10,11 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/hillelcoren/paasout/internal/adaptertest"
-	"github.com/hillelcoren/paasout/internal/model"
-	"github.com/hillelcoren/paasout/internal/runtimes"
-	composert "github.com/hillelcoren/paasout/internal/runtimes/compose"
-	"github.com/hillelcoren/paasout/internal/sources/gitinfo/gittest"
+	"github.com/paasout/paasout/internal/adaptertest"
+	"github.com/paasout/paasout/internal/model"
+	"github.com/paasout/paasout/internal/runtimes"
+	composert "github.com/paasout/paasout/internal/runtimes/compose"
+	"github.com/paasout/paasout/internal/sources/gitinfo/gittest"
 )
 
 var secretValues = []string{"acme-db-pass-123", "acme-cron-s3cret", "eyJ2IjoiZW5jcnlwdGVkIn0="}

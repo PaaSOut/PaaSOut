@@ -16,8 +16,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/hillelcoren/paasout/internal/gotchas"
-	"github.com/hillelcoren/paasout/internal/runtimes"
+	"github.com/paasout/paasout/internal/gotchas"
+	"github.com/paasout/paasout/internal/runtimes"
 )
 
 // Server is a host reachable over ssh.

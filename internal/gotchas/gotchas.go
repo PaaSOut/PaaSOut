@@ -7,7 +7,7 @@ package gotchas
 import (
 	"sort"
 
-	"github.com/hillelcoren/paasout/internal/model"
+	"github.com/paasout/paasout/internal/model"
 )
 
 // Severity of a finding.

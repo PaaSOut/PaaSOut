@@ -20,9 +20,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/hillelcoren/paasout/internal/datamove"
-	"github.com/hillelcoren/paasout/internal/model"
-	"github.com/hillelcoren/paasout/internal/runtimes"
+	"github.com/paasout/paasout/internal/datamove"
+	"github.com/paasout/paasout/internal/model"
+	"github.com/paasout/paasout/internal/runtimes"
 )
 
 // KeepDays is how many days of dumps stay on the server.

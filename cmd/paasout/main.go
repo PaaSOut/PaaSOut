@@ -10,10 +10,10 @@ import (
 	"strings"
 	"syscall"
 
-	"github.com/hillelcoren/paasout/internal/cli"
-	_ "github.com/hillelcoren/paasout/internal/cmds"
-	"github.com/hillelcoren/paasout/internal/commands"
-	"github.com/hillelcoren/paasout/internal/mcpserver"
+	"github.com/paasout/paasout/internal/cli"
+	_ "github.com/paasout/paasout/internal/cmds"
+	"github.com/paasout/paasout/internal/commands"
+	"github.com/paasout/paasout/internal/mcpserver"
 )
 
 func main() {

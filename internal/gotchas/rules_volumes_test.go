@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/hillelcoren/paasout/internal/model"
+	"github.com/paasout/paasout/internal/model"
 )
 
 // findings returns the findings of one rule with a severity ("" for any).

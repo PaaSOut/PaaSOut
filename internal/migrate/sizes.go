@@ -5,8 +5,8 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/hillelcoren/paasout/internal/commands"
-	"github.com/hillelcoren/paasout/internal/providers"
+	"github.com/paasout/paasout/internal/commands"
+	"github.com/paasout/paasout/internal/providers"
 )
 
 // MinNewServerMB is the least RAM plan picks for a new server: image builds want headroom.

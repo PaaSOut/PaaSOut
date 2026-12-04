@@ -5,7 +5,7 @@ package imageref
 import (
 	"strings"
 
-	"github.com/hillelcoren/paasout/internal/model"
+	"github.com/paasout/paasout/internal/model"
 )
 
 // Parse splits an image reference into registry, repository, tag and digest. The registry is

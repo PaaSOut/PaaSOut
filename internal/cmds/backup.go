@@ -3,9 +3,9 @@ package cmds
 import (
 	"context"
 
-	"github.com/hillelcoren/paasout/internal/commands"
-	"github.com/hillelcoren/paasout/internal/migrate"
-	"github.com/hillelcoren/paasout/internal/runtimes/compose"
+	"github.com/paasout/paasout/internal/commands"
+	"github.com/paasout/paasout/internal/migrate"
+	"github.com/paasout/paasout/internal/runtimes/compose"
 )
 
 type backupIn struct {

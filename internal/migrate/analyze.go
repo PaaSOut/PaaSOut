@@ -8,11 +8,11 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/hillelcoren/paasout/internal/gotchas"
-	"github.com/hillelcoren/paasout/internal/model"
-	"github.com/hillelcoren/paasout/internal/pricing"
-	"github.com/hillelcoren/paasout/internal/secrets"
-	"github.com/hillelcoren/paasout/internal/sources"
+	"github.com/paasout/paasout/internal/gotchas"
+	"github.com/paasout/paasout/internal/model"
+	"github.com/paasout/paasout/internal/pricing"
+	"github.com/paasout/paasout/internal/secrets"
+	"github.com/paasout/paasout/internal/sources"
 )
 
 // Report is the result of analyzing an app: what it is, what moves automatically, what

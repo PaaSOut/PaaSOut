@@ -6,7 +6,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/hillelcoren/paasout/internal/providers"
+	"github.com/paasout/paasout/internal/providers"
 )
 
 func init() { providers.Register(Provider{}) }

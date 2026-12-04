@@ -5,9 +5,9 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/hillelcoren/paasout/internal/model"
-	"github.com/hillelcoren/paasout/internal/sources/gitinfo"
-	"github.com/hillelcoren/paasout/internal/sources/vercel"
+	"github.com/paasout/paasout/internal/model"
+	"github.com/paasout/paasout/internal/sources/gitinfo"
+	"github.com/paasout/paasout/internal/sources/vercel"
 )
 
 func vercelJSON(t *testing.T, dir string) *model.App {

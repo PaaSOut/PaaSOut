@@ -10,12 +10,12 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/hillelcoren/paasout/internal/commands"
-	"github.com/hillelcoren/paasout/internal/datamove"
-	"github.com/hillelcoren/paasout/internal/pricing"
-	"github.com/hillelcoren/paasout/internal/runtimes"
-	"github.com/hillelcoren/paasout/internal/secrets"
-	"github.com/hillelcoren/paasout/internal/state"
+	"github.com/paasout/paasout/internal/commands"
+	"github.com/paasout/paasout/internal/datamove"
+	"github.com/paasout/paasout/internal/pricing"
+	"github.com/paasout/paasout/internal/runtimes"
+	"github.com/paasout/paasout/internal/secrets"
+	"github.com/paasout/paasout/internal/state"
 )
 
 // CutoverStep is the approval key suffix for a plan's cutover.
