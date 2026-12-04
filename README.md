@@ -48,7 +48,7 @@ what it runs on, and give it your env file. The plan lists every action, the mon
 and after, whether the app fits, and the preview URL. It's a file on your machine; nothing has
 changed yet.
 
-![The Target step: a new Hetzner server named apps-1, the cpx22 size picked for the app's 4 GB, and Docker Compose + Caddy as the runtime](docs/screenshots/03-target.png)
+![The Target step: a new Hetzner server named apps-1, cpx22 as PaaSOut's pick for the app, and Docker Compose + Caddy as the runtime](docs/screenshots/03-target.png)
 
 ```sh
 paasout plan do:acme-shop --new --provider hetzner --server apps-1 --databases move --env-file acme-shop.env
