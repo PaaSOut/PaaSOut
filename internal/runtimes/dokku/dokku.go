@@ -69,7 +69,7 @@ func (Runtime) Info() runtimes.Info {
 		Name: "dokku", Title: "Dokku", DataMove: true,
 		Notes: "Hands the app to Dokku (installed if missing, " + Version + "): one Dokku app with a process type per component, " +
 			"dev databases through the official plugins, Let's Encrypt with DOKKU_LETSENCRYPT_EMAIL. Redeploy with deploy.sh or `dokku ps:rebuild`.",
-		Needs: []string{"PAASOUT_GIT_TOKEN (private repos)", "DOKKU_LETSENCRYPT_EMAIL (HTTPS certificates)",
+		Needs: []string{"PAASOUT_GIT_TOKEN (private repos: a GitHub token with Contents: Read)", "DOKKU_LETSENCRYPT_EMAIL (HTTPS certificates)",
 			"PAASOUT_REGISTRY_USER / PAASOUT_REGISTRY_PASSWORD (private images)"},
 	}
 }

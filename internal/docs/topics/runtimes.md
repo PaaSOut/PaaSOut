@@ -95,7 +95,8 @@ What the deploy creates (found by name the next time, so re-running updates, nev
 Then it deploys every application (`POST /deploy`) and polls each deployment until it finishes,
 printing the end of Coolify's log if one fails. Private repos: on GitHub, PaaSOut makes a deploy
 key on the server, stores its private half in Coolify (`/security/keys`) and adds the public
-half to the repo, read-only, with `PAASOUT_GIT_TOKEN` (which needs admin rights on the repo);
+half to the repo, read-only, with `PAASOUT_GIT_TOKEN` (which needs admin rights on the repo: fine-grained, Administration:
+Read and write; apply checks it before it creates anything);
 elsewhere it passes the token as Coolify's HTTPS credentials. Deploy on push needs GitHub to
 call Coolify: add each application's webhook (Coolify > the application > Webhooks) or connect a
 GitHub App. `coolify.json` in the app's files records every API call, without secrets.

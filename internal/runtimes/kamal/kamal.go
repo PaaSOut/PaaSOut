@@ -84,7 +84,7 @@ func (Runtime) Info() runtimes.Info {
 		Name: "kamal", Title: "Kamal 2", DataMove: true,
 		Notes: "A standard Kamal 2 setup (config/deploy.yml, .kamal/secrets, hooks). Kamal runs on the server from its official image " +
 			"against the server itself, with a registry on 127.0.0.1: nothing to install locally. kamal-proxy gives automatic HTTPS. Redeploy with deploy.sh.",
-		Needs: []string{"PAASOUT_GIT_TOKEN (private repos)", "PAASOUT_REGISTRY_USER / PAASOUT_REGISTRY_PASSWORD (private base images)"},
+		Needs: []string{"PAASOUT_GIT_TOKEN (private repos: a GitHub token with Contents: Read)", "PAASOUT_REGISTRY_USER / PAASOUT_REGISTRY_PASSWORD (private base images)"},
 	}
 }
 

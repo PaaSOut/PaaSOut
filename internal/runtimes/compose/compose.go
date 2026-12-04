@@ -43,7 +43,7 @@ func (Runtime) Info() runtimes.Info {
 	return runtimes.Info{
 		Name: "compose", Title: "Docker Compose + Caddy", DataMove: true,
 		Notes: "Plain files on the server, one Compose project per app, one shared Caddy with automatic HTTPS. Redeploy with deploy.sh. Nothing to install or log in to.",
-		Needs: []string{"PAASOUT_GIT_TOKEN (private repos)", "PAASOUT_REGISTRY_USER / PAASOUT_REGISTRY_PASSWORD (private images)"},
+		Needs: []string{"PAASOUT_GIT_TOKEN (private repos: a GitHub token with Contents: Read)", "PAASOUT_REGISTRY_USER / PAASOUT_REGISTRY_PASSWORD (private images)"},
 	}
 }
 

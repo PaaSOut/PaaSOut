@@ -55,7 +55,7 @@ func (Runtime) Info() runtimes.Info {
 		Notes: "Hands the app to Dokploy through its API: one project, an application per service and worker, Dokploy databases, schedules. Installs Dokploy (Docker Swarm + Traefik; admin login and API key kept in " + Dir + ") if the server doesn't have it. Manage it afterwards in Dokploy's dashboard on port 3000.",
 		Needs: []string{"DOKPLOY_API_KEY (optional on a fresh install: PaaSOut creates the admin and a key)", "DOKPLOY_URL (optional, default http://127.0.0.1:3000 as seen from the server)",
 			"DOKPLOY_ADMIN_EMAIL (optional: the admin login PaaSOut creates on install)",
-			"PAASOUT_GIT_TOKEN (private GitHub repos: PaaSOut adds a read-only deploy key)", "PAASOUT_REGISTRY_USER / PAASOUT_REGISTRY_PASSWORD (private images)"},
+			"PAASOUT_GIT_TOKEN (private GitHub repos: PaaSOut adds a read-only deploy key, so the token needs Administration: Read and write)", "PAASOUT_REGISTRY_USER / PAASOUT_REGISTRY_PASSWORD (private images)"},
 	}
 }
 

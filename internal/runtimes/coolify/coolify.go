@@ -53,7 +53,7 @@ func (Runtime) Info() runtimes.Info {
 		Notes: "Hands the app to Coolify v4 through its API: one project, an application per service and worker, Coolify databases, scheduled tasks. Installs Coolify (with an admin login and API token PaaSOut keeps in " + Dir + ") if the server doesn't have it. Manage it afterwards in Coolify's dashboard on port 8000.",
 		Needs: []string{"COOLIFY_API_TOKEN (optional: PaaSOut creates one when it can)", "COOLIFY_URL (optional, default http://127.0.0.1:8000 as seen from the server)",
 			"COOLIFY_ROOT_EMAIL (optional: the admin login PaaSOut creates on install)", "COOLIFY_SERVER_UUID (optional: which Coolify server to deploy to; default its localhost)",
-			"PAASOUT_GIT_TOKEN (private repos: a deploy key is added on GitHub, HTTPS credentials elsewhere)", "PAASOUT_REGISTRY_USER / PAASOUT_REGISTRY_PASSWORD (private images)"},
+			"PAASOUT_GIT_TOKEN (private repos: on GitHub PaaSOut adds a read-only deploy key, so the token needs Administration: Read and write; HTTPS credentials elsewhere)", "PAASOUT_REGISTRY_USER / PAASOUT_REGISTRY_PASSWORD (private images)"},
 	}
 }
 

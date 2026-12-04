@@ -106,7 +106,9 @@ Secret values are never in a spec, so you put them in an env file: one `KEY=VALU
 
 Save it as `acme-shop.env`. `paasout export do:acme-shop` writes `secrets.env.example` with every
 key the app needs. With `--databases move`, the env file holds the old database's connection,
-which the data copy reads. A private repo also needs `PAASOUT_GIT_TOKEN`
+which the data copy reads. A private repo also needs `PAASOUT_GIT_TOKEN`: a GitHub
+fine-grained token for the repo with Contents: Read for compose, dokku and kamal, or with
+Administration: Read and write for coolify and dokploy, which add a deploy key to the repo
 (`paasout docs deploy-on-push`). Values never leave your machine except to go to the server
 (`paasout docs secrets`).
 

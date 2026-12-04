@@ -63,17 +63,23 @@ Put a GitHub token in the env file as `PAASOUT_GIT_TOKEN`:
 
     PAASOUT_GIT_TOKEN=...
 
-- **compose, dokku, kamal**: the token needs read access to the repo (a fine-grained token with
-  Contents: read). It's kept on the server only in the app's `paasout.env` (mode 0600), and
-  handed to git as an HTTP header through git's environment, for github.com only: never on a
-  command line and never in git config. Every deploy, and the compose branch check, use it.
+- **compose, dokku, kamal**: the token needs read access to the repo (a fine-grained token for
+  the repo with Contents: Read). It's kept on the server only in the app's `paasout.env` (mode
+  0600), and handed to git as an HTTP header through git's environment, for github.com only:
+  never on a command line and never in git config. Every deploy, and the compose branch check,
+  use it.
 - **coolify**: on GitHub, PaaSOut makes a deploy key on the server, stores its private half in
   Coolify and adds the public half to the repo, read-only. That needs a token with admin rights
-  on the repo (fine-grained: Administration read/write). On other git hosts (GitLab, Bitbucket),
-  the token is given to Coolify as HTTPS credentials.
+  on the repo: a fine-grained token for the repo with Administration: Read and write (and
+  Contents: Read). On other git hosts (GitLab, Bitbucket), the token is given to Coolify as HTTPS
+  credentials.
 - **dokploy**: private GitHub repos get a deploy key the same way (stored with `/sshKey.create`),
-  so the token needs admin rights on the repo. A token in the clone URL would show in Dokploy's
+  so the token needs the same admin rights. A token in the clone URL would show in Dokploy's
   deploy logs, so PaaSOut doesn't put it there.
+
+On coolify and dokploy, apply asks GitHub whether the token can manage the repo's deploy keys
+before it creates or changes anything (a new server included). If it can't, apply stops with
+`GIT_TOKEN_ACCESS` and names the token to make; a new token makes a new plan, so plan again.
 
 Without a token, a private repo fails to fetch, and the plan's gotcha says so.
 

@@ -5,7 +5,8 @@
 # --keep is given.
 #
 #   export DIGITALOCEAN_TOKEN=...        # droplet + ssh_key scopes
-#   echo "PAASOUT_GIT_TOKEN=ghp_..." > golden.env   # read access to the repo, while it's private
+#   echo "PAASOUT_GIT_TOKEN=github_pat_..." > golden.env   # while the repo is private: Coolify adds a
+#     deploy key, so a fine-grained token with Administration: Read and write (and Contents: Read)
 #   test/golden/do-to-coolify.sh --i-understand-this-costs-money [--keep] [--env-file golden.env]
 set -euo pipefail
 cd "$(dirname "$0")/../.."

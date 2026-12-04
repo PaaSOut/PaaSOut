@@ -38,7 +38,7 @@ app's variables. They're never given to the app.
 
 | Setting | What it's for |
 |---|---|
-| `PAASOUT_GIT_TOKEN` | A private repo (`paasout docs deploy-on-push`) |
+| `PAASOUT_GIT_TOKEN` | A private repo: a GitHub token with Contents: Read (compose, dokku, kamal) or Administration: Read and write (coolify, dokploy: they add a deploy key). `paasout docs deploy-on-push` |
 | `PAASOUT_REGISTRY_USER`, `PAASOUT_REGISTRY_PASSWORD` | Private container images |
 | `PAASOUT_BACKUP_S3_BUCKET`, `_ENDPOINT`, `_ACCESS_KEY`, `_SECRET_KEY`, `_PREFIX` | Backups copied to a bucket (`paasout docs backups`) |
 | `COOLIFY_API_TOKEN`, `COOLIFY_URL`, `COOLIFY_ROOT_EMAIL`, `COOLIFY_SERVER_UUID` | Coolify (`paasout docs runtimes`) |

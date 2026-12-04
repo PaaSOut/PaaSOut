@@ -444,7 +444,7 @@
       "title": "Docker Compose + Caddy",
       "notes": "Plain files on the server, one Compose project per app, one shared Caddy with automatic HTTPS. Redeploy with deploy.sh. Nothing to install or log in to.",
       "needs": [
-        "PAASOUT_GIT_TOKEN (private repos)",
+        "PAASOUT_GIT_TOKEN (private repos: a GitHub token with Contents: Read)",
         "PAASOUT_REGISTRY_USER / PAASOUT_REGISTRY_PASSWORD (private images)"
       ],
       "data_move": true
@@ -458,7 +458,7 @@
         "COOLIFY_URL (optional, default http://127.0.0.1:8000 as seen from the server)",
         "COOLIFY_ROOT_EMAIL (optional: the admin login PaaSOut creates on install)",
         "COOLIFY_SERVER_UUID (optional: which Coolify server to deploy to; default its localhost)",
-        "PAASOUT_GIT_TOKEN (private repos: a deploy key is added on GitHub, HTTPS credentials elsewhere)",
+        "PAASOUT_GIT_TOKEN (private repos: on GitHub PaaSOut adds a read-only deploy key, so the token needs Administration: Read and write; HTTPS credentials elsewhere)",
         "PAASOUT_REGISTRY_USER / PAASOUT_REGISTRY_PASSWORD (private images)"
       ],
       "data_move": true
@@ -468,7 +468,7 @@
       "title": "Dokku",
       "notes": "Hands the app to Dokku (installed if missing, v0.38.34): one Dokku app with a process type per component, dev databases through the official plugins, Let's Encrypt with DOKKU_LETSENCRYPT_EMAIL. Redeploy with deploy.sh or `dokku ps:rebuild`.",
       "needs": [
-        "PAASOUT_GIT_TOKEN (private repos)",
+        "PAASOUT_GIT_TOKEN (private repos: a GitHub token with Contents: Read)",
         "DOKKU_LETSENCRYPT_EMAIL (HTTPS certificates)",
         "PAASOUT_REGISTRY_USER / PAASOUT_REGISTRY_PASSWORD (private images)"
       ],
@@ -482,7 +482,7 @@
         "DOKPLOY_API_KEY (optional on a fresh install: PaaSOut creates the admin and a key)",
         "DOKPLOY_URL (optional, default http://127.0.0.1:3000 as seen from the server)",
         "DOKPLOY_ADMIN_EMAIL (optional: the admin login PaaSOut creates on install)",
-        "PAASOUT_GIT_TOKEN (private GitHub repos: PaaSOut adds a read-only deploy key)",
+        "PAASOUT_GIT_TOKEN (private GitHub repos: PaaSOut adds a read-only deploy key, so the token needs Administration: Read and write)",
         "PAASOUT_REGISTRY_USER / PAASOUT_REGISTRY_PASSWORD (private images)"
       ],
       "data_move": true
@@ -492,7 +492,7 @@
       "title": "Kamal 2",
       "notes": "A standard Kamal 2 setup (config/deploy.yml, .kamal/secrets, hooks). Kamal runs on the server from its official image against the server itself, with a registry on 127.0.0.1: nothing to install locally. kamal-proxy gives automatic HTTPS. Redeploy with deploy.sh.",
       "needs": [
-        "PAASOUT_GIT_TOKEN (private repos)",
+        "PAASOUT_GIT_TOKEN (private repos: a GitHub token with Contents: Read)",
         "PAASOUT_REGISTRY_USER / PAASOUT_REGISTRY_PASSWORD (private base images)"
       ],
       "data_move": true
