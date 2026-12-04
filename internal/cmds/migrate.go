@@ -303,7 +303,11 @@ func init() {
 				text += " Preview: " + out.PreviewURL
 			}
 			if len(out.Domains) > 0 {
-				text += fmt.Sprintf("\nThe old app is untouched, and %s still point at it. When the preview looks right, run the cutover: it copies the latest data and lists the DNS records to change.", strings.Join(out.Domains, ", "))
+				verb := "points"
+				if len(out.Domains) > 1 {
+					verb = "point"
+				}
+				text += fmt.Sprintf("\nThe old app is untouched, and %s still %s at it. When the preview looks right, run the cutover: it copies the latest data and lists the DNS records to change.", strings.Join(out.Domains, ", "), verb)
 			}
 			for _, r := range out.Data {
 				text += "\n" + r.Text()
