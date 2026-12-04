@@ -15,14 +15,59 @@
       ],
       "size_help": "https://slugs.do-api.dev",
       "regions": [
-        "blr1",
-        "fra1",
-        "lon1",
-        "nyc1",
-        "sfo3",
-        "sgp1",
-        "syd1",
-        "tor1"
+        {
+          "region": "blr1",
+          "for": [
+            "in"
+          ]
+        },
+        {
+          "region": "fra1",
+          "for": [
+            "eu-central",
+            "eu-north"
+          ]
+        },
+        {
+          "region": "lon1",
+          "for": [
+            "eu-west",
+            "af"
+          ]
+        },
+        {
+          "region": "nyc1",
+          "for": [
+            "us-east",
+            "us-central",
+            "sa"
+          ]
+        },
+        {
+          "region": "sfo3",
+          "for": [
+            "us-west"
+          ]
+        },
+        {
+          "region": "sgp1",
+          "for": [
+            "ap-southeast",
+            "ap-northeast"
+          ]
+        },
+        {
+          "region": "syd1",
+          "for": [
+            "au"
+          ]
+        },
+        {
+          "region": "tor1",
+          "for": [
+            "ca"
+          ]
+        }
       ],
       "default_region": "nyc1"
     },
@@ -39,12 +84,49 @@
       ],
       "size_help": "https://www.hetzner.com/cloud#pricing",
       "regions": [
-        "ash",
-        "fsn1",
-        "hel1",
-        "hil",
-        "nbg1",
-        "sin"
+        {
+          "region": "ash",
+          "for": [
+            "us-east",
+            "us-central",
+            "ca",
+            "sa"
+          ]
+        },
+        {
+          "region": "fsn1",
+          "for": [
+            "eu-central"
+          ]
+        },
+        {
+          "region": "hel1",
+          "for": [
+            "eu-north"
+          ]
+        },
+        {
+          "region": "hil",
+          "for": [
+            "us-west"
+          ]
+        },
+        {
+          "region": "nbg1",
+          "for": [
+            "eu-west",
+            "af"
+          ]
+        },
+        {
+          "region": "sin",
+          "for": [
+            "in",
+            "ap-southeast",
+            "ap-northeast",
+            "au"
+          ]
+        }
       ],
       "default_region": "fsn1"
     },
@@ -60,17 +142,74 @@
       "ssh_user": "ubuntu",
       "size_help": "https://aws.amazon.com/lightsail/pricing/",
       "regions": [
-        "ap-northeast-1a",
-        "ap-south-1a",
-        "ap-southeast-1a",
-        "ap-southeast-2a",
-        "ca-central-1a",
-        "eu-central-1a",
-        "eu-north-1a",
-        "eu-west-2a",
-        "us-east-1a",
-        "us-east-2a",
-        "us-west-2a"
+        {
+          "region": "ap-northeast-1a",
+          "for": [
+            "ap-northeast"
+          ]
+        },
+        {
+          "region": "ap-south-1a",
+          "for": [
+            "in"
+          ]
+        },
+        {
+          "region": "ap-southeast-1a",
+          "for": [
+            "ap-southeast"
+          ]
+        },
+        {
+          "region": "ap-southeast-2a",
+          "for": [
+            "au"
+          ]
+        },
+        {
+          "region": "ca-central-1a",
+          "for": [
+            "ca"
+          ]
+        },
+        {
+          "region": "eu-central-1a",
+          "for": [
+            "eu-central"
+          ]
+        },
+        {
+          "region": "eu-north-1a",
+          "for": [
+            "eu-north"
+          ]
+        },
+        {
+          "region": "eu-west-2a",
+          "for": [
+            "eu-west",
+            "af"
+          ]
+        },
+        {
+          "region": "us-east-1a",
+          "for": [
+            "us-east",
+            "sa"
+          ]
+        },
+        {
+          "region": "us-east-2a",
+          "for": [
+            "us-central"
+          ]
+        },
+        {
+          "region": "us-west-2a",
+          "for": [
+            "us-west"
+          ]
+        }
       ],
       "default_region": "us-east-1a"
     },
@@ -87,18 +226,79 @@
       ],
       "size_help": "https://www.linode.com/pricing/#compute-shared",
       "regions": [
-        "ap-northeast",
-        "ap-south",
-        "ap-southeast",
-        "ap-west",
-        "br-gru",
-        "ca-central",
-        "eu-central",
-        "eu-west",
-        "se-sto",
-        "us-central",
-        "us-east",
-        "us-west"
+        {
+          "region": "ap-northeast",
+          "for": [
+            "ap-northeast"
+          ]
+        },
+        {
+          "region": "ap-south",
+          "for": [
+            "ap-southeast"
+          ]
+        },
+        {
+          "region": "ap-southeast",
+          "for": [
+            "au"
+          ]
+        },
+        {
+          "region": "ap-west",
+          "for": [
+            "in"
+          ]
+        },
+        {
+          "region": "br-gru",
+          "for": [
+            "sa"
+          ]
+        },
+        {
+          "region": "ca-central",
+          "for": [
+            "ca"
+          ]
+        },
+        {
+          "region": "eu-central",
+          "for": [
+            "eu-central"
+          ]
+        },
+        {
+          "region": "eu-west",
+          "for": [
+            "eu-west",
+            "af"
+          ]
+        },
+        {
+          "region": "se-sto",
+          "for": [
+            "eu-north"
+          ]
+        },
+        {
+          "region": "us-central",
+          "for": [
+            "us-central"
+          ]
+        },
+        {
+          "region": "us-east",
+          "for": [
+            "us-east"
+          ]
+        },
+        {
+          "region": "us-west",
+          "for": [
+            "us-west"
+          ]
+        }
       ],
       "default_region": "us-east"
     },
@@ -117,8 +317,29 @@
       ],
       "size_help": "https://www.scaleway.com/en/pricing/virtual-instances/",
       "regions": [
-        "fr-par-1",
-        "nl-ams-1"
+        {
+          "region": "fr-par-1",
+          "for": [
+            "us-east",
+            "us-central",
+            "us-west",
+            "ca",
+            "sa",
+            "eu-west",
+            "in",
+            "ap-southeast",
+            "ap-northeast",
+            "au",
+            "af"
+          ]
+        },
+        {
+          "region": "nl-ams-1",
+          "for": [
+            "eu-central",
+            "eu-north"
+          ]
+        }
       ],
       "default_region": "fr-par-1"
     },
@@ -135,19 +356,84 @@
       ],
       "size_help": "https://www.vultr.com/pricing/#cloud-compute",
       "regions": [
-        "bom",
-        "ewr",
-        "fra",
-        "jnb",
-        "lax",
-        "lhr",
-        "nrt",
-        "ord",
-        "sao",
-        "sgp",
-        "sto",
-        "syd",
-        "yto"
+        {
+          "region": "bom",
+          "for": [
+            "in"
+          ]
+        },
+        {
+          "region": "ewr",
+          "for": [
+            "us-east"
+          ]
+        },
+        {
+          "region": "fra",
+          "for": [
+            "eu-central"
+          ]
+        },
+        {
+          "region": "jnb",
+          "for": [
+            "af"
+          ]
+        },
+        {
+          "region": "lax",
+          "for": [
+            "us-west"
+          ]
+        },
+        {
+          "region": "lhr",
+          "for": [
+            "eu-west"
+          ]
+        },
+        {
+          "region": "nrt",
+          "for": [
+            "ap-northeast"
+          ]
+        },
+        {
+          "region": "ord",
+          "for": [
+            "us-central"
+          ]
+        },
+        {
+          "region": "sao",
+          "for": [
+            "sa"
+          ]
+        },
+        {
+          "region": "sgp",
+          "for": [
+            "ap-southeast"
+          ]
+        },
+        {
+          "region": "sto",
+          "for": [
+            "eu-north"
+          ]
+        },
+        {
+          "region": "syd",
+          "for": [
+            "au"
+          ]
+        },
+        {
+          "region": "yto",
+          "for": [
+            "ca"
+          ]
+        }
       ],
       "default_region": "ewr"
     }

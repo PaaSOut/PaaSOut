@@ -41,10 +41,17 @@ type Info struct {
 	// SizeHelp points to the list of size slugs.
 	SizeHelp string `json:"size_help,omitempty"`
 	// Regions are the regions PaaSOut picks from when --region isn't given (the nearest to
-	// where the app runs now), and DefaultRegion the one used with nothing to go by. All()
-	// fills both from RegionFor.
-	Regions       []string `json:"regions,omitempty"`
-	DefaultRegion string   `json:"default_region,omitempty"`
+	// where the app runs now), each with the areas whose apps land there, and DefaultRegion the
+	// one used with nothing to go by. All() fills both from RegionFor.
+	Regions       []RegionChoice `json:"regions,omitempty"`
+	DefaultRegion string         `json:"default_region,omitempty"`
+}
+
+// RegionChoice is a region PaaSOut picks, and the areas whose apps it picks it for (the
+// nearest the provider has).
+type RegionChoice struct {
+	Region string `json:"region"`
+	For    []Area `json:"for"`
 }
 
 // Size is a server size, normalised across providers.
@@ -140,14 +147,23 @@ func All() []Info {
 	for _, p := range registry {
 		info := p.Info()
 		info.DefaultRegion = p.RegionFor(Unknown)
-		seen := map[string]bool{}
+		at := map[string]int{}
 		for _, a := range Areas {
-			if r := p.RegionFor(a); r != "" && !seen[r] {
-				seen[r] = true
-				info.Regions = append(info.Regions, r)
+			r := p.RegionFor(a)
+			if r == "" {
+				continue
+			}
+			i, ok := at[r]
+			if !ok {
+				i = len(info.Regions)
+				at[r] = i
+				info.Regions = append(info.Regions, RegionChoice{Region: r})
+			}
+			if a != Unknown {
+				info.Regions[i].For = append(info.Regions[i].For, a)
 			}
 		}
-		sort.Strings(info.Regions)
+		sort.Slice(info.Regions, func(i, j int) bool { return info.Regions[i].Region < info.Regions[j].Region })
 		out = append(out, info)
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].Name < out[j].Name })
