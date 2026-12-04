@@ -1,17 +1,7 @@
 #!/bin/sh
-# PaaSOut installer
-#
-#   curl -fsSL https://PaaSOut.com/install.sh | sh
-#
-# What it does, in order:
-#   1. Checks your OS and CPU: Linux or macOS, on amd64 or arm64.
-#   2. Asks GitHub's public API which release is the latest.
-#   3. Downloads that release and its checksums from github.com into a temporary folder.
-#   4. Verifies the download's SHA-256 checksum, and stops if it doesn't match.
-#   5. Installs the paasout binary to /usr/local/bin, or ~/.local/bin if that isn't writable.
-# It never uses sudo, and it only talks to api.github.com and github.com.
-#
-# Options: PAASOUT_VERSION=v0.1.0 installs that version instead of the latest.
+# PaaSOut installer: curl -fsSL https://PaaSOut.com/install.sh | sh
+# Downloads the latest release from GitHub, checks its SHA-256 checksum, and installs one
+# binary to /usr/local/bin (or ~/.local/bin). No sudo. PAASOUT_VERSION=v0.1.0 pins a version.
 set -eu
 REPO=${PAASOUT_REPO:-hillelcoren/paasout}
 

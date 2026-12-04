@@ -229,15 +229,15 @@ def cli_steps():
 # fails if the script's length or any line changes (every line is covered below, the comments
 # included), so the modal's words can never describe an old script. When install.sh changes:
 # update the modal's steps and "never does" list in Landing-Page.dc.html, then the hashes here.
-INSTALL_SH_LINES = 66
+INSTALL_SH_LINES = 56
 INSTALL_SH_RANGES = [  # (first line, last line, first 16 hex of sha256 of those lines joined by "\n")
-    (1, 14, "6c5e84af6963850d"),  # header comment (not shown as a step)
-    (15, 30, "5e7078d94dba45ff"),  # set -eu, repo; 1. check OS and CPU
-    (31, 39, "e0e6ea91e8550b7b"),  # 2. ask GitHub for the latest release
-    (40, 48, "6b1bd7e8c99f6a60"),  # 3. download the release and checksums
-    (49, 53, "e27e99a48d0cd3e4"),  # 4. verify the SHA-256 checksum
-    (54, 62, "088a9d7107a50761"),  # 5. install the binary
-    (63, 66, "6884218ae89f30a1"),  # 6. say where, PATH tip, run paasout version
+    (1, 4, "4edc11da8b365227"),  # header comment (not shown as a step)
+    (5, 20, "5e7078d94dba45ff"),  # set -eu, repo; 1. check OS and CPU
+    (21, 29, "e0e6ea91e8550b7b"),  # 2. ask GitHub for the latest release
+    (30, 38, "6b1bd7e8c99f6a60"),  # 3. download the release and checksums
+    (39, 43, "e27e99a48d0cd3e4"),  # 4. verify the SHA-256 checksum
+    (44, 52, "088a9d7107a50761"),  # 5. install the binary
+    (53, 56, "6884218ae89f30a1"),  # 6. say where, PATH tip, run paasout version
 ]
 INSTALL_PRE = re.compile(r'<pre([^>]*?) data-install-lines="(\d+)-(\d+)"([^>]*)></pre>')
 
