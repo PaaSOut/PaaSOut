@@ -88,6 +88,18 @@ def pct(saving, current):
     return int(saving / current * 100 + 0.5) if current > 0 else 0  # Math.round, as the calculator
 
 
+AFFILIATES = {k: v for k, v in json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "affiliates.json"), encoding="utf-8")).items() if not k.startswith("_")}
+
+
+def site_link(item):
+    """A provider's own site; its affiliate link (site/affiliates.json) when there is one, labelled."""
+    aff = AFFILIATES.get(item.get("anchor") or "", {}).get("url")
+    label = esc(re.sub(r"^https://(www\.)?", "", item["site"]).rstrip("/"))
+    if aff:  # the referral link goes to the provider's home page, so name just the domain
+        return '<a href="%s" rel="sponsored nofollow noopener noreferrer">%s</a> (affiliate link)' % (esc(aff), label.split("/")[0])
+    return ext(item["site"], label)
+
+
 def ext(url, text):
     """A link to a site that isn't ours (see site/README.md, Outbound links)."""
     return '<a href="%s" rel="nofollow noopener noreferrer">%s</a>' % (esc(url), text)
@@ -654,7 +666,7 @@ def platforms_page(d):
                             for p in prices["providers"])
             body.append('<h3 id="%s-guides">Step-by-step guides from %s</h3><ul class="guides">%s</ul>' % (a, esc(item["name"]), links))
         if item.get("site"):
-            body.append('<p class="vendor">%s\'s own site: %s</p>' % (esc(item["name"]), ext(item["site"], esc(re.sub(r"^https://(www\.)?", "", item["site"]).rstrip("/")))))
+            body.append('<p class="vendor">%s\'s own site: %s</p>' % (esc(item["name"]), site_link(item)))
         body.append("</section>")
 
     body.append(related(d, "paas-platforms"))
@@ -845,7 +857,7 @@ def providers_page(d):
         links = "".join('<li><a href="%s">%s to %s</a></li>' % (guide_path(d, p["id"], pid), esc(p["name"]), esc(provider_label(d, pid))) for p in prices["platforms"])
         body.append('<h3 id="%s-guides">Guides that land on %s</h3><ul class="guides">%s</ul>' % (a, esc(provider_label(d, pid)), links))
         if item.get("site"):
-            body.append('<p class="vendor">%s\'s own site: %s</p>' % (esc(item["name"]), ext(item["site"], esc(re.sub(r"^https://(www\.)?", "", item["site"]).rstrip("/")))))
+            body.append('<p class="vendor">%s\'s own site: %s</p>' % (esc(item["name"]), site_link(item)))
         body.append("</section>")
     body.append(related(d, "vps-providers"))
     two = server_range(d, 2048)

@@ -686,9 +686,9 @@ a.wk-t:focus-visible{outline-offset:-3px}
     <div style="display:grid;gap:8px;align-content:start">
       <div style="font-weight:700">Server providers</div>
       <div style="display:flex;flex-wrap:wrap;gap:6px 14px">
-        <sc-for list="{{ providerLinks }}" as="l" hint-placeholder-count="6"><a href="{{ l.url }}" target="_blank" rel="nofollow noopener">{{ l.name }}</a></sc-for>
+        <sc-for list="{{ providerLinks }}" as="l" hint-placeholder-count="6"><a href="{{ l.url }}" target="_blank" rel="{{ l.rel }}">{{ l.name }}</a></sc-for>
       </div>
-      <p style="margin:0;font-size:13px;color:var(--mut)">None of these are affiliate links. If that ever changes, they'll be labelled, and they won't change our recommendation.</p>
+      <p style="margin:0;font-size:13px;color:var(--mut)">Links marked "affiliate" earn PaaSOut a referral fee if you sign up through them. They never change our recommendation: the calculator starts on Hetzner, the cheapest, which pays us nothing.</p>
     </div>
   </div>
   <p style="max-width:1200px;margin:clamp(28px,4vw,40px) auto 0;padding-top:18px;border-top:1px solid var(--line);font-size:13px;line-height:1.5;color:var(--mut);text-wrap:pretty">Product names and logos are trademarks of their owners. PaaSOut is an independent open-source project, not affiliated with or endorsed by them.</p>
@@ -1198,7 +1198,7 @@ class Component extends DCLogic {
     return Object.assign(v, {
       platforms: p.platforms.map(x => { const a = x.id === c.plat.id; return { short: x.short, pressed: a, select: () => this.setState({ from: x.id }), bg: a ? 'var(--acc)' : 'transparent', fg: a ? 'var(--on-acc)' : 'var(--band-ink)', border: a ? 'var(--acc)' : 'var(--band-line)' }; }),
       providerOptions: p.providers.map(x => ({ id: x.id, name: x.name })),
-      providerLinks: p.providers.filter(x => x.url).map(x => ({ name: x.name, url: x.url })),
+      providerLinks: p.providers.filter(x => x.url).map(x => ({ name: x.affiliate_url ? x.name + ' (affiliate)' : x.name, url: x.affiliate_url || x.url, rel: x.affiliate_url ? 'sponsored nofollow noopener' : 'nofollow noopener' })),
       sizeOptions: c.plat.sizes.map(x => ({ value: x.ram_mb, label: gbl(x.ram_mb) })),
       billOnly: c.billOnly, showModeToggle: !c.billOnly, isServices: svc, isBill: !svc,
       svcBg: svc ? on : 'transparent', svcFg: svc ? onFg : on, billBg: svc ? 'transparent' : on, billFg: svc ? on : onFg,

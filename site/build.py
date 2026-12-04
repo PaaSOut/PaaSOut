@@ -282,6 +282,8 @@ def install_script(page):
 # Every link to another site opens in a new tab, keeping its own rel values (nofollow, me, sponsored)
 # and adding noopener. Links to PaaSOut.com itself, and in-page or relative links, stay in the tab.
 A_TAG = re.compile(r"<a\b[^>]*>", re.I)
+AFFILIATES = {k: v for k, v in json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "affiliates.json"), encoding="utf-8")).items() if not k.startswith("_")}
+AFFILIATE_URLS = {v["url"] for v in AFFILIATES.values()}
 EXTERNAL = re.compile(r'\shref="https?://(?!(?:www\.)?paasout\.com(?:[/?#"]|$))[^"]*"', re.I)
 
 
@@ -293,6 +295,13 @@ def external_new_tab(text):
         if not re.search(r'\starget=', tag, re.I):
             tag = tag[:-1] + ' target="_blank">'
         rel = re.search(r'\srel="([^"]*)"', tag, re.I)
+        href = re.search(r'\shref="([^"]*)"', tag, re.I).group(1)
+        if href in AFFILIATE_URLS:
+            if rel is None:
+                tag = tag[:-1] + ' rel="sponsored">'
+            elif "sponsored" not in rel.group(1).split():
+                tag = tag[:rel.start(1)] + "sponsored " + rel.group(1) + tag[rel.end(1):]
+            rel = re.search(r'\srel="([^"]*)"', tag, re.I)
         if rel is None:
             tag = tag[:-1] + ' rel="noopener">'
         elif "noopener" not in rel.group(1).split():
@@ -351,8 +360,14 @@ def main():
     head = ('<meta name="author" content="Hillel Coren">\n<script type="application/ld+json">%s</script>\n'
             % json.dumps(ld, separators=(",", ":")).replace("</", "<\\/"))
     write("index.html", hoist(landing).replace("</head>", head + "</head>", 1))
-    for f in ["support.js", "prices.json", "llms.txt", "icon.svg", "og.png"]:
+    for f in ["support.js", "llms.txt", "icon.svg", "og.png"]:
         shutil.copy(os.path.join(SITE, f), os.path.join(DIST, f))
+    served = json.loads(read("prices.json"))
+    for prov in served["providers"]:
+        if prov["id"] in AFFILIATES:
+            prov["affiliate_url"] = AFFILIATES[prov["id"]]["url"]
+    with open(os.path.join(DIST, "prices.json"), "w", encoding="utf-8") as fh:
+        json.dump(served, fh, separators=(",", ":"))
     shutil.copytree(os.path.join(SITE, "brand"), os.path.join(DIST, "brand"))
     shutil.copy(os.path.join(SITE, "..", "install.sh"), os.path.join(DIST, "install.sh"))  # curl -fsSL PaaSOut.com/install.sh | sh
 

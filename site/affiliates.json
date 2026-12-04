@@ -1,0 +1,11 @@
+{
+  "_about": "Affiliate and referral links, by provider id. The site uses them only for 'go to this provider' links (never for links citing a source), labels each one as an affiliate link, and marks it rel=\"sponsored\". They never change a recommendation: the calculator starts on Hetzner (the cheapest, and not an affiliate) whatever is listed here. When you add one, the footer says which links are affiliate links.",
+  "vultr": {
+    "url": "https://www.vultr.com/?ref=9940204",
+    "since": "2026-12-04"
+  },
+  "digitalocean": {
+    "url": "https://m.do.co/c/f8ea571e38c6",
+    "since": "2026-12-04"
+  }
+}
