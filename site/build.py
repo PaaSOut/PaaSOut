@@ -283,11 +283,41 @@ def install_script(page):
 # and adding noopener. Links to PaaSOut.com itself, and in-page or relative links, stay in the tab.
 A_TAG = re.compile(r"<a\b[^>]*>", re.I)
 AFFILIATES = {k: v for k, v in json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "affiliates.json"), encoding="utf-8")).items() if not k.startswith("_")}
-AFFILIATE_URLS = {v["url"] for v in AFFILIATES.values()}
+
+
+def affiliate_of(href):
+    """The affiliates.json entry whose site href points at, or None (machine APIs excepted)."""
+    m = re.match(r"https?://([^/?#]+)", href, re.I)
+    if not m:
+        return None
+    host = m.group(1).lower()
+    for a in AFFILIATES.values():
+        if host in a.get("except_hosts", []):
+            continue
+        if any(host == d or host.endswith("." + d) for d in a["domains"]):
+            return a
+    return None
+
+
+def with_affiliate(href, a):
+    """href with the programme's code added (once), before any #fragment."""
+    if a["param"] in href:
+        return href
+    base, hashpart = (href.split("#", 1) + [""])[:2]
+    base += ("&" if "?" in base else "?") + a["param"]
+    return base + ("#" + hashpart if hashpart else "")
+
+
+def affiliate_note(names):
+    return ('<p class="aff-note" style="margin:10px 0 0;font-size:12.5px;line-height:1.5;opacity:.85">Links to %s are '
+            'affiliate links: PaaSOut may earn a referral fee if you sign up through them. They never change a '
+            'recommendation.</p>' % " and ".join(names))
 EXTERNAL = re.compile(r'\shref="https?://(?!(?:www\.)?paasout\.com(?:[/?#"]|$))[^"]*"', re.I)
 
 
 def external_new_tab(text):
+    linked = []
+
     def fix(m):
         tag = m.group(0)
         if not EXTERNAL.search(tag):
@@ -296,7 +326,12 @@ def external_new_tab(text):
             tag = tag[:-1] + ' target="_blank">'
         rel = re.search(r'\srel="([^"]*)"', tag, re.I)
         href = re.search(r'\shref="([^"]*)"', tag, re.I).group(1)
-        if href in AFFILIATE_URLS:
+        aff = affiliate_of(href)
+        if aff:
+            tag = tag.replace('href="%s"' % href, 'href="%s"' % with_affiliate(href, aff), 1)
+            if aff["name"] not in linked:
+                linked.append(aff["name"])
+            rel = re.search(r'\srel="([^"]*)"', tag, re.I)  # positions moved with the longer href
             if rel is None:
                 tag = tag[:-1] + ' rel="sponsored">'
             elif "sponsored" not in rel.group(1).split():
@@ -307,7 +342,14 @@ def external_new_tab(text):
         elif "noopener" not in rel.group(1).split():
             tag = tag[:rel.start(1)] + (rel.group(1) + " noopener").strip() + tag[rel.end(1):]
         return tag
-    return A_TAG.sub(fix, text)
+    text = A_TAG.sub(fix, text)
+    # Disclose on every page that carries one, in its footer (the landing page says it in its own words).
+    if linked and "aff-note" not in text and 'Links marked "affiliate"' not in text:
+        i = text.rfind("</footer>")
+        if i < 0:
+            raise SystemExit("a page with affiliate links has no <footer> for the disclosure")
+        text = text[:i] + affiliate_note(sorted(linked)) + text[i:]
+    return text
 
 
 def external_new_tab_everywhere():
@@ -365,7 +407,7 @@ def main():
     served = json.loads(read("prices.json"))
     for prov in served["providers"]:
         if prov["id"] in AFFILIATES:
-            prov["affiliate_url"] = AFFILIATES[prov["id"]]["url"]
+            prov["affiliate_url"] = with_affiliate(prov["url"], AFFILIATES[prov["id"]])
     with open(os.path.join(DIST, "prices.json"), "w", encoding="utf-8") as fh:
         json.dump(served, fh, separators=(",", ":"))
     shutil.copytree(os.path.join(SITE, "brand"), os.path.join(DIST, "brand"))
@@ -388,8 +430,8 @@ def main():
     write("robots.txt", "User-agent: *\nAllow: /\nSitemap: %s/sitemap.xml\n" % ORIGIN)
     write("_headers", "/install.sh\n  Content-Type: text/plain; charset=utf-8\n  Cache-Control: public, max-age=300\n/prices.json\n  Cache-Control: public, max-age=3600\n/*.js\n  Cache-Control: public, max-age=86400\n/*\n  X-Content-Type-Options: nosniff\n  Referrer-Policy: strict-origin-when-cross-origin\n")
     write("_redirects", "/Landing-Page.dc.html / 301\n/Migration-Guide.dc.html /migrate/digitalocean-app-platform-to-hetzner/ 301\n")
+    external_new_tab_everywhere()  # first: it adds the affiliate disclosure, whose name the next pass styles
     bold_name_everywhere()
-    external_new_tab_everywhere()
     print("built %d pages into %s" % (len(urls), DIST))
 
 

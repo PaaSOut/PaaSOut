@@ -93,10 +93,9 @@ AFFILIATES = {k: v for k, v in json.load(open(os.path.join(os.path.dirname(os.pa
 
 def site_link(item):
     """A provider's own site; its affiliate link (site/affiliates.json) when there is one, labelled."""
-    aff = AFFILIATES.get(item.get("anchor") or "", {}).get("url")
     label = esc(re.sub(r"^https://(www\.)?", "", item["site"]).rstrip("/"))
-    if aff:  # the referral link goes to the provider's home page, so name just the domain
-        return '<a href="%s" rel="sponsored nofollow noopener noreferrer">%s</a> (affiliate link)' % (esc(aff), label.split("/")[0])
+    if (item.get("anchor") or "") in AFFILIATES:  # the build adds the code and rel="sponsored"
+        return ext(item["site"], label) + " (affiliate link)"
     return ext(item["site"], label)
 
 
