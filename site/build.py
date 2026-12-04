@@ -398,7 +398,7 @@ def main():
           "operatingSystem": "macOS, Linux, Windows", "license": "https://www.apache.org/licenses/LICENSE-2.0",
           "offers": {"@type": "Offer", "price": "0", "priceCurrency": "USD"},
           "author": {"@type": "Person", "name": "Hillel Coren", "url": "https://hillel.dev",
-                     "sameAs": ["https://github.com/hillelcoren", "https://x.com/hillelcoren", "https://hillel.dev"]}}
+                     "sameAs": ["https://github.com/hillelcoren", "https://x.com/hillelcoren", "https://bsky.app/profile/hillel.dev", "https://hillel.dev"]}}
     head = ('<meta name="author" content="Hillel Coren">\n<script type="application/ld+json">%s</script>\n'
             % json.dumps(ld, separators=(",", ":")).replace("</", "<\\/"))
     write("index.html", hoist(landing).replace("</head>", head + "</head>", 1))
