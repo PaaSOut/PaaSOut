@@ -237,7 +237,7 @@ def cli_steps():
 INSTALL_SH_LINES = 56
 INSTALL_SH_RANGES = [  # (first line, last line, first 16 hex of sha256 of those lines joined by "\n")
     (1, 4, "4edc11da8b365227"),  # header comment (shown above the steps)
-    (5, 20, "f651d7f444062be1"),  # set -eu, repo; 1. check OS and CPU
+    (5, 20, "723920025d4bca72"),  # set -eu, repo; 1. check OS and CPU
     (21, 29, "e0e6ea91e8550b7b"),  # 2. ask GitHub for the latest release
     (30, 38, "6b1bd7e8c99f6a60"),  # 3. download the release and checksums
     (39, 43, "e27e99a48d0cd3e4"),  # 4. verify the SHA-256 checksum

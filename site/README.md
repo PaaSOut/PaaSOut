@@ -129,7 +129,7 @@ The build stops with a list of what disagrees when:
 
 ## Outbound links
 
-- Links to sites that aren't ours (anything but PaaSOut.com and github.com/paasout/paasout)
+- Links to sites that aren't ours (anything but PaaSOut.com and github.com/PaaSOut/PaaSOut)
   use `rel="nofollow noopener noreferrer"`. The landing page's logo grid links to our own
   comparison pages (same tab); those pages link out to each vendor, nofollow.
 - An affiliate or paid link must use `rel="sponsored nofollow noopener"` and be labelled as one

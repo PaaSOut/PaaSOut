@@ -22,7 +22,7 @@ import hashlib, html, json, os, re
 
 SITE = os.path.dirname(os.path.abspath(__file__))
 TOPICS_DIR = os.path.join(SITE, "..", "internal", "docs", "topics")
-REPO = "https://github.com/paasout/paasout"
+REPO = "https://github.com/PaaSOut/PaaSOut"
 
 # Sidebar order. "commands" is the generated reference; topics not listed here go under Reference.
 GROUPS = [

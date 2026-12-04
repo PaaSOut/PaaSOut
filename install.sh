@@ -3,7 +3,7 @@
 # Downloads the latest release from GitHub, checks its SHA-256 checksum, and installs one
 # binary to /usr/local/bin (or ~/.local/bin). No sudo. PAASOUT_VERSION=v0.1.0 pins a version.
 set -eu
-REPO=${PAASOUT_REPO:-paasout/paasout}
+REPO=${PAASOUT_REPO:-PaaSOut/PaaSOut}
 
 # 1. Check your OS and CPU.
 os=$(uname -s | tr '[:upper:]' '[:lower:]')

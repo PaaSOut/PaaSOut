@@ -27,7 +27,7 @@ changelog:
 release:
   draft: true # review the notes, then publish
 # Homebrew: brew install paasout/tap/paasout. A cask (GoReleaser v2 deprecated formulas,
-# "brews"). The tap repo (github.com/paasout/homebrew-tap) must exist;
+# "brews"). The tap repo (github.com/PaaSOut/homebrew-tap) must exist;
 # HOMEBREW_TAP_GITHUB_TOKEN is a token with write access to it. The tap moves to a paasout org
 # later: change the owner here and in the README then.
 homebrew_casks:

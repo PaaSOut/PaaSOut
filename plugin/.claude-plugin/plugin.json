@@ -7,7 +7,7 @@
     "url": "https://PaaSOut.com"
   },
   "homepage": "https://paasout.com/docs",
-  "repository": "https://github.com/paasout/paasout",
+  "repository": "https://github.com/PaaSOut/PaaSOut",
   "license": "Apache-2.0",
   "keywords": ["paas", "migration", "heroku", "app-platform", "render", "railway", "fly", "vercel", "netlify", "coolify", "dokploy", "kamal", "dokku", "vps"]
 }
