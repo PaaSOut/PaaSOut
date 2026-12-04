@@ -200,8 +200,25 @@ func checkRepoAccess(in Input) []Finding {
 	}
 	return []Finding{{Severity: Warning,
 		Detail: "The server clones " + join(repos) + " to build the app. The PaaS had access through its GitHub app; the server doesn't yet.",
-		Fix:    "For a private repo, put a read-only token in your --env-file as PAASOUT_GIT_TOKEN (a GitHub fine-grained token with Contents: read). It's used only while fetching and never left on disk.",
+		Fix:    repoAccessFix(in.Runtime),
 	}}
+}
+
+// repoAccessFix says which PAASOUT_GIT_TOKEN a private repo needs on a runtime, and where the
+// token ends up (paasout docs deploy-on-push, "Private repositories", is the long version).
+func repoAccessFix(runtime string) string {
+	const contents = "a GitHub fine-grained token for the repo with Contents: Read"
+	const admin = "a GitHub fine-grained token for the repo with Administration: Read and write (and Contents: Read)"
+	const check = " Apply checks the token can do that before it creates or changes anything."
+	switch runtime {
+	case "compose", "dokku", "kamal":
+		return "For a private repo, put a read-only token in your --env-file as PAASOUT_GIT_TOKEN: " + contents + ". It's kept on the server in the app's paasout.env (mode 0600) and handed to git in an HTTP header for github.com only, never on a command line or in git config."
+	case "coolify":
+		return "For a private repo, put a token in your --env-file as PAASOUT_GIT_TOKEN. On GitHub, PaaSOut makes a deploy key on the server, gives it to Coolify and adds it to the repo read-only, which needs admin rights on the repo: " + admin + "." + check + " On GitLab or Bitbucket, the token is given to Coolify as HTTPS credentials."
+	case "dokploy":
+		return "For a private GitHub repo, put a token in your --env-file as PAASOUT_GIT_TOKEN. PaaSOut makes a deploy key on the server, gives it to Dokploy and adds it to the repo read-only, which needs admin rights on the repo: " + admin + "." + check
+	}
+	return "For a private repo, put a GitHub token in your --env-file as PAASOUT_GIT_TOKEN. compose (the default), dokku and kamal need only Contents: Read, and keep the token on the server in the app's paasout.env (mode 0600). coolify and dokploy add a read-only deploy key to the repo instead, so their token needs Administration: Read and write (and Contents: Read). `paasout docs deploy-on-push` has the details."
 }
 
 func checkBuildpack(in Input) []Finding {

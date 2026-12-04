@@ -8,7 +8,7 @@ Secrets to supply (3): DATABASE_URL, SESSION_SECRET, STRIPE_KEY
 Gotchas: 0 blockers, 3 warnings, 5 handled for you.
   [warning] Managed database variables come from you: These ${...} variables point at a managed database that stays where it is: db.DATABASE_URL. The new server can't compute them. Fix: Set DATABASE_URL in your --env-file with the cluster's connection values (from its Connection Details).
   [warning] Managed database: Database "db" (postgres, cluster "acme-db") is a managed cluster outside the app. By default it stays where it is and the new server connects to it. Fix: Either keep it: add the server to its trusted sources (or the same VPC) and put its connection values in --env-file; or plan with --databases move to recreate it on the server and copy the data.
-  [warning] The server needs access to the repository: The server clones acme/shop to build the app. The PaaS had access through its GitHub app; the server doesn't yet. Fix: For a private repo, put a read-only token in your --env-file as PAASOUT_GIT_TOKEN (a GitHub fine-grained token with Contents: read). It's used only while fetching and never left on disk.
+  [warning] The server needs access to the repository: The server clones acme/shop to build the app. The PaaS had access through its GitHub app; the server doesn't yet. Fix: For a private repo, put a GitHub token in your --env-file as PAASOUT_GIT_TOKEN. compose (the default), dokku and kamal need only Contents: Read, and keep the token on the server in the app's paasout.env (mode 0600). coolify and dokploy add a read-only deploy key to the repo instead, so their token needs Administration: Read and write (and Contents: Read). `paasout docs deploy-on-push` has the details.
 Nothing changed: analyze only reads.
 
 Next:

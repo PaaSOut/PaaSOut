@@ -95,6 +95,44 @@ func TestCoolifyHandlesDeployOnPush(t *testing.T) {
 	}
 }
 
+func TestRepoAccessPerRuntime(t *testing.T) {
+	app := fixture(t, "node-buildpack.yaml")
+	find := func(runtime string) Finding {
+		t.Helper()
+		for _, f := range Check(Input{App: app, Runtime: runtime}) {
+			if f.Rule == "private-repo-access" {
+				return f
+			}
+		}
+		t.Fatalf("no private-repo-access finding for %q", runtime)
+		return Finding{}
+	}
+	for _, rt := range []string{"compose", "dokku", "kamal"} {
+		f := find(rt)
+		if !strings.Contains(f.Fix, "Contents: Read") || strings.Contains(f.Fix, "Administration") ||
+			!strings.Contains(f.Fix, "paasout.env") || strings.Contains(f.Fix, "never left on disk") {
+			t.Errorf("%s: %s", rt, f.Fix)
+		}
+		if !strings.Contains(f.Detail, "The server clones") {
+			t.Errorf("%s lost the detail: %s", rt, f.Detail)
+		}
+	}
+	for _, rt := range []string{"coolify", "dokploy"} {
+		f := find(rt)
+		if !strings.Contains(f.Fix, "Administration: Read and write") || !strings.Contains(f.Fix, "deploy key") ||
+			strings.Contains(f.Fix, "never left on disk") {
+			t.Errorf("%s: %s", rt, f.Fix)
+		}
+	}
+	if f := find("coolify"); !strings.Contains(f.Fix, "HTTPS credentials") {
+		t.Errorf("coolify should say what other git hosts get: %s", f.Fix)
+	}
+	if f := find(""); !strings.Contains(f.Fix, "Contents: Read") || !strings.Contains(f.Fix, "Administration: Read and write") ||
+		!strings.Contains(f.Fix, "coolify") || !strings.Contains(f.Fix, "kamal") {
+		t.Errorf("no runtime chosen should say what each needs: %s", f.Fix)
+	}
+}
+
 func TestDeployOnPushPerRuntime(t *testing.T) {
 	app := fixture(t, "laravel-multi.yaml")
 	find := func(in Input) Finding {
