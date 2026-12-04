@@ -237,7 +237,7 @@ platform did something silently that bit you when you moved (or that PaaSOut mis
 or added as a rule once, in the open, and everyone's next plan catches it. Test moves on a real
 DigitalOcean account have hardened it this way already (the GitHub token each runtime needs,
 deploy keys an organisation turns off, Coolify health checks that need curl in the image, SSH
-dropping while a new server restarts it).
+connections dropping on a brand-new server).
 
 Code is welcome too: a gotcha rule is a small Go function with one fixture that triggers it and
 one that doesn't, and a new platform, runtime or provider is one adapter directory
