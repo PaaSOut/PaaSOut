@@ -115,6 +115,12 @@ func (Runtime) Deploy(ctx context.Context, d *runtimes.Deployment) error {
 	return nil
 }
 
+// Preflight checks, before apply creates or changes anything, that PAASOUT_GIT_TOKEN can add
+// the deploy key a private GitHub repo is cloned with.
+func (Runtime) Preflight(ctx context.Context, d *runtimes.Deployment) error {
+	return selfhosted.PreflightDeployKeys(ctx, d, RecordFile, "Dokploy")
+}
+
 // newDeployer reads the bundle's record and sets up redacted output; flush writes the last line.
 func newDeployer(d *runtimes.Deployment) (*deployer, func(), error) {
 	rec := selfhosted.ReadRecord(d.Bundle, RecordFile)

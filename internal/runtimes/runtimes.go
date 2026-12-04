@@ -215,6 +215,15 @@ type Deployment struct {
 	AddSecret func(values ...string)
 }
 
+// Preflighter is implemented by runtimes that can check, before apply creates or changes
+// anything (a new server, the runtime's install), that the deploy can do what it will need to
+// (e.g. that PAASOUT_GIT_TOKEN may add a deploy key to the repo). d has the bundle, settings
+// and progress, but no Server or Address: the server may not exist yet. It only reads, and
+// returns an error that says what to fix.
+type Preflighter interface {
+	Preflight(ctx context.Context, d *Deployment) error
+}
+
 // DataRuntime is implemented by runtimes with DataMove, so a later step (cutover) can find the
 // app's databases on the server and restart the app without redeploying.
 type DataRuntime interface {

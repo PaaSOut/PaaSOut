@@ -139,6 +139,33 @@ func Apply(ctx context.Context, e *commands.Env, built *Built) (*Outcome, error)
 	for _, v := range values {
 		e.Redactor.Add(v)
 	}
+	appEnv, settings := map[string]string{}, map[string]string{}
+	for _, k := range p.SecretKeys {
+		appEnv[k] = values[k]
+	}
+	app := map[string]bool{}
+	for _, k := range p.SecretKeys {
+		app[k] = true
+	}
+	for k, v := range values {
+		if !app[k] && IsSetting(k) {
+			settings[k] = v
+		}
+	}
+	b := built.Bundle
+	// Before anything is created or changed (a new server costs money): can the deploy do what
+	// it will need to?
+	if pf, ok := built.Runtime.(runtimes.Preflighter); ok {
+		err := pf.Preflight(ctx, &runtimes.Deployment{Bundle: b, Settings: settings, AppEnv: appEnv,
+			Progress: func(step, msg string) { e.Progress(step, "%s", msg) }, AddSecret: e.Redactor.Add})
+		if err != nil {
+			ce := commands.AsError(err)
+			if ce.RetryCommand == "" && ce.Exit == commands.ExitBlocked {
+				ce.RetryCommand = PlanCommand(p.Inputs)
+			}
+			return nil, ce
+		}
+	}
 
 	t := p.Target
 	if t.New {
@@ -163,20 +190,6 @@ func Apply(ctx context.Context, e *commands.Env, built *Built) (*Outcome, error)
 		}
 	}
 
-	b := built.Bundle
-	appEnv, settings := map[string]string{}, map[string]string{}
-	for _, k := range p.SecretKeys {
-		appEnv[k] = values[k]
-	}
-	app := map[string]bool{}
-	for _, k := range p.SecretKeys {
-		app[k] = true
-	}
-	for k, v := range values {
-		if !app[k] && IsSetting(k) {
-			settings[k] = v
-		}
-	}
 	tail := &tailWriter{max: 40, emit: func(l string) { e.Output("deploy", l) }}
 	dep := &runtimes.Deployment{
 		Server: srv, Bundle: b, AppEnv: appEnv, Settings: settings, Address: t.Address,
@@ -310,6 +323,49 @@ func forSecrets(app *model.App) *model.App {
 		c.Components[i].Env = mark(c.Components[i].Env)
 	}
 	return &c
+}
+
+// PlanCommand is the `paasout plan` command that makes a plan from these inputs again (for a
+// retry once the env file is fixed: new setting values make a new plan).
+func PlanCommand(in Inputs) string {
+	q := func(s string) string {
+		if s == "" || strings.ContainsAny(s, " \t'\"$&;|<>()*?`\\") {
+			return "'" + strings.ReplaceAll(s, "'", `'\''`) + "'"
+		}
+		return s
+	}
+	parts := []string{"paasout", "plan", q(in.Source)}
+	flag := func(name, v string) {
+		if v != "" {
+			parts = append(parts, "--"+name, q(v))
+		}
+	}
+	flag("runtime", in.Runtime)
+	flag("name", in.Name)
+	if in.New {
+		parts = append(parts, "--new")
+	}
+	flag("server", in.Server)
+	flag("host", in.Host)
+	flag("provider", in.Provider)
+	flag("region", in.Region)
+	flag("size", in.Size)
+	flag("ssh-key", in.SSHKey)
+	flag("vpc", in.VPC)
+	flag("env-file", in.EnvFile)
+	flag("repo", in.Repo)
+	if in.CurrentCost > 0 {
+		flag("current-cost", fmt.Sprint(in.CurrentCost))
+	}
+	flag("databases", in.Databases)
+	flag("db-engine", in.DBEngine)
+	for _, k := range in.Keep {
+		flag("keep", k)
+	}
+	for _, s := range in.Skip {
+		flag("skip", s)
+	}
+	return strings.Join(parts, " ")
 }
 
 func mergeServer(t Target) state.Server {
