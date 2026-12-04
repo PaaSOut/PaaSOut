@@ -160,6 +160,20 @@ func errorMessage(body []byte) string {
 				msg += " (" + strings.Join(fields, "; ") + ")"
 			}
 		}
+		// GitHub lists validation errors as an array of objects; their messages carry the reason.
+		if errs, ok := m["errors"].([]any); ok {
+			var reasons []string
+			for _, e := range errs {
+				if o, ok := e.(map[string]any); ok {
+					if r, _ := o["message"].(string); r != "" {
+						reasons = append(reasons, r)
+					}
+				}
+			}
+			if len(reasons) > 0 {
+				msg += ": " + strings.Join(reasons, "; ")
+			}
+		}
 		if msg != "" {
 			return truncate(msg, 400)
 		}

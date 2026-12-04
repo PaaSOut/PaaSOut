@@ -136,10 +136,27 @@ func AddGitHubDeployKey(ctx context.Context, srv runtimes.Server, token, repo, t
 		}
 	}
 	err := gh.Do(ctx, "POST", "/repos/"+repo+"/keys", map[string]any{"title": title, "key": public, "read_only": true}, nil)
-	if err != nil && !IsStatus(err, 422) {
+	if err == nil {
+		return nil
+	}
+	if !IsStatus(err, 422) {
 		return deployKeyError(repo, err)
 	}
-	return nil
+	// GitHub answers 422 both when the key is already there (a race, or a retry) and when it refuses
+	// the key, e.g. an organisation that turned deploy keys off. Only a key now listed on the repo
+	// counts as added.
+	keys = nil
+	if gh.Do(ctx, "GET", "/repos/"+repo+"/keys?per_page=100", nil, &keys) == nil {
+		for _, k := range keys {
+			if strings.HasPrefix(strings.TrimSpace(k.Key), mine) {
+				return nil
+			}
+		}
+	}
+	if strings.Contains(err.Error(), "Deploy keys are disabled") {
+		return fmt.Errorf("GitHub refused a read-only deploy key for %s: deploy keys are disabled for this repository (%v). An owner of the organisation can allow them in the organisation's settings (GitHub docs: \"Restricting deploy keys in your organization\"), then apply again", repo, err)
+	}
+	return fmt.Errorf("GitHub refused a read-only deploy key for %s (%v)", repo, err)
 }
 
 // GitHubRepos lists the GitHub repos (owner/name) the spec's applications clone, once each.
