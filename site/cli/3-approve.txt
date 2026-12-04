@@ -1,7 +1,7 @@
 $ paasout approve plan.json
 • reading acme-shop.yaml
 • inspecting root@203.0.113.10 (read-only)
-Plan plan_ae47163d1ed2b202: move acme-shop to apps-1 (root@203.0.113.10) with compose.
+Plan plan_c2aaf14935091b12: move acme-shop to apps-1 (root@203.0.113.10), run by Docker Compose + Caddy.
 What moves and what stays:
   - web [service]: moves to the server (--keep web leaves it on App Platform)
   - worker [worker]: moves to the server (--keep worker leaves it on App Platform)
@@ -12,11 +12,14 @@ What moves and what stays:
   4. [create] Redeploy on push to main, checked every minute
   5. [create] Copy the data of db (postgres on 198.51.100.20:15432/shop) onto the server
   6. [create] Nightly backup of db, keeps 7 days on the server
-Capacity: 1536 MB for this app + ~1024 MB system, on 7837 MB: fits.
+Capacity: 2048 MB for this app (512 MB of it for its databases on the server) + ~1024 MB system, on 7837 MB: fits.
 Preview URL after apply: https://acme-shop.203.0.113.10.sslip.io
-Gotchas: 0 blocker, 3 warning, 7 handled/info.
+Gotchas: 0 blockers, 3 warnings, 7 handled for you.
+  [warning] The server needs access to the repository: The server clones acme/shop to build the app. The PaaS had access through its GitHub app; the server doesn't yet. Fix: For a private repo, put a read-only token in your --env-file as PAASOUT_GIT_TOKEN (a GitHub fine-grained token with Contents: read). It's used only while fetching and never left on disk.
+  [warning] SSH accepts password logins: Bots try passwords on every public server; key-only login stops that. PaaSOut doesn't change it on a server it didn't create. Fix: First check you can log in with your key, then: printf 'PasswordAuthentication no\nKbdInteractiveAuthentication no\n' | sudo tee /etc/ssh/sshd_config.d/00-paasout.conf && sudo sshd -t && (sudo systemctl reload ssh || sudo systemctl reload sshd)
+  [warning] Database backups stay on the same server: The nightly dumps of db are kept on the server itself: if it's lost, so are they. Fix: Set PAASOUT_BACKUP_S3_BUCKET, PAASOUT_BACKUP_S3_ENDPOINT, PAASOUT_BACKUP_S3_ACCESS_KEY and PAASOUT_BACKUP_S3_SECRET_KEY (optionally PAASOUT_BACKUP_S3_PREFIX) in the env file, then plan again: any S3-compatible bucket works (Spaces, S3, R2).
 Approve this plan? [y/N] y
-Approved plan_ae47163d1ed2b202 (acme-shop to apps-1).
+Approved plan_c2aaf14935091b12 (acme-shop to apps-1).
 
 Next:
   Apply it (you or your agent)

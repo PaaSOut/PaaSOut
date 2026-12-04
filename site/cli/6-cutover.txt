@@ -3,7 +3,7 @@ $ paasout approve plan.json --cutover
 • inspecting root@203.0.113.10 (read-only)
 Cutover of acme-shop on apps-1 (root@203.0.113.10): final copy of db from postgres on 198.51.100.20:15432/shop.
 Has the old app stopped writing to its database (maintenance mode or scaled to zero), and do you want the final copy now? [y/N] y
-Approved: Cutover of acme-shop on apps-1 (root@203.0.113.10): final copy of db from postgres on 198.51.100.20:15432/shop. (plan_ae47163d1ed2b202)
+Approved: Cutover of acme-shop on apps-1 (root@203.0.113.10): final copy of db from postgres on 198.51.100.20:15432/shop. (plan_c2aaf14935091b12)
 
 Next:
   Run it (you or your agent)
@@ -21,8 +21,8 @@ $ paasout cutover plan.json
     copy complete
 • db: copied 3 tables, 1648 rows from postgres on 198.51.100.20:15432/shop; every table's row count matches.
 • starting acme-shop on the copied data
-     Container paasout-acme-shop-web-1  Restarting
      Container paasout-acme-shop-worker-1  Restarting
+     Container paasout-acme-shop-web-1  Restarting
      Container paasout-acme-shop-worker-1  Started
      Container paasout-acme-shop-web-1  Started
 db: copied 3 tables, 1648 rows from postgres on 198.51.100.20:15432/shop; every table's row count matches.
