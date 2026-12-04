@@ -123,7 +123,8 @@ def guide(template, src, tgt):
     return hoist(links(out))
 
 
-# In running text the name is written PaaS<b>Out</b>: bold "Out" shows the pun (PaaS out).
+# In running text the name is written PaaS<i>Out</i>: an italic "Out" shows the pun (PaaS out)
+# without shouting in every paragraph; the wordmark keeps its green "Out".
 # Only text people read as prose: never inside tags or attributes (titles, meta, alt text,
 # links' hrefs), code, terminal blocks, scripts, styles, SVGs, the wordmark or headings.
 NAME_SKIP = {"head", "title", "script", "style", "code", "pre", "kbd", "samp", "textarea", "svg",
@@ -136,8 +137,8 @@ def bold_name(text):
     for m in TAG.finditer(text):
         chunk = text[pos:m.start()]
         if chunk and not any(t in NAME_SKIP for t in stack) and "{{" not in chunk:
-            chunk = re.sub(r"\bPaaSOut\b(?!\.com)", "PaaS<b>Out</b>", chunk)
-            chunk = chunk.replace("PaaSOut.com", "PaaS<b>Out</b>.com")
+            chunk = re.sub(r"\bPaaSOut\b(?!\.com)", "PaaS<i>Out</i>", chunk)
+            chunk = chunk.replace("PaaSOut.com", "PaaS<i>Out</i>.com")
         out.append(chunk)
         out.append(m.group(0))
         pos = m.end()
