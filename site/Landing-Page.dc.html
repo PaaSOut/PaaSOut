@@ -60,8 +60,6 @@ header nav a{white-space:nowrap}
   .wk-7>li,.wk-7>li:first-child{grid-column:span 3}
   .wk-7>li:nth-child(n+5){grid-column:span 4}
 }
-@media (min-width:1100px){.wk-6{grid-template-columns:repeat(6,minmax(0,1fr))}}
-@media (min-width:1240px){.wk-7{grid-template-columns:repeat(7,minmax(0,1fr))}.wk-7>li,.wk-7>li:first-child,.wk-7>li:nth-child(n+5){grid-column:auto}}
 .wk-t{flex:1;position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;min-height:96px;padding:18px 14px;box-sizing:border-box;color:var(--ink);text-decoration:none;text-align:center;transition:background-color .15s}
 .wk-n{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:6px 10px;font-size:16.5px;font-weight:600;letter-spacing:-0.01em;line-height:1.2;min-height:26px}
 .wk-m{width:26px;height:26px;flex:none;color:color-mix(in oklch,var(--mut) 85%,var(--bg2));transition:color .15s}
@@ -165,7 +163,7 @@ a.wk-t:focus-visible{outline-offset:-3px}
       <p style="font-size:clamp(18px,2vw,21px);color:var(--mut);margin:0 0 26px;max-width:32em;text-wrap:pretty">PaaSOut moves your whole app, database and all, off Heroku, Render, Railway, Fly.io, Vercel, Netlify or DigitalOcean App Platform onto a cheap server you control. Heroku apps often save 70% or more.</p>
       <div style="display:flex;gap:12px;flex-wrap:wrap;margin-bottom:22px">
         <button type="button" onClick="{{ goCalc }}" style="font:inherit;font-weight:700;min-height:50px;padding:12px 24px;border:0;border-radius:8px;background:var(--ink);color:var(--bg);cursor:pointer;flex:1 1 200px" style-hover="opacity:0.88">See your savings</button>
-        <a href="/install.sh" data-install-script role="button" aria-haspopup="dialog" aria-controls="install-script" style="display:inline-flex;align-items:center;justify-content:center;flex:1 1 200px;font-weight:700;min-height:50px;padding:0 24px;border:1.5px solid var(--ink);border-radius:8px;color:var(--ink);text-decoration:none;box-sizing:border-box" style-hover="background:var(--bg2)">Read the code</a>
+        <a href="/install.sh" data-install-script role="button" aria-haspopup="dialog" aria-controls="install-script" style="display:inline-flex;align-items:center;justify-content:center;flex:1 1 200px;font-weight:700;min-height:50px;padding:0 24px;border:1.5px solid var(--ink);border-radius:8px;color:var(--ink);text-decoration:none;box-sizing:border-box" style-hover="background:var(--bg2)">Read the install script</a>
       </div>
       <div style="display:flex;align-items:stretch;background:var(--band);border-radius:8px;overflow:hidden;max-width:640px">
         <code style="flex:1;min-width:0;white-space:pre-wrap;overflow-wrap:anywhere;padding:14px 16px;font-family:var(--mono);font-size:13px;line-height:1.5;color:var(--band-ink)"><span style="color:var(--band-mut);user-select:none" aria-hidden="true">$ </span>curl -fsSL https://PaaSOut.com/install.sh | sh</code>
@@ -623,7 +621,7 @@ a.wk-t:focus-visible{outline-offset:-3px}
       </div>
       <button type="button" onClick="{{ goCalc }}" style="font:inherit;font-weight:700;min-height:50px;padding:12px 24px;border:1.5px solid var(--on-acc);border-radius:8px;background:transparent;color:var(--on-acc);cursor:pointer;flex:1 0 auto" style-hover="background:color-mix(in oklch,var(--on-acc) 10%,transparent)">See your savings</button>
     </div>
-    <p style="margin:14px 0 0;font-size:14.5px;max-width:640px;text-wrap:pretty">It downloads PaaSOut from GitHub and verifies its checksum (<a href="/install.sh" data-install-script aria-haspopup="dialog" aria-controls="install-script" style="color:inherit">read the code</a>). Or use <a href="/docs/install/" style="color:inherit">Homebrew, <code style="font-family:var(--mono);white-space:nowrap">go install</code> or a download</a>. Then <a href="/docs/" style="color:inherit">read the docs</a>.</p>
+    <p style="margin:14px 0 0;font-size:14.5px;max-width:640px;text-wrap:pretty">It downloads PaaSOut from GitHub and verifies its checksum (<a href="/install.sh" data-install-script aria-haspopup="dialog" aria-controls="install-script" style="color:inherit">read the install script</a>). Or use <a href="/docs/install/" style="color:inherit">Homebrew, <code style="font-family:var(--mono);white-space:nowrap">go install</code> or a download</a>. Then <a href="/docs/" style="color:inherit">read the docs</a>.</p>
   </div>
 </section>
 
@@ -872,7 +870,7 @@ a.wk-t:focus-visible{outline-offset:-3px}
     e.preventDefault();
     open(a);
   });
-  // The hero's "Read the code" is a link styled and announced as a button, so Space opens it too.
+  // The hero's "Read the install script" is a link styled and announced as a button, so Space opens it too.
   document.addEventListener('keydown', function (e) {
     if (e.key !== ' ' || !e.target.matches || !e.target.matches('a[data-install-script][role="button"]')) return;
     e.preventDefault();
