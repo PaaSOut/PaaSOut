@@ -132,6 +132,9 @@ The build stops with a list of what disagrees when:
 - Links to sites that aren't ours (anything but PaaSOut.com and github.com/PaaSOut/PaaSOut)
   use `rel="nofollow noopener noreferrer"`. The landing page's logo grid links to our own
   comparison pages (same tab); those pages link out to each vendor, nofollow.
+- Exception: the maker's own links in the landing footer and the FAQ (Hillel Coren's X, GitHub,
+  Bluesky and hillel.dev, Invoice Ninja, Event Schedule) are followed links, no nofollow, on
+  purpose. Every external link opens in a new tab (the build adds `target="_blank"`).
 - An affiliate or paid link must use `rel="sponsored nofollow noopener"` and be labelled as one
   on the page (the footer's provider links carry "Some provider links are affiliate links").
 
