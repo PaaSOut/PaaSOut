@@ -231,7 +231,7 @@ def cli_steps():
 # update the modal's steps and "never does" list in Landing-Page.dc.html, then the hashes here.
 INSTALL_SH_LINES = 56
 INSTALL_SH_RANGES = [  # (first line, last line, first 16 hex of sha256 of those lines joined by "\n")
-    (1, 4, "4edc11da8b365227"),  # header comment (not shown as a step)
+    (1, 4, "4edc11da8b365227"),  # header comment (shown above the steps)
     (5, 20, "5e7078d94dba45ff"),  # set -eu, repo; 1. check OS and CPU
     (21, 29, "e0e6ea91e8550b7b"),  # 2. ask GitHub for the latest release
     (30, 38, "6b1bd7e8c99f6a60"),  # 3. download the release and checksums
@@ -268,7 +268,7 @@ def install_script(page):
         return "<pre%s%s><code>%s</code></pre>" % (m.group(1), m.group(4), rows)
 
     page = INSTALL_PRE.sub(fill, page)
-    want = [(a, b) for a, b, _ in INSTALL_SH_RANGES[1:]]  # the first range is the header comment
+    want = [(a, b) for a, b, _ in INSTALL_SH_RANGES]  # every line, the header included
     if shown != want:
         raise SystemExit("Landing-Page.dc.html: the install script modal shows lines %s, expected %s" % (shown, want))
     return page

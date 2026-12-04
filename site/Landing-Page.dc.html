@@ -695,9 +695,9 @@ a.wk-t:focus-visible{outline-offset:-3px}
 .isx-k{display:inline-block;min-width:1.6em;font-family:var(--mono);font-size:13px;font-weight:400;color:var(--mut)}
 .isx-p{margin:3px 0 10px;color:var(--mut);font-size:15px;text-wrap:pretty}
 .isx-p code,.isx-no-n code{font-family:var(--mono);font-size:.9em;color:var(--ink)}
-.isx-code{margin:0;padding:10px 0;border-radius:8px;background:var(--band);color:var(--band-ink);font-family:var(--mono);font-variant-ligatures:none;font-size:12.5px;line-height:1.6;white-space:pre-wrap;overflow-wrap:anywhere}
+.isx-code{margin:0;padding:10px 0;border-radius:8px;background:var(--band);color:var(--band-ink);font-family:var(--mono);font-variant-ligatures:none;font-size:12.5px;line-height:1.6;white-space:pre;overflow-x:auto}
 .isx-code code{font:inherit;display:block}
-.isx-l{display:grid;grid-template-columns:3.4ch minmax(0,1fr);column-gap:1.4ch;padding:0 14px 0 6px}
+.isx-l{display:grid;grid-template-columns:3.4ch max-content;column-gap:1.4ch;padding:0 14px 0 6px;min-width:max-content}
 .isx-l>span+span{padding-left:2ch;text-indent:-2ch}
 .isx-n{text-align:right;color:color-mix(in oklch,var(--band-mut) 70%,var(--band));user-select:none;-webkit-user-select:none}
 .isx-no{margin-top:6px;padding-top:20px;border-top:1px solid var(--line)}
@@ -725,7 +725,7 @@ a.wk-t:focus-visible{outline-offset:-3px}
   .isx-ic{width:30px;height:30px;border-radius:7px}.isx-ic svg{width:16px;height:16px}
   .isx-h{padding-top:3px}
   .isx-code{font-size:11.5px}
-  .isx-l{grid-template-columns:2.4ch minmax(0,1fr);column-gap:1.2ch;padding:0 10px 0 4px}
+  .isx-l{grid-template-columns:2.4ch max-content;column-gap:1.2ch;padding:0 10px 0 4px}
   .isx-ft{padding:12px 16px calc(12px + env(safe-area-inset-bottom));gap:8px}
   .isx-ft .isx-b1{flex:1 1 100%}
   .isx-ft .isx-b:not(.isx-b1){flex:1 1 auto;padding:0 14px}
@@ -742,7 +742,8 @@ a.wk-t:focus-visible{outline-offset:-3px}
     <button type="button" class="isx-x" data-isx-close aria-label="Close"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" aria-hidden="true"><path d="M3.5 3.5l9 9M12.5 3.5l-9 9"/></svg></button>
   </header>
   <div class="isx-body">
-    <p class="isx-note">Lines 1 to 4 are a comment that sums it up. Here is every other line, in order, with its own comments.</p>
+    <p class="isx-note">The whole file, in order, with its real line numbers. It starts with a short comment:</p>
+    <pre class="isx-code" data-install-lines="1-4" aria-label="install.sh, lines 1 to 4" style="margin-bottom:22px"></pre>
     <ol class="isx-steps">
       <li class="isx-step">
         <div class="isx-ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="6" width="12" height="12" rx="1.5"/><rect x="9.5" y="9.5" width="5" height="5"/><path d="M9.5 2.5V6M14.5 2.5V6M9.5 18v3.5M14.5 18v3.5M2.5 9.5H6M2.5 14.5H6M18 9.5h3.5M18 14.5h3.5"/></svg></div>
