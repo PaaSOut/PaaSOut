@@ -320,7 +320,7 @@ def main():
     write("sitemap.xml", '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
           + "".join("  <url><loc>%s%s</loc></url>\n" % (ORIGIN, u) for u in urls) + "</urlset>\n")
     write("robots.txt", "User-agent: *\nAllow: /\nSitemap: %s/sitemap.xml\n" % ORIGIN)
-    write("_headers", "/prices.json\n  Cache-Control: public, max-age=3600\n/*.js\n  Cache-Control: public, max-age=86400\n/*\n  X-Content-Type-Options: nosniff\n  Referrer-Policy: strict-origin-when-cross-origin\n")
+    write("_headers", "/install.sh\n  Content-Type: text/plain; charset=utf-8\n  Cache-Control: public, max-age=300\n/prices.json\n  Cache-Control: public, max-age=3600\n/*.js\n  Cache-Control: public, max-age=86400\n/*\n  X-Content-Type-Options: nosniff\n  Referrer-Policy: strict-origin-when-cross-origin\n")
     write("_redirects", "/Landing-Page.dc.html / 301\n/Migration-Guide.dc.html /migrate/digitalocean-app-platform-to-hetzner/ 301\n")
     bold_name_everywhere()
     print("built %d pages into %s" % (len(urls), DIST))
