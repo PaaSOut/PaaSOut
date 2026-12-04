@@ -50,19 +50,22 @@ type Application struct {
 	// SourceDir is the build context within the repo ("" = the root).
 	SourceDir string `json:"source_dir,omitempty"`
 	// Dockerfile is relative to the repo root; "" means a buildpack build.
-	Dockerfile   string   `json:"dockerfile,omitempty"`
-	BuildCommand string   `json:"build_command,omitempty"`
-	Command      string   `json:"command,omitempty"` // overrides the image's start command
-	Port         int      `json:"port,omitempty"`
-	Hostname     string   `json:"hostname"` // what other components call it
-	Domains      []Domain `json:"domains,omitempty"`
-	Health       *Health  `json:"health_check,omitempty"`
-	MemoryMB     int      `json:"memory_mb,omitempty"`
-	Replicas     int      `json:"replicas,omitempty"`
-	Static       *Static  `json:"static,omitempty"`
-	DeployOnPush bool     `json:"deploy_on_push,omitempty"`
-	Env          []Env    `json:"env,omitempty"`
-	Volumes      []Volume `json:"volumes,omitempty"`
+	Dockerfile string `json:"dockerfile,omitempty"`
+	// BuildpackHint is the language the PaaS's buildpack used, when the source says
+	// (model.Build.Buildpack), e.g. "go" or "node-js".
+	BuildpackHint string   `json:"buildpack_hint,omitempty"`
+	BuildCommand  string   `json:"build_command,omitempty"`
+	Command       string   `json:"command,omitempty"` // overrides the image's start command
+	Port          int      `json:"port,omitempty"`
+	Hostname      string   `json:"hostname"` // what other components call it
+	Domains       []Domain `json:"domains,omitempty"`
+	Health        *Health  `json:"health_check,omitempty"`
+	MemoryMB      int      `json:"memory_mb,omitempty"`
+	Replicas      int      `json:"replicas,omitempty"`
+	Static        *Static  `json:"static,omitempty"`
+	DeployOnPush  bool     `json:"deploy_on_push,omitempty"`
+	Env           []Env    `json:"env,omitempty"`
+	Volumes       []Volume `json:"volumes,omitempty"`
 }
 
 // Volume is a persistent Docker volume mounted into an application. Applications that mount
@@ -307,7 +310,7 @@ func (b *builder) applications() {
 		}
 		a := &Application{Name: b.spec.App + "-" + Slug(c.Name), Component: c.Name, Kind: c.Kind,
 			SourceDir: strings.Trim(c.Build.SourceDir, "/"), Dockerfile: strings.TrimPrefix(c.Build.Dockerfile, "/"),
-			BuildCommand: c.Build.Command, Command: c.Command, MemoryMB: c.MemoryMB, Replicas: c.Instances,
+			BuildpackHint: c.Build.Buildpack, BuildCommand: c.Build.Command, Command: c.Command, MemoryMB: c.MemoryMB, Replicas: c.Instances,
 			Hostname: HostPlaceholder(c.Name)}
 		switch {
 		case c.Build.Git != nil:

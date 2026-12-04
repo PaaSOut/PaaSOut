@@ -107,10 +107,6 @@ func coolifyProblems(s *selfhosted.Spec) {
 			add(gotchas.Warning, a.Component+" runs one container", fmt.Sprintf("It ran %d instances on the PaaS; Coolify runs one container per application on a single server.", a.Replicas),
 				"Give the server enough capacity for one instance, or use a Coolify Swarm server.", a.Component)
 		}
-		if a.Health != nil {
-			add(gotchas.Info, "Coolify checks "+a.Component+"'s health from inside its container",
-				"Coolify runs the health check with curl or wget inside the container; an image without either fails it.", "", a.Component)
-		}
 		if a.Dockerfile != "" && a.SourceDir != "" && !strings.HasPrefix(a.Dockerfile, a.SourceDir+"/") {
 			add(gotchas.Blocker, a.Component+"'s Dockerfile is outside its source directory",
 				fmt.Sprintf("Coolify looks for the Dockerfile inside the build context (%s), but it is %s.", a.SourceDir, a.Dockerfile),

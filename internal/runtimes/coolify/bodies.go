@@ -7,6 +7,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/paasout/paasout/internal/gotchas"
 	"github.com/paasout/paasout/internal/model"
 	"github.com/paasout/paasout/internal/runtimes/selfhosted"
 )
@@ -39,7 +40,7 @@ func appBody(a *selfhosted.Application, domains, postDeploy string, acc gitAcces
 		"domains":                domains,
 		"custom_network_aliases": a.Name,
 		"is_auto_deploy_enabled": a.DeployOnPush,
-		"health_check_enabled":   a.Health != nil,
+		"health_check_enabled":   a.Health != nil && !bareImage(a),
 	}
 	port := a.Port
 	if port == 0 {
@@ -121,6 +122,16 @@ func appBody(a *selfhosted.Application, domains, postDeploy string, acc gitAcces
 		}
 	}
 	return b
+}
+
+// bareImage reports whether Nixpacks will run the application in an image without curl or
+// wget, where Coolify's health check (run inside the container with one of them) can't pass:
+// a Go or Rust buildpack app. Coolify adds curl and wget to Nixpacks' build stage only
+// (ApplicationDeploymentJob::generate_nixpacks_confs, phases.setup.aptPkgs), and Nixpacks
+// starts Go and Rust binaries in plain ubuntu:noble. Coolify itself turns the check off for
+// Rust; for Go it doesn't, and the deploy fails ("curl: not found", "wget: not found").
+func bareImage(a *selfhosted.Application) bool {
+	return a.Buildpack() && a.Static == nil && gotchas.NixpacksBareImage(a.BuildpackHint)
 }
 
 // createOnly adds the fields only POST accepts.

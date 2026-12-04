@@ -15,6 +15,28 @@ import (
 	"github.com/paasout/paasout/internal/runtimes/selfhosted/fake"
 )
 
+// Coolify runs its health check inside the container with curl or wget. Nixpacks starts Go and
+// Rust apps in a bare ubuntu:noble without either, so a Go buildpack app gets no Coolify check
+// (it could never pass); other buildpack apps and images keep it.
+func TestHealthCheckBodies(t *testing.T) {
+	s := record(t, generate(t, "acme-health.yaml")).Spec
+	for name, want := range map[string]bool{"acme-health-api": false, "acme-health-web": true, "acme-health-admin": true} {
+		body := appBody(s.Application(name), "", "", gitAccess{Mode: "public"})
+		if body["health_check_enabled"] != want || body["health_check_path"] == nil {
+			t.Errorf("%s: health_check_enabled %v (want %v), path %v", name, body["health_check_enabled"], want, body["health_check_path"])
+		}
+	}
+	if a := s.Application("acme-health-api"); a.BuildpackHint != "go" || appBody(a, "", "", gitAccess{Mode: "public"})["build_pack"] != "nixpacks" {
+		t.Errorf("api: %+v", a)
+	}
+	// The plan's note about it is the health-checks gotcha now, not a Coolify problem.
+	for _, p := range s.Problems {
+		if strings.Contains(strings.ToLower(p.Title), "health") {
+			t.Errorf("problem %+v", p)
+		}
+	}
+}
+
 func TestCheckCantRun(t *testing.T) {
 	for logs, want := range map[string]bool{
 		"Healthcheck logs: /bin/sh: 1: curl: not found\n/bin/sh: 1: wget: not found\n | Return code: 1":                                              true,  // dash (Debian, Ubuntu)
