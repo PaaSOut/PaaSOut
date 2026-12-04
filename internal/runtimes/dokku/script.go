@@ -189,6 +189,7 @@ func (g *gen) writeDatabases(w func(string, ...any)) {
 	w(`dsn() { # prefix url: split a service URL into the parts the app's variables use`)
 	w(`  local u=$2 rest cred hp hostport db`)
 	w(`  rest=${u#*://}; cred=${rest%%%%@*}; hp=${rest#*@}; hostport=${hp%%%%/*}; db=${hp#*/}; [ "$db" = "$hp" ] && db=""`)
+	w(`  case "$u" in postgres://*|postgresql://*) case "$u" in *sslmode=*) ;; *\?*) u="$u&sslmode=disable" ;; *) u="$u?sslmode=disable" ;; esac ;; esac # no TLS on the server's own database (Go's lib/pq requires it by default)`)
 	w(`  printf -v "PAASOUT_$1_URL" '%%s' "$u"; printf -v "PAASOUT_$1_USER" '%%s' "${cred%%%%:*}"; printf -v "PAASOUT_$1_PASSWORD" '%%s' "${cred#*:}"`)
 	w(`  printf -v "PAASOUT_$1_HOST" '%%s' "${hostport%%%%:*}"; printf -v "PAASOUT_$1_PORT" '%%s' "${hostport##*:}"; printf -v "PAASOUT_$1_NAME" '%%s' "${db%%%%\?*}"`)
 	w("}")

@@ -31,6 +31,22 @@ type DB struct {
 	URL, Host, Port, User, Password, Database string
 }
 
+// LocalDBURL is the URL an app gets for a database PaaSOut runs on the server. Such a database
+// speaks no TLS (it's on the server's private Docker network), and some drivers refuse a plain
+// connection unless told: Go's lib/pq defaults to sslmode=require. So a Postgres URL without an
+// sslmode gets sslmode=disable; every other URL, and one that already names an sslmode, is
+// returned as it is. Never apply it to a database kept where it was (--keep): that one is the
+// platform's, with TLS.
+func LocalDBURL(u string) string {
+	if !(strings.HasPrefix(u, "postgres://") || strings.HasPrefix(u, "postgresql://")) || strings.Contains(u, "sslmode=") {
+		return u
+	}
+	if strings.Contains(u, "?") {
+		return u + "&sslmode=disable"
+	}
+	return u + "?sslmode=disable"
+}
+
 // Special values that a runtime substitutes at deploy time.
 const (
 	CommitHash = "${PAASOUT_COMMIT}"
@@ -101,7 +117,7 @@ func Resolve(ctx Context, name string) (string, bool) {
 		}
 		switch field {
 		case "DATABASE_URL", "REDIS_URL":
-			return db.URL, true
+			return LocalDBURL(db.URL), true
 		case "HOSTNAME":
 			return db.Host, true
 		case "PORT":

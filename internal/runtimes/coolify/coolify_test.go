@@ -559,7 +559,7 @@ func TestDeployAgainstFakeCoolify(t *testing.T) {
 						}
 					}
 				}
-				if got := fc.envs[api]["DATABASE_URL"]; got != "postgres://app:dbpassword12345@db-host:5432/app" {
+				if got := fc.envs[api]["DATABASE_URL"]; got != "postgres://app:dbpassword12345@db-host:5432/app?sslmode=disable" {
 					t.Errorf("DATABASE_URL %q", got)
 				}
 				if got := fc.envs[api]["PUBLIC_URL"]; got != "https://notes.203.0.113.10.sslip.io" {

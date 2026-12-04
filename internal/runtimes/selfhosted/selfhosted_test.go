@@ -51,7 +51,7 @@ func TestResolve(t *testing.T) {
 		Commits: map[string]string{"https://g/x#main": "abc123"}}
 	a := &Application{Name: "shop-web", Component: "web", Git: &Git{URL: "https://g/x", Branch: "main"}}
 	got, err := v.Resolve("${paasout:preview_url} ${paasout:host:api} ${paasout:db:db:url} ${paasout:db:db:password} ${paasout:commit} ${KEEP}", a)
-	if err != nil || got != "https://shop.203.0.113.9.sslip.io shop-api-x1 postgres://u:p@h:5432/d p abc123 ${KEEP}" {
+	if err != nil || got != "https://shop.203.0.113.9.sslip.io shop-api-x1 postgres://u:p@h:5432/d?sslmode=disable p abc123 ${KEEP}" {
 		t.Errorf("%q %v", got, err)
 	}
 	if _, err := v.Resolve("${paasout:host:nope}", a); err == nil {

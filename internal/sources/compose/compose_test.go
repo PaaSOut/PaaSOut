@@ -282,7 +282,7 @@ func TestDeployable(t *testing.T) {
 		}
 	}
 	for _, want := range []string{
-		`DATABASE_URL: "postgresql://acme:${PAASOUT_DB_DB_PASSWORD}@db:5432/acme"`,
+		`DATABASE_URL: "postgresql://acme:${PAASOUT_DB_DB_PASSWORD}@db:5432/acme?sslmode=disable"`,
 		`API_URL: "http://acme-shop-api:9000/v1"`,
 		`REDIS_URL: "redis://cache:6379"`,
 		"image: postgres:16",

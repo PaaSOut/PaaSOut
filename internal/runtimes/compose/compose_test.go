@@ -86,7 +86,7 @@ func TestNode(t *testing.T) {
 	b := generate(t, "node-buildpack.yaml")
 	c := file(t, b, "compose.yml")
 	for _, want := range []string{
-		`DATABASE_URL: "postgresql://app:${PAASOUT_DB_DB_PASSWORD}@db:5432/app"`,
+		`DATABASE_URL: "postgresql://app:${PAASOUT_DB_DB_PASSWORD}@db:5432/app?sslmode=disable"`,
 		"image: postgres:16",
 		"entrypoint:\n      - launcher", // buildpack images run commands through the CNB launcher
 		"replicas: 2",

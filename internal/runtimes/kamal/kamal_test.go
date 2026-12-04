@@ -205,7 +205,7 @@ func TestNodeBuildpack(t *testing.T) {
 	if strings.Join(api.Env.Secret, ",") != "DATABASE_URL,MYSTERY" || api.Env.Clear["PUBLIC_URL"] != "https://notes."+ipERB+".sslip.io" {
 		t.Errorf("api env: %+v", api.Env)
 	}
-	if d := file(t, b, "secrets.derived"); d != "DATABASE_URL=\"postgres://app:${PAASOUT_DB_DB_PASSWORD}@notes-db:5432/app\"\n" {
+	if d := file(t, b, "secrets.derived"); d != "DATABASE_URL=\"postgres://app:${PAASOUT_DB_DB_PASSWORD}@notes-db:5432/app?sslmode=disable\"\n" {
 		t.Errorf("secrets.derived: %q", d)
 	}
 	if c.Builder.Args["SENTRY_RELEASE"] != commitERB || len(c.Builder.Secrets) != 0 {

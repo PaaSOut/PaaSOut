@@ -3,6 +3,7 @@ package selfhosted
 import (
 	"bytes"
 	"fmt"
+	"github.com/paasout/paasout/internal/bindings"
 	"io"
 	"net/url"
 	"regexp"
@@ -32,7 +33,7 @@ func ParseDBURL(raw string) (DBInfo, error) {
 func (d DBInfo) Field(f string) (string, bool) {
 	switch f {
 	case "url":
-		return d.URL, true
+		return bindings.LocalDBURL(d.URL), true
 	case "host":
 		return d.Host, true
 	case "port":
