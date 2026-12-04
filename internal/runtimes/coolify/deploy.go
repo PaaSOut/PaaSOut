@@ -5,7 +5,10 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"maps"
 	"net/url"
+	"regexp"
+	"slices"
 	"strings"
 	"time"
 
@@ -826,6 +829,44 @@ func (dp *deployer) deployAll(ctx context.Context) error {
 		names[dp.apps[a.Name]] = a.Name
 	}
 	dp.progress("deploy", "building and starting %d application(s) in Coolify (this takes a few minutes the first time)", len(uuids))
+	failed, err := dp.deploy(ctx, uuids, names)
+	if err != nil {
+		return err
+	}
+	// Coolify runs its health check inside the new container with curl or wget. When the image
+	// has neither (a Go or Rust app built by Nixpacks, a distroless or slim image), the check
+	// fails however healthy the app is: turn it off for those applications and deploy them
+	// again. Every later apply tries the check again, so adding curl to the image brings it back.
+	var retry []string
+	for name, logs := range failed {
+		if checkCantRun(logs) {
+			retry = append(retry, name)
+		}
+	}
+	if len(retry) > 0 {
+		slices.Sort(retry)
+		var again []string
+		for _, name := range retry {
+			fmt.Fprintf(dp.out, "%s: Coolify's health check runs curl or wget inside the container, and its image has neither. PaaSOut turns the check off for it and deploys again: new versions now replace old ones without waiting for the check. Check it with `paasout verify`; to keep Coolify's check, install curl in the image.\n", name)
+			if err := dp.api.Do(ctx, "PATCH", "/applications/"+dp.apps[name], map[string]any{"health_check_enabled": false}, nil); err != nil {
+				return err
+			}
+			again = append(again, dp.apps[name])
+			delete(failed, name)
+		}
+		dp.progress("deploy", "deploying %s again without Coolify's health check", strings.Join(retry, ", "))
+		more, err := dp.deploy(ctx, again, names)
+		if err != nil {
+			return err
+		}
+		maps.Copy(failed, more)
+	}
+	return deployFailed(failed)
+}
+
+// deploy starts a deployment of each application and waits for them; it returns the visible
+// log of each one that failed, by application name.
+func (dp *deployer) deploy(ctx context.Context, uuids []string, names map[string]string) (map[string]string, error) {
 	path := "/deploy?uuid=" + strings.Join(uuids, ",") + "&force=false"
 	var resp struct {
 		Deployments []deployment `json:"deployments"`
@@ -835,24 +876,56 @@ func (dp *deployer) deployAll(ctx context.Context) error {
 		err = dp.api.Do(ctx, "GET", path, nil, &resp) // older Coolify
 	}
 	if err != nil {
-		return err
+		return nil, err
 	}
 	if len(resp.Deployments) == 0 {
-		return fail("Coolify started no deployment")
+		return nil, fail("Coolify started no deployment")
 	}
-	return dp.wait(ctx, resp.Deployments, names, "deployed")
+	return dp.poll(ctx, resp.Deployments, names, "deployed")
+}
+
+// The shell's words when Coolify's health check finds neither curl nor wget in the container
+// (dash, BusyBox and bash say it differently), or no shell at all (distroless, scratch).
+var (
+	curlMissing  = regexp.MustCompile(`curl: (command )?not found`)
+	wgetMissing  = regexp.MustCompile(`wget: (command )?not found`)
+	shellMissing = regexp.MustCompile(`exec: "/bin/sh": stat /bin/sh: no such file`)
+)
+
+// checkCantRun reports whether a failed deployment's log shows that Coolify's health check
+// couldn't run in the container, rather than that the app answered badly.
+func checkCantRun(logs string) bool {
+	return (curlMissing.MatchString(logs) && wgetMissing.MatchString(logs)) || shellMissing.MatchString(logs)
+}
+
+// deployFailed is the error for the applications whose deployment failed, if any.
+func deployFailed(failed map[string]string) error {
+	if len(failed) == 0 {
+		return nil
+	}
+	return failHint("read the build log above (or in Coolify's dashboard, Deployments), fix, and apply again", "Coolify couldn't deploy %s", strings.Join(slices.Sorted(maps.Keys(failed)), ", "))
 }
 
 // wait polls Coolify's deployments (a deploy or a restart) until each finishes; done is the
 // word for a finished one ("deployed", "restarted").
 func (dp *deployer) wait(ctx context.Context, deps []deployment, names map[string]string, done string) error {
+	failed, err := dp.poll(ctx, deps, names, done)
+	if err != nil {
+		return err
+	}
+	return deployFailed(failed)
+}
+
+// poll waits for Coolify's deployments to finish, printing the end of the log of each one that
+// fails, and returns those logs by application name.
+func (dp *deployer) poll(ctx context.Context, deps []deployment, names map[string]string, done string) (map[string]string, error) {
 	pending := map[string]deployment{}
 	for _, dep := range deps {
 		if dep.DeploymentUUID != "" {
 			pending[dep.DeploymentUUID] = dep
 		}
 	}
-	var failed []string
+	failed := map[string]string{}
 	err := selfhosted.Poll(ctx, deployTimeout, "Coolify's deployments", func() (bool, error) {
 		for id, dep := range pending {
 			var st struct {
@@ -868,36 +941,43 @@ func (dp *deployer) wait(ctx context.Context, deps []deployment, names map[strin
 				dp.progress("deploy", "%s is %s", name, done)
 				delete(pending, id)
 			case st.Status == "failed" || strings.HasPrefix(st.Status, "cancelled"):
-				dp.printLogs(name, st.Logs)
-				failed = append(failed, name)
+				lines := visibleLog(st.Logs)
+				dp.printLogs(name, lines)
+				failed[name] = strings.Join(lines, "\n")
 				delete(pending, id)
 			}
 		}
 		return len(pending) == 0, nil
 	})
 	if err != nil {
-		return err
+		return nil, err
 	}
-	if len(failed) > 0 {
-		return failHint("read the build log above (or in Coolify's dashboard, Deployments), fix, and apply again", "Coolify couldn't deploy %s", strings.Join(failed, ", "))
-	}
-	return nil
+	return failed, nil
 }
 
-// printLogs writes the end of a failed deployment's visible log, redacted.
-func (dp *deployer) printLogs(name, raw string) {
+// visibleLog is the lines of a deployment's log that Coolify shows (its logs field is a JSON
+// list of entries).
+func visibleLog(raw string) []string {
 	var entries []struct {
 		Output string `json:"output"`
 		Hidden bool   `json:"hidden"`
 	}
 	if json.Unmarshal([]byte(raw), &entries) != nil {
-		return
+		return nil
 	}
 	var lines []string
 	for _, e := range entries {
 		if !e.Hidden {
 			lines = append(lines, strings.Split(strings.TrimRight(e.Output, "\n"), "\n")...)
 		}
+	}
+	return lines
+}
+
+// printLogs writes the end of a failed deployment's visible log, redacted.
+func (dp *deployer) printLogs(name string, lines []string) {
+	if lines == nil {
+		return
 	}
 	if len(lines) > 30 {
 		lines = lines[len(lines)-30:]

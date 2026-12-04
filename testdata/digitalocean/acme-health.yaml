@@ -1,0 +1,20 @@
+# Three services with HTTP health checks, built three ways: a Go buildpack API (no Dockerfile),
+# a buildpack web app whose language the spec doesn't name, and a prebuilt image.
+name: acme-health
+region: nyc
+services:
+  - name: api
+    github: { repo: acme/health, branch: main }
+    source_dir: api
+    environment_slug: go
+    http_port: 8080
+    health_check: { http_path: /healthz }
+  - name: web
+    github: { repo: acme/health, branch: main }
+    source_dir: web
+    http_port: 3000
+    health_check: { http_path: /up }
+  - name: admin
+    image: { registry_type: DOCKER_HUB, registry: acme, repository: admin, tag: '1.2' }
+    http_port: 8080
+    health_check: { http_path: /up }

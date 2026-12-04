@@ -210,8 +210,15 @@ type fakeCoolify struct {
 	tasks    map[string][]map[string]any
 	storages map[string][]map[string]any
 	deploys  map[string]int
-	ghKeys   int
-	n        int
+	// depApp is each deployment's application uuid; health each application's
+	// health_check_enabled; failLogs, by application name, the log of a deployment that fails
+	// (with the health check on, if noCheckTool).
+	depApp      map[string]string
+	health      map[string]bool
+	failLogs    map[string]string
+	noCheckTool bool
+	ghKeys      int
+	n           int
 }
 
 // Allowed request fields, from Coolify v4.7.10's ApplicationsController.
@@ -334,6 +341,7 @@ func (f *fakeCoolify) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		}
 		a := map[string]any{"uuid": f.id("app"), "name": body["name"], "environment_id": 7, "via": seg[1]}
 		f.apps = append(f.apps, a)
+		f.setHealth(a["uuid"].(string), body)
 		reply(201, map[string]any{"uuid": a["uuid"]})
 	case r.Method == "PATCH" && seg[0] == "applications" && len(seg) == 2:
 		if !checkFields() {
@@ -345,6 +353,7 @@ func (f *fakeCoolify) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 				return
 			}
 		}
+		f.setHealth(seg[1], body)
 		reply(200, map[string]any{"uuid": seg[1]})
 	case r.Method == "POST" && len(seg) == 3 && seg[0] == "applications" && seg[2] == "restart":
 		id := f.id("dep")
@@ -398,18 +407,40 @@ func (f *fakeCoolify) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		for _, u := range strings.Split(r.URL.Query().Get("uuid"), ",") {
 			id := f.id("dep")
 			f.deploys[id] = 0
+			if f.depApp == nil {
+				f.depApp = map[string]string{}
+			}
+			f.depApp[id] = u
 			deps = append(deps, map[string]any{"deployment_uuid": id, "resource_uuid": u, "message": "queued"})
 		}
 		reply(200, map[string]any{"deployments": deps})
 	case r.Method == "GET" && seg[0] == "deployments":
 		f.deploys[seg[1]]++
-		status := "in_progress"
+		status, logs := "in_progress", "[]"
 		if f.deploys[seg[1]] > 1 {
 			status = "finished"
+			app := f.depApp[seg[1]]
+			for _, a := range f.apps {
+				if l, ok := f.failLogs[fmt.Sprint(a["name"])]; ok && a["uuid"] == app && (!f.noCheckTool || f.health[app]) {
+					status = "failed"
+					entries, _ := json.Marshal([]map[string]any{{"output": "Starting deployment.", "hidden": false}, {"output": l, "hidden": false}, {"output": "secret internals", "hidden": true}})
+					logs = string(entries)
+				}
+			}
 		}
-		reply(200, map[string]any{"status": status, "logs": "[]"})
+		reply(200, map[string]any{"status": status, "logs": logs})
 	default:
 		reply(404, map[string]any{"message": "no route " + r.Method + " " + path})
+	}
+}
+
+// setHealth records an application's health_check_enabled from a create or update body.
+func (f *fakeCoolify) setHealth(uuid string, body map[string]any) {
+	if v, ok := body["health_check_enabled"].(bool); ok {
+		if f.health == nil {
+			f.health = map[string]bool{}
+		}
+		f.health[uuid] = v
 	}
 }
 
