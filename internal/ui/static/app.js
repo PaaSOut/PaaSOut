@@ -91,7 +91,10 @@ const pad = i => String(i).padStart(2, '0');
 const timeOf = t => { const d = new Date(t); return isNaN(d) ? '' : d.toTimeString().slice(0, 8); };
 const cap1 = s => s.charAt(0).toUpperCase() + s.slice(1);
 
-function badge(kind, text) { return h('span', { class: `badge b-${kind}` }, text || kind); }
+function badge(kind, text) { return h('span', { class: `badge b-${kind}` }, text || EFFECTS[kind] || kind); }
+// EFFECTS are the plan actions' effects in words (the badge class keeps the effect's id).
+const EFFECTS = { read: 'read-only', local: 'on this machine', create: 'creates', 'costs-money': 'costs money', destructive: 'replaces data', approve: 'needs you' };
+const rtName = n => (targets?.runtimes || []).find(r => r.name === n)?.title || (n === 'compose' ? 'Docker Compose + Caddy' : n);
 function spinner() { return h('span', { class: 'spin', 'aria-hidden': 'true' }); }
 
 function save() {
@@ -106,7 +109,7 @@ function toast(msg) {
 }
 
 async function copy(text) {
-  try { await navigator.clipboard.writeText(text); toast('Copied'); } catch (_) { toast('Copy failed: select the text instead'); }
+  try { await navigator.clipboard.writeText(text); toast('Copied'); } catch (_) { toast('Couldn’t copy: select the text and copy it instead'); }
 }
 
 /* ---------- sources: groups and detection, from `paasout sources` ---------- */
@@ -159,7 +162,7 @@ function detect(v) {
   const pre = v.match(/^([a-z]+):/);
   if (pre && !/^[a-z]:[\\/]/i.test(v)) {
     const s = (sources || []).find(x => x.prefix === pre[1]);
-    return s ? { text: s.title, state: 'on' } : { text: `No source reads ${pre[1]}: references (paasout sources lists them)`, state: 'bad' };
+    return s ? { text: s.title, state: 'on' } : { text: `PaaSOut doesn’t read ${pre[1]}: references. Pick a form from the list below.`, state: 'bad' };
   }
   for (const [re, name] of SPEC_FILES) if (re.test(v)) return { text: byName(name)?.title || name, state: 'on' };
   return { text: 'Repo folder: PaaSOut reads the first spec file in it', state: 'on' };
@@ -185,7 +188,7 @@ function platformSources() {
 
 async function post(url, body) {
   const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body || {}), credentials: 'same-origin' });
-  if (r.status === 403) throw new Error('This page is no longer signed in: open the address `paasout ui` printed in your terminal.');
+  if (r.status === 403) throw new Error('This page is no longer signed in. Open the address that `paasout ui` printed in your terminal.');
   return r.json();
 }
 
@@ -198,7 +201,7 @@ async function api(command, input) {
     if (j.ok === false && j.error) return { error: j.error };
     return { result: j };
   } catch (e) {
-    return { error: { code: 'UI_OFFLINE', message: e.message.includes('signed in') ? e.message : 'The UI server stopped answering. Is `paasout ui` still running in your terminal?' } };
+    return { error: { code: 'UI_OFFLINE', message: e.message.includes('signed in') ? e.message : 'This page lost touch with PaaSOut. Check that `paasout ui` is still running in your terminal, then try again.' } };
   } finally {
     busy[command] = false;
     render();
@@ -493,7 +496,7 @@ function topBar() {
     h('div', { class: 'top-actions' },
       h('button', { class: 'pill', type: 'button', onclick: openServers }, h('span', { class: 'wide-only' }, 'Apps on my servers'), h('span', { class: 'narrow-only' }, 'Servers'),
         S.servers ? h('span', { class: 'n' }, String(S.servers.length)) : null),
-      h('button', { class: 'pill', type: 'button', 'aria-label': 'Switch between light and dark', onclick: toggleTheme }, dark ? 'Light' : 'Dark')));
+      h('button', { class: 'pill', type: 'button', 'aria-label': dark ? 'Light mode' : 'Dark mode', onclick: toggleTheme }, dark ? 'Light' : 'Dark')));
 }
 
 function currentTheme() {
@@ -525,18 +528,18 @@ function sidebar() {
   const add = (k, v, cls) => { if (v) facts.push(h('dt', {}, k), h('dd', { class: cls || null }, v)); };
   add('From', S.source.mode === 'platform' && !r ? `${platformSources().find(s => s.prefix === S.source.platform)?.title.replace(/ \(.*\)$/, '') || ''} account` : (r ? `${r.app} on ${kindName(r.source?.kind)}${r.region ? ' · ' + r.region : ''}` : S.source.ref.trim() || 'Not set'), r ? null : 'm');
   if (p) add('To', `${p.target.server}: ${p.target.new ? `new ${provName(p.target.provider)} ${p.target.size}` : p.target.host}`);
-  else if (r && S.reached >= 2) add('To', t.mode === 'new' ? `a new ${provName(t.provider)} server` : t.mode === 'host' ? t.host || 'a server over SSH' : t.server || 'one of your servers');
+  else if (r && S.reached >= 2) add('To', t.mode === 'new' ? `a new ${provName(t.provider)} server` : t.mode === 'host' ? t.host || 'a server over SSH' : t.server || 'next to an app you’ve moved');
   else add('To', 'Chosen in step 03', 'soft');
-  if (r && S.reached >= 2) add('Runtime', p?.runtime || t.runtime);
+  if (r && S.reached >= 2) add('Runtime', rtName(p?.runtime || t.runtime));
   const cur = p?.savings?.current?.monthly_usd || (t.current_cost > 0 && S.reached >= 2 ? Number(t.current_cost) : 0) || r?.current_cost?.monthly_usd;
   const partial = !p?.savings && !(t.current_cost > 0 && S.reached >= 2) && r?.current_cost?.partial;
   if (cur) add('Today', `${usd(cur)}/month${partial ? ', containers only' : ''}`);
   if (p?.savings) add('After', `${usd(p.savings.new_monthly_usd)}/month`);
   else if (p?.target?.monthly_usd) add('After', `${usd(p.target.monthly_usd)}/month`);
   if (S.env.file && S.reached >= 3) add('Env file', S.env.file.split('/').pop(), 'm');
-  if (p) add('Plan', p.plan_id, 'm');
+  if (p) add('Plan id', p.plan_id, 'm');
   if (p) add('Approval', S.approved ? 'Approved by you' : 'Not approved yet', S.approved ? null : 'soft');
-  if (S.cutover) add('Cutover', 'Done: change DNS');
+  if (S.cutover) add('Cutover', 'Done. Next: change DNS');
   return h('aside', { class: 'side', 'aria-label': 'This migration' },
     h('div', {}, h('h2', {}, 'THIS MIGRATION'), h('dl', { class: 'facts' }, facts)),
     h('div', {}, h('h2', { class: 'soft' }, 'SAFE BY DEFAULT'), h('div', { class: 'safe' },
@@ -544,14 +547,14 @@ function sidebar() {
         .map(t => [h('i', { 'aria-hidden': 'true' }), h('span', {}, t)]))));
 }
 
-function errorBox(e, retry) {
+function errorBox(e, retry, retryLabel) {
   if (!e) return null;
   return h('div', { class: 'err', role: 'alert' },
     h('div', { class: 'c' }, e.code || 'ERROR'),
     h('div', { class: 'm' }, e.message),
     e.hint ? h('div', { class: 'h' }, h('b', {}, 'FIX'), e.hint) : null,
-    e.retry_command ? h('div', { class: 'h' }, h('b', {}, 'THEN'), h('code', {}, e.retry_command)) : null,
-    retry ? h('div', {}, h('button', { class: 'btn sm', type: 'button', onclick: retry }, 'Retry')) : null);
+    e.retry_command ? h('div', { class: 'h' }, h('b', {}, 'THEN RUN'), h('code', {}, e.retry_command)) : null,
+    retry ? h('div', {}, h('button', { class: 'btn sm', type: 'button', onclick: retry }, retryLabel || 'Retry')) : null);
 }
 
 function head(n, eyebrow, title, lead) {
@@ -586,12 +589,12 @@ function screenSource() {
     const r = S.report;
     body = [
       h('div', { class: 'card-b' },
-        h('label', { class: 'label', for: 'src' }, 'Spec file, repo folder or reference'),
+        h('label', { class: 'label', for: 'src' }, 'Spec file, repo folder or app reference'),
         h('div', { class: 'inline' },
           h('input', { id: 'src', type: 'text', class: 'mono big', value: S.source.ref, placeholder: 'path/to/repo', spellcheck: 'false', autocomplete: 'off',
             oninput: e => { S.source.ref = e.target.value; S.source.read = false; updateDetect(); }, onkeydown: e => { if (e.key === 'Enter') doAnalyze(); } }),
           primary(busy.analyze ? 'Reading' : 'Analyze', () => doAnalyze(), { busy: busy.analyze, busyLabel: 'Reading', disabled: !S.source.ref.trim() })),
-        h('div', { class: 'detect' }, h('span', { class: 'd ' + det.state, id: 'det' }, h('i'), h('span', {}, det.text)), h('span', {}, 'Read-only: analyze reads the file and changes nothing anywhere.')),
+        h('div', { class: 'detect' }, h('span', { class: 'd ' + det.state, id: 'det' }, h('i'), h('span', {}, det.text)), h('span', {}, 'Read-only: analyzing reads the app and changes nothing anywhere.')),
         errorBox(S.error),
         S.source.read && r ? h('div', { class: 'strip ok' }, h('span', {}, 'Read ', h('code', {}, S.source.ref), `: ${r.app}, ${plural((r.components || []).length, 'component')}. Nothing was changed.`),
           h('button', { class: 'link', type: 'button', onclick: () => go('analyze') }, next('analyze'))) : null),
@@ -611,10 +614,10 @@ function screenSource() {
         h('div', { class: 'inline' }, plats.map(s => h('button', { class: 'opt', type: 'button', 'aria-pressed': String(s.prefix === src?.prefix),
           onclick: () => { S.source.platform = s.prefix; S.source.apps = []; S.source.tokenSet = false; render(); } }, PLATFORMS[s.name.split('-')[0]] || s.title))),
         src ? h('label', { class: 'field' }, h('span', { class: 'label' }, 'Token ', h('code', { class: 'muted' }, src.token_env.join(' or '))),
-          h('div', { class: 'inline' }, h('input', { id: 'tok', type: 'password', autocomplete: 'off', placeholder: S.source.tokenSet ? 'set for this session' : 'paste a read-only token' }),
+          h('div', { class: 'inline' }, h('input', { id: 'tok', type: 'password', autocomplete: 'off', placeholder: S.source.tokenSet ? 'set until you stop paasout ui' : 'paste a read-only token' }),
             primary(busy['sources apps'] ? 'Listing' : 'List apps', listApps, { busy: busy['sources apps'], busyLabel: 'Listing' })),
-          h('small', {}, (src.token_help ? src.token_help.replace(/,? then export [A-Z_]+=\.\.\.$/, '.') + ' ' : '') + 'Set for this paasout process only: never saved, never shown again.')) : null,
-        h('div', { class: 'detect' }, S.source.tokenSet ? h('span', { class: 'd on' }, h('i'), h('span', {}, 'Token set for this session')) : null, h('span', {}, 'Read-only: listing apps changes nothing anywhere.')),
+          h('small', {}, (src.token_help ? src.token_help.replace(/,? then export [A-Z_]+=\.\.\.$/, '.') + ' ' : '') + 'Kept in memory until you stop paasout ui: never saved, never shown again.')) : null,
+        h('div', { class: 'detect' }, S.source.tokenSet ? h('span', { class: 'd on' }, h('i'), h('span', {}, 'Token set until you stop paasout ui')) : null, h('span', {}, 'Read-only: listing apps changes nothing anywhere.')),
         errorBox(S.error)),
       S.source.apps?.length ? sec('Apps in this account', h('code', {}, `paasout sources apps ${S.source.platform}`),
         h('div', { class: 'list' }, S.source.apps.map(a => h('div', { class: 'li' },
@@ -646,19 +649,19 @@ function finding(g) {
 
 function screenAnalyze() {
   const r = S.report;
-  if (!r) return [head(2, '', 'Analyze'), h('p', { class: 'muted' }, 'Pick an app first.')];
+  if (!r) return [head(2, '', 'Analyze'), h('p', { class: 'muted' }, 'Pick an app on step 01 first.')];
   const counts = r.counts || {};
   const moving = (r.placement || []).filter(p => p.type === 'component' && !S.keep.includes(p.name)).length;
   const comps = (r.placement || []).filter(p => p.type === 'component').length;
   const cost = r.current_cost;
   const stats = h('div', { class: 'grid3' },
-    h('div', { class: 'stat' }, h('span', { class: 'kicker' }, 'Moving'), h('span', { class: 'v' }, `${moving} of ${comps}`), h('span', { class: 's' }, `components; ${plural(dbMoves().length, 'database')} too`)),
-    h('div', { class: 'stat' }, h('span', { class: 'kicker' }, 'Secrets'), h('span', { class: 'v' }, String((r.secret_keys || []).length)), h('span', { class: 's' }, 'values you supply')),
+    h('div', { class: 'stat' }, h('span', { class: 'kicker' }, 'Moving'), h('span', { class: 'v' }, `${moving} of ${comps}`), h('span', { class: 's' }, dbMoves().length ? `components, plus ${plural(dbMoves().length, 'database')}` : 'components; databases stay')),
+    h('div', { class: 'stat' }, h('span', { class: 'kicker' }, 'Secrets'), h('span', { class: 'v' }, String((r.secret_keys || []).length)), h('span', { class: 's' }, 'values you add on step 04')),
     counts.blocker
       ? h('div', { class: 'stat' }, h('span', { class: 'kicker' }, 'Blockers'), h('span', { class: 'v st-bad' }, String(counts.blocker)), h('span', { class: 's' }, `to fix first; ${plural(counts.warning || 0, 'warning')}`))
-      : h('div', { class: 'stat' }, h('span', { class: 'kicker' }, 'Warnings'), h('span', { class: 'v' }, String(counts.warning || 0)), h('span', { class: 's' }, `no blockers; ${counts.info || 0} handled for you`)),
+      : h('div', { class: 'stat' }, h('span', { class: 'kicker' }, 'Warnings'), h('span', { class: 'v' }, String(counts.warning || 0)), h('span', { class: 's' }, `no blockers; ${counts.info || 0} more handled for you`)),
     h('div', { class: 'stat' }, h('span', { class: 'kicker' }, 'Today'), h('span', { class: 'v' }, cost ? usd(cost.monthly_usd) : 'unknown'),
-      h('span', { class: 's' }, cost ? `a month: ${cost.basis}${cost.partial ? ', not counting databases or storage' : ''}` : 'enter your bill on Target')));
+      h('span', { class: 's' }, cost ? `per month: ${cost.basis}${cost.partial ? ', not counting databases or storage' : ''}` : 'add your bill on step 03')));
 
   const rows = (r.placement || []).map(p => {
     const isDB = p.type === 'database';
@@ -690,10 +693,10 @@ function screenAnalyze() {
       info.length ? h('details', { class: 'more' }, h('summary', {}, `${plural(info.length, 'more')} handled automatically or for your information`), h('div', { class: 'list finds' }, info.map(finding))) : null)),
     card(sec('Secrets the app needs · names only', null,
       h('div', { class: 'chips' }, (r.secret_keys || []).map(k => h('span', { class: 'kchip ' + (missing.has(k) ? 'missing' : 'have') }, k))),
-      h('div', { class: 'hint' }, 'You give the values in an env file on step 04. They go from that file to the server and never reach this page.'))),
+      h('div', { class: 'hint' }, 'You add the values in an env file on step 04. They go from that file to the server and never reach this page.'))),
     h('div', { class: 'actions' },
       primary(next('target'), () => { loadTargets(); go('target'); }, { disabled: (counts.blocker || 0) > 0 }),
-      (counts.blocker || 0) > 0 ? h('span', { class: 'muted small' }, 'Fix the blockers first, then analyze again.') : null),
+      (counts.blocker || 0) > 0 ? h('span', { class: 'muted small' }, 'Fix the blockers, then analyze the app again on step 01.') : null),
   ];
 }
 
@@ -722,8 +725,10 @@ function screenTarget() {
   const provs = targets?.providers || [];
   const where = h('div', { class: 'choices' },
     choice(t.mode === 'new', () => set('mode', 'new'), 'A new server', 'PaaSOut creates it at a cloud provider, sized for the app'),
-    choice(t.mode === 'host', () => set('mode', 'host'), 'A server you have', 'Any Linux server you can reach over SSH'),
-    choice(t.mode === 'server', () => set('mode', 'server'), 'One of your PaaSOut servers', servers.length ? `${plural(servers.length, 'server')}, next to the apps already there` : 'None yet'));
+    choice(t.mode === 'host', () => set('mode', 'host'), 'A server you already run', 'Any Linux server you can reach over SSH'),
+    choice(t.mode === 'server', () => set('mode', 'server'), 'Next to an app you’ve moved', servers.length
+      ? servers.map(s => `${s.name} · ${(s.apps || []).join(', ') || 'no apps yet'}`).join('; ')
+      : 'None yet: after your first move, its server shows up here'));
   let detail;
   if (t.mode === 'new') {
     const need = newServerNeed();
@@ -741,40 +746,40 @@ function screenTarget() {
         h('label', { class: 'field' }, h('span', { class: 'label' }, 'Server name'), h('input', { type: 'text', class: 'mono', value: t.server, placeholder: 'apps-1', oninput: e => { t.server = e.target.value; save(); } }))),
       envs.length ? h('div', { class: 'field' }, h('span', { class: 'label' }, `${prov.title} ${envs.length > 1 ? 'credentials' : 'token'} `, h('code', { class: 'muted' }, prov.token_env.join(prov.token_all_required ? ' and ' : ' or '))),
         h('div', { class: 'inline' }, envs.map(env => h('input', { id: 'ptok-' + env, type: 'password', 'data-provider-token': env, 'aria-label': env, autocomplete: 'off', spellcheck: 'false',
-          placeholder: S.provTokens[env] ? 'set for this session' : sizesOK ? 'set in your environment' : envs.length > 1 ? env : 'paste a token',
+          placeholder: S.provTokens[env] ? 'set until you stop paasout ui' : sizesOK ? 'set in your environment' : envs.length > 1 ? env : 'paste a token',
           onkeydown: e => { if (e.key === 'Enter') setProviderTokens(); } })),
           primary('Set', setProviderTokens)),
-        h('small', {}, (prov.token_help ? prov.token_help.replace(/,? then export [A-Z_]+=\.\.\.$/, '.') + ' ' : '') + 'Set for this paasout process only: never saved, never shown again. Planning only reads sizes; the server is created on apply.')) : null,
+        h('small', {}, (prov.token_help ? prov.token_help.replace(/,? then export [A-Z_]+=\.\.\.$/, '.') + ' ' : '') + 'Kept in memory until you stop paasout ui: never saved, never shown again. Planning only reads sizes and prices; the server is created, and billed, only after you approve the plan.')) : null,
       h('div', { class: 'field' }, h('span', { class: 'label' }, 'Size'), h('small', {}, `The app needs about ${gb(need)}, with room for builds.`,
-        busy['targets sizes'] ? ' Reading sizes…' : S.sizesError ? ` Sizes appear here once the token is set (${S.sizesError.message}).` : '')),
+        busy['targets sizes'] ? ' Reading sizes…' : S.sizesError ? ` Sizes show here once the token is set (${S.sizesError.message}).` : '')),
       h('div', { class: 'choices' },
         choice(!t.size, () => set('size', ''), 'Cheapest that fits', 'PaaSOut picks the smallest shared-CPU size with room for the app and its builds', h('span', { class: 'p' }, 'auto')),
         shownSizes(S.sizes || [], t.size).map(z => choice(t.size === z.slug, () => set('size', z.slug), z.slug, `${gb(z.memory_mb)} RAM · ${z.vcpus} vCPU · ${z.disk_gb} GB disk`,
-          [h('span', { class: 'p' }, `${usd(z.price_monthly_usd)}/month`), z.suggested ? h('span', { class: 'flag' }, badge('ok', 'picked')) : !z.fits ? h('span', { class: 'flag' }, badge('warning', 'too small')) : null]))),
+          [h('span', { class: 'p' }, `${usd(z.price_monthly_usd)}/month`), z.suggested ? h('span', { class: 'flag' }, badge('ok', 'PaaSOut’s pick')) : !z.fits ? h('span', { class: 'flag' }, badge('warning', 'too small')) : null]))),
     ];
   } else if (t.mode === 'host') {
     detail = h('div', { class: 'grid2' },
-      h('label', { class: 'field' }, h('span', { class: 'label' }, 'SSH address'), h('input', { type: 'text', class: 'mono', value: t.host, placeholder: 'root@203.0.113.10', oninput: e => { t.host = e.target.value; save(); } }), h('small', {}, 'Your own SSH keys are used. Planning inspects it read-only.')),
-      h('label', { class: 'field' }, h('span', { class: 'label' }, 'Save it as'), h('input', { type: 'text', class: 'mono', value: t.server, placeholder: 'apps-1', oninput: e => { t.server = e.target.value; save(); } })));
+      h('label', { class: 'field' }, h('span', { class: 'label' }, 'SSH address'), h('input', { type: 'text', class: 'mono', value: t.host, placeholder: 'root@203.0.113.10', oninput: e => { t.host = e.target.value; save(); } }), h('small', {}, 'PaaSOut connects with your own SSH keys. Planning only looks; it changes nothing on the server.')),
+      h('label', { class: 'field' }, h('span', { class: 'label' }, 'Name it'), h('input', { type: 'text', class: 'mono', value: t.server, placeholder: 'apps-1', oninput: e => { t.server = e.target.value; save(); } })));
   } else {
     detail = servers.length ? h('div', { class: 'choices' }, servers.map(s => choice(t.server === s.name, () => set('server', s.name), s.name,
-      `${provName(s.provider)}${s.region ? ' · ' + s.region : ''}${s.memory_mb ? ' · ' + gb(s.memory_mb) : ''}`, h('span', { class: 'p' }, (s.apps || []).join(', ') || 'no apps yet'))))
-      : h('p', { class: 'muted' }, 'No servers yet: create one, or use a server you have.');
+      `${provName(s.provider)}${s.region ? ' · ' + s.region : ''}${s.memory_mb ? ' · ' + gb(s.memory_mb) : ''}`, h('span', { class: 'p' }, (s.apps || []).join(', ') || 'No apps yet'))))
+      : h('p', { class: 'muted' }, 'None yet: after your first move, its server shows up here. For now, choose a new server or one you already run.');
   }
   const rts = targets?.runtimes || [{ name: 'compose', title: 'Docker Compose + Caddy' }];
   return [
-    head(3, 'read-only', 'Where does it go?', 'A new server, one you already run, or next to apps PaaSOut put on a server before. Planning inspects it read-only and changes nothing.'),
+    head(3, 'read-only', 'Where does it go?', 'A new server, one you already run, or next to an app you’ve moved before. Choosing changes nothing: planning only looks.'),
     errorBox(S.error),
     card(sec('Server', h('code', {}, '--new, --host, --server'), h('div', { class: 'stack' }, where, detail))),
     card(sec('Runtime · what runs the app afterwards', h('code', {}, '--runtime'), h('div', { class: 'choices' },
-      rts.map(rt => choice(t.runtime === rt.name, () => set('runtime', rt.name), rt.title, rt.name === 'compose' ? 'The default: plain files you can read, no dashboard' : null))))),
+      rts.map(rt => choice(t.runtime === rt.name, () => set('runtime', rt.name), rt.title, rt.name === 'compose' ? 'The default: plain files you can read, no dashboard to run' : null))))),
     h('div', { class: 'grid2' },
-      card(sec('Databases', h('a', { href: '#', onclick: e => { e.preventDefault(); go('analyze'); } }, 'change'), h('div', { class: 'chips' },
+      card(sec('Databases', h('a', { href: '#', onclick: e => { e.preventDefault(); go('analyze'); } }, 'Change on step 02'), h('div', { class: 'chips' },
         databaseNames().map(d => h('span', { class: 'kchip ' + (dbMoves().includes(d) ? 'have' : '') }, `${d}: ${dbMoves().includes(d) ? 'moves' : 'stays'}`))),
         !databaseNames().length ? h('p', { class: 'muted small' }, 'No databases.') : null)),
       card(sec('Today’s cost', h('code', {}, '--current-cost'), h('label', { class: 'field' }, h('span', { class: 'label' }, 'Your monthly bill, in USD'),
         h('input', { type: 'number', min: '0', step: '0.01', value: t.current_cost || '', placeholder: r?.current_cost ? String(r.current_cost.monthly_usd) : 'from your bill', oninput: e => { t.current_cost = Number(e.target.value) || 0; save(); } }),
-        h('small', {}, 'For the savings line. Leave out what stays where it is, such as Spaces.'))))),
+        h('small', {}, 'Used only to show what you save. Leave out what stays where it is, such as Spaces.'))))),
     card(sec('What PaaSOut sets up on the server · untick to skip', h('code', {}, '--skip'), h('div', { class: 'grid2' },
       FEATURES.map(([id, title, desc]) => h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: !t.skip.includes(id), onchange: e => { t.skip = e.target.checked ? t.skip.filter(s => s !== id) : [...t.skip, id]; save(); } }),
         h('span', {}, h('b', {}, title), h('br'), h('span', { class: 'muted small' }, desc))))))),
@@ -796,17 +801,17 @@ function screenSecrets() {
   const body = mode === 'existing'
     ? h('div', { class: 'card-b' }, h('label', { class: 'label', for: 'envpath' }, 'Env file'),
       h('div', { class: 'inline' }, h('input', { id: 'envpath', type: 'text', class: 'mono big', value: S.env.file, placeholder: './shop.env', spellcheck: 'false', onkeydown: e => { if (e.key === 'Enter') doCheckEnv(); } }),
-        primary('Check it', doCheckEnv, { busy: busy.analyze, busyLabel: 'Checking' })),
-      h('div', { class: 'detect' }, h('span', {}, 'One KEY=VALUE per line. Only its keys are read here, to see what’s missing.')))
+        primary('Check the file', doCheckEnv, { busy: busy.analyze, busyLabel: 'Checking' })),
+      h('div', { class: 'detect' }, h('span', {}, 'One KEY=VALUE per line. This page reads only the names, to see what’s missing.')))
     : h('div', { class: 'card-b' },
       h('label', { class: 'field' }, h('span', { class: 'label' }, 'Save as a new file'), h('input', { id: 'newpath', type: 'text', class: 'mono', value: `./${r?.app || 'app'}.env`, spellcheck: 'false' }),
-        h('small', {}, 'Created with permissions 0600. It never overwrites a file. Keep it out of git.')),
+        h('small', {}, 'Only you can read it (permissions 0600). It never overwrites a file. Keep it out of git.')),
       h('div', { class: 'grid2' }, keys.map(k => h('label', { class: 'field' }, h('span', { class: 'label mono' }, k),
         h('input', { type: 'password', 'data-secret': k, autocomplete: 'off', spellcheck: 'false', placeholder: missing.includes(k) ? 'value' : 'already set' })))),
       h('div', { class: 'row' }, primary('Save the file', doWriteEnv, { busy: busy.envfile, busyLabel: 'Saving' }),
-        h('span', { class: 'muted small' }, 'Values go into the file and are cleared from this page.')));
+        h('span', { class: 'muted small' }, 'The values go into the file, then this page clears them.')));
   return [
-    head(4, '', 'Where do the secret values come from?', `${r?.app || 'The app'} needs ${plural(keys.length, 'value')} the platform kept for it. They go from a file on this machine straight to the server; this page only ever shows their names.`),
+    head(4, '', 'Where do the secret values come from?', `${r?.app || 'The app'} needs ${plural(keys.length, 'secret value')} that the platform kept for it. They go from a file on this machine straight to the server; this page only ever shows their names.`),
     errorBox(S.error),
     card(sec('Values needed · names only', h('code', {}, missing.length ? `${missing.length} missing` : 'all present'),
       h('div', { class: 'chips' }, keys.map(k => h('span', { class: 'kchip ' + (missing.includes(k) ? 'missing' : 'have') }, (missing.includes(k) ? '' : '✓ ') + k))))),
@@ -814,7 +819,7 @@ function screenSecrets() {
       ready ? h('div', { class: 'sec' }, h('div', { class: 'strip ok' }, h('span', {}, `All ${plural(keys.length, 'value')} are in `, h('code', {}, S.env.file.split('/').pop()), S.env.written ? ' (0600). Nothing is missing.' : '. Nothing is missing.'))) : null),
     h('div', { class: 'actions' },
       primary('Make the plan', doPlan, { busy: busy.plan, busyLabel: 'Planning', disabled: !S.env.file }),
-      busy.plan ? h('span', { class: 'muted small' }, S.planProgress || 'reading the target') : !S.env.file ? h('span', { class: 'muted small' }, 'Choose or write an env file first.') : missing.length ? h('span', { class: 'muted small' }, 'You can plan now; apply needs every value.') : h('span', { class: 'muted small' }, 'Planning reads prices and changes nothing.')),
+      busy.plan ? h('span', { class: 'muted small' }, S.planProgress || 'Reading the server and prices') : !S.env.file ? h('span', { class: 'muted small' }, 'Choose or write an env file first.') : missing.length ? h('span', { class: 'muted small' }, 'You can plan now, but every value must be in the file before the deploy.') : h('span', { class: 'muted small' }, 'Planning reads prices and changes nothing.')),
   ];
 }
 
@@ -824,10 +829,10 @@ function moneyBand(s, target) {
   if (s?.current && s.monthly_savings_usd > 0) {
     const pct = Math.round(100 * s.monthly_savings_usd / s.current.monthly_usd);
     return h('div', { class: 'money' },
-      h('div', {}, h('div', { class: 'kicker' }, 'Per month'), h('div', { class: 'big' }, h('span', { class: 'from' }, usd(s.current.monthly_usd)), h('span', { class: 'arr' }, '→'), usd(s.new_monthly_usd), h('span', { class: 'per' }, '/mo'))),
+      h('div', {}, h('div', { class: 'kicker' }, 'Per month'), h('div', { class: 'big' }, h('span', { class: 'from' }, usd(s.current.monthly_usd)), h('span', { class: 'arr' }, '→'), usd(s.new_monthly_usd), h('span', { class: 'per' }, '/month'))),
       h('div', {}, h('div', { class: 'say' }, `About ${usd(Math.round(s.annual_savings_usd))} a year saved (${pct}% less).`), h('div', { class: 'basis' }, `Today: ${s.current.basis}. After: ${s.new_basis}.`)));
   }
-  if (target?.monthly_usd) return h('div', { class: 'stat' }, h('span', { class: 'kicker' }, 'New cost'), h('span', { class: 'v' }, `${usd(target.monthly_usd)}/month`), h('span', { class: 's' }, 'for the new server. Add today’s bill on step 03 for the savings line.'));
+  if (target?.monthly_usd) return h('div', { class: 'stat' }, h('span', { class: 'kicker' }, 'New cost'), h('span', { class: 'v' }, `${usd(target.monthly_usd)}/month`), h('span', { class: 's' }, 'for the new server. Add today’s bill on step 03 to see what you save.'));
   return null;
 }
 
@@ -853,7 +858,7 @@ function capacity(c) {
 
 function screenPlan() {
   const p = S.plan;
-  if (!p) return [head(5, '', 'The plan'), h('p', { class: 'muted' }, 'Make the plan on step 04.')];
+  if (!p) return [head(5, '', 'Plan'), h('p', { class: 'muted' }, 'Make the plan on step 04 first.')];
   const t = p.target;
   const blockers = (p.gotchas || []).filter(g => g.severity === 'blocker');
   const warnings = (p.gotchas || []).filter(g => g.severity === 'warning');
@@ -861,7 +866,7 @@ function screenPlan() {
   const missing = p.missing_secrets || [];
   const canApprove = !blockers.length && !missing.length;
   return [
-    head(5, 'nothing has changed yet', 'Here’s the plan. Does it look right?', `Move ${p.app} to ${where} with ${p.runtime}. Every change is listed; if anything changes, the plan id does too.`),
+    head(5, 'nothing has changed yet', 'Here’s the plan. Does it look right?', `Move ${p.app} to ${where}, run by ${rtName(p.runtime)}. Every change is listed below. If anything changes, the plan gets a new id.`),
     errorBox(S.error),
     moneyBand(p.savings, t),
     card(sec('What happens, in order', h('code', {}, p.plan_id),
@@ -874,9 +879,9 @@ function screenPlan() {
         h('span', { class: 'r' }, pl.moves ? badge('moves', 'moves') : badge('read', 'stays')))))))),
     blockers.length || warnings.length ? card(sec('Before you approve', h('code', {}, `${plural(blockers.length, 'blocker')}, ${plural(warnings.length, 'warning')}`),
       h('div', { class: 'list finds' }, [...blockers, ...warnings].map(finding)))) : null,
-    missing.length ? errorBox({ code: 'MISSING_SECRETS', message: `${plural(missing.length, 'secret value')} missing: ${missing.join(', ')}`, hint: 'add them on step 04, then make the plan again' }) : null,
+    missing.length ? errorBox({ code: 'MISSING_SECRETS', message: `${plural(missing.length, 'secret value')} missing: ${missing.join(', ')}`, hint: 'add them to the env file on step 04, then make the plan again' }) : null,
     h('div', { class: 'actions' },
-      primary('Approve and apply →', () => go('approve'), { cls: 'go lg', disabled: !canApprove }),
+      primary('Review and approve →', () => go('approve'), { cls: 'go lg', disabled: !canApprove }),
       h('a', { class: 'btn ghost', href: '/api/plan-file?path=' + encodeURIComponent(S.planFile), download: S.planFile.split('/').pop() }, 'Download plan file'),
       h('code', { class: 'muted small' }, S.planFile)),
   ];
@@ -886,24 +891,24 @@ function screenPlan() {
 
 function screenApprove() {
   const p = S.plan;
-  if (!p) return [head(6, '', 'Approve'), h('p', { class: 'muted' }, 'Make a plan first.')];
+  if (!p) return [head(6, '', 'Approve'), h('p', { class: 'muted' }, 'Make the plan on step 04 first.')];
   const paid = (p.actions || []).filter(a => a.effect === 'costs-money');
   const rest = (p.actions || []).filter(a => a.effect !== 'costs-money');
   return [
-    head(6, 'your decision', 'Do you approve this plan?', 'When you approve, PaaSOut carries out exactly this plan, and nothing else.'),
+    head(6, 'your decision', 'Do you approve this plan?', 'When you approve, PaaSOut starts carrying out exactly this plan, and nothing else.'),
     errorBox(S.error),
     h('section', { class: 'decide' },
       h('div', { class: 'row' }, h('span', { class: 'kicker' }, 'You’re approving'), h('span', { class: 'id' }, p.plan_id), h('span', { class: 'sp' }), badge('approve', 'a person’s step')),
       h('ul', {},
-        paid.map(a => h('li', {}, h('b', {}, a.title), ', billed by the provider from today.')),
-        h('li', {}, `${plural(rest.length, 'more step')} on the server: `, rest.map(a => a.id).join(', '), '.'),
+        paid.map(a => h('li', {}, h('b', {}, a.title), '. Your provider bills it from the moment it’s created.')),
+        h('li', {}, `${plural(rest.length, 'more step')} to set up the server and deploy the app, as listed on the plan (step 05).`),
         h('li', {}, 'The old app keeps running, untouched, until you cut over. Cutover asks you again.')),
       h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: S.readPlan, onchange: e => { S.readPlan = e.target.checked; render(); } }),
         h('span', {}, `I’ve read ${p.plan_id} and want PaaSOut to carry it out now.`)),
       h('div', { class: 'actions' }, primary('Approve and apply', doApprove, { cls: 'go lg', disabled: !S.readPlan, busy: busy.approve, busyLabel: 'Approving' }),
         h('button', { class: 'btn ghost', type: 'button', onclick: () => go('plan') }, 'Back to the plan'))),
     h('div', { class: 'note' }, h('span', {}, 'This records the same approval as ', h('code', {}, `paasout approve ${S.planFile}`),
-      ', bound to this plan id: if anything changes, the id changes and needs a new approval. ', h('b', {}, 'Agents can’t approve'), ': only a person at this machine can.')),
+      ', for this plan id only: if anything changes, the plan gets a new id and needs a new approval. ', h('b', {}, 'Agents can’t approve'), ': only a person at this machine can.')),
   ];
 }
 
@@ -936,7 +941,7 @@ function terminal(label, run) {
 
 function screenDeploy() {
   const p = S.plan, run = S.run;
-  if (!p) return [head(7, '', 'Deploy'), h('p', { class: 'muted' }, 'Approve a plan first.')];
+  if (!p) return [head(7, '', 'Deploy'), h('p', { class: 'muted' }, 'Approve the plan on step 06 first.')];
   const actions = p.actions || [];
   const states = stepStates(actions, run);
   const done = states.filter(s => s === 'done').length;
@@ -947,7 +952,7 @@ function screenDeploy() {
   return [
     head(7, 'applying the approved plan', title, run?.status === 'error' ? 'Fix what it says, then retry. The approval still holds, and steps already done aren’t repeated.' : `Live from the server. The old app on ${kindName(S.report?.source?.kind || p.source?.kind)} is untouched.`),
     h('div', { class: 'stack' }, h('div', { class: 'row' }, h('span', { class: 'kicker' }, `${done} of ${actions.length} steps`), h('span', { class: 'sp' }), run?.status === 'running' ? h('span', { class: 'live' }, 'RUNNING') : null), meter),
-    run?.status === 'error' ? errorBox(run.error, doApply) : null,
+    run?.status === 'error' ? errorBox(run.error, doApply, 'Retry the deploy') : null,
     run?.status === 'ok' && o ? h('div', { class: 'strip ok' }, h('span', {}, h('b', {}, `${o.app} is running on ${o.server}`), ` (${o.address}). The old app is untouched.`),
       h('button', { class: 'link', type: 'button', onclick: () => { go('preview'); doVerify(); } }, next('preview'))) : null,
     h('div', { class: 'deploy' },
@@ -960,7 +965,7 @@ function screenDeploy() {
 
 function screenPreview() {
   const o = S.outcome, v = S.verify;
-  if (!o) return [head(8, '', 'Preview'), h('p', { class: 'muted' }, 'Deploy first.')];
+  if (!o) return [head(8, '', 'Preview'), h('p', { class: 'muted' }, 'Deploy the app on step 07 first.')];
   const checks = v?.checks || [];
   const ok = checks.length && checks.every(c => !c.error && c.status < 500);
   return [
@@ -968,7 +973,7 @@ function screenPreview() {
     errorBox(S.error),
     card(sec('Preview URL', h('code', {}, 'paasout verify'),
       h('div', { class: 'url' }, h('a', { class: 'big', href: o.preview_url, target: '_blank', rel: 'noopener noreferrer' }, o.preview_url), h('span', { class: 'sp' }),
-        h('a', { class: 'btn ghost sm', href: o.preview_url, target: '_blank', rel: 'noopener noreferrer' }, 'Open ↗'),
+        h('a', { class: 'btn ghost sm', href: o.preview_url, target: '_blank', rel: 'noopener noreferrer', 'aria-label': 'Open the preview in a new tab' }, 'Open ↗'),
         primary('Check again', doVerify, { cls: 'sm', busy: busy.verify, busyLabel: 'Checking' })))),
     h('div', { class: 'grid2' },
       card(sec('HTTP checks', v ? (ok ? badge('ok', 'all pass') : badge('error', 'failing')) : busy.verify ? loading('checking') : null,
@@ -980,7 +985,7 @@ function screenPreview() {
         const [name, ...rest] = c.split(' ');
         return h('div', { class: 'li' }, h('span', { class: 'nm' }, name), h('span', { class: 'tx muted small' }, rest.join(' ')));
       }))))),
-    v?.dns?.length ? card(sec('DNS · switched at cutover', null, h('div', { class: 'list' }, v.dns.map(d => h('div', { class: 'li' },
+    v?.dns?.length ? card(sec('DNS · you switch it after cutover', null, h('div', { class: 'list' }, v.dns.map(d => h('div', { class: 'li' },
       h('span', { class: 'nm' }, d.domain), h('span', { class: 'tx mono small muted' }, (d.addresses || []).join(', ')),
       h('span', { class: 'r' }, d.points_here ? h('span', { class: 'st-ok' }, 'points here') : h('span', { class: 'st-wait' }, 'still the old platform'))))))) : null,
     card(sec('Test it, then cut over', null, h('ol', { class: 'todo' },
@@ -996,12 +1001,12 @@ function screenPreview() {
 
 function screenCutover() {
   const p = S.plan, c = S.cutover;
-  if (!p) return [head(9, '', 'Cutover'), h('p', { class: 'muted' }, 'Deploy first.')];
+  if (!p) return [head(9, '', 'Cutover'), h('p', { class: 'muted' }, 'Deploy the app on step 07 first.')];
   if (!c) {
     const running = S.cutoverRun?.status === 'running';
     return [
       head(9, 'its own approval', running ? 'Cutting over…' : 'Ready to cut over?', 'A final copy replaces the server’s test data with the old database’s, checks every table’s row count, and restarts the app. Then you change DNS.'),
-      errorBox(S.error), S.cutoverRun?.status === 'error' ? errorBox(S.cutoverRun.error, doCutover) : null,
+      errorBox(S.error), S.cutoverRun?.status === 'error' ? errorBox(S.cutoverRun.error, doCutover, 'Retry the cutover') : null,
       h('section', { class: 'decide' },
         h('div', { class: 'row' }, h('span', { class: 'kicker' }, 'Cutover of'), h('span', { class: 'id' }, p.app), h('span', { class: 'muted small' }, `on ${p.target.server}`), h('span', { class: 'sp' }), badge('destructive', 'replaces the server’s data')),
         h('ul', {}, (p.data_copies || []).map(d => h('li', {}, 'Final copy of ', h('b', {}, d.database), ` (${d.engine}) from `, h('code', {}, d.from), '.')),
@@ -1010,7 +1015,7 @@ function screenCutover() {
         h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: S.oldStopped, disabled: running, onchange: e => { S.oldStopped = e.target.checked; render(); } }),
           h('span', {}, 'The old app has stopped writing to its database (maintenance mode, or scaled to zero).')),
         h('div', { class: 'actions' }, primary('Approve cutover and run it', doCutover, { cls: 'go lg', disabled: !S.oldStopped, busy: running || busy.approve, busyLabel: 'Cutting over' }))),
-      h('div', { class: 'note' }, h('span', {}, 'This records the same approval as ', h('code', {}, `paasout approve ${S.planFile} --cutover`), ', bound to the server, the data sources and the env file.')),
+      h('div', { class: 'note' }, h('span', {}, 'This records the same approval as ', h('code', {}, `paasout approve ${S.planFile} --cutover`), ', for this server, these data sources and this env file only: if one of them changes, it asks you again.')),
       S.cutoverRun ? terminal(`cutover · ${S.planFile}`, S.cutoverRun) : null,
     ];
   }
@@ -1018,12 +1023,12 @@ function screenCutover() {
     head(9, 'done on the server', `${c.app} is ready on ${c.server}. Switch DNS to go live.`, 'The final copy matched table by table and the app restarted. Change these records at your DNS provider.'),
     errorBox(S.error),
     p.savings ? moneyBand(p.savings) : null,
-    S.share ? h('div', { class: 'share' }, h('code', {}, S.share), h('button', { type: 'button', onclick: () => copy(S.share) }, 'Copy')) : null,
+    S.share ? h('div', { class: 'share' }, h('code', {}, S.share), h('button', { type: 'button', onclick: () => copy(S.share) }, 'Copy text')) : null,
     card(sec('Change these DNS records', primary('Check DNS', doVerify, { cls: 'sm', busy: busy.verify, busyLabel: 'Checking' }),
       h('div', { class: 'list' }, (c.dns || []).map(d => h('div', { class: 'li' },
         h('span', { class: 'nm' }, d.domain),
         h('span', { class: 'tx' }, h('span', { class: 'mono' }, `${d.type} ${d.value}`), h('span', { class: 'sub' }, 'was ', d.previous || (d.current || []).join(', ') || 'unknown')),
-        h('span', { class: 'r' }, d.points_here ? h('span', { class: 'st-ok' }, 'done') : h('button', { class: 'btn ghost sm', type: 'button', onclick: () => copy(d.value) }, 'Copy value'))))))),
+        h('span', { class: 'r' }, d.points_here ? h('span', { class: 'st-ok' }, 'done') : h('button', { class: 'btn ghost sm', type: 'button', 'aria-label': `Copy value for ${d.domain}`, onclick: () => copy(d.value) }, 'Copy value'))))))),
     card(sec('Final data copy', badge('ok', 'every table matches'), h('div', { class: 'list' }, (c.data || []).map(d => h('div', { class: 'li' },
       h('span', { class: 'nm' }, d.database, h('span', { class: 'sub' }, d.engine)), h('span', { class: 'tx mono small muted' }, d.from),
       h('span', { class: 'r m' }, `${d.tables} tables · ${num(d.rows)} rows`)))))),
@@ -1041,7 +1046,7 @@ function serversPanel() {
     h('aside', { class: 'panel', 'aria-label': 'Apps on my servers', role: 'dialog' },
       h('div', { class: 'ph' }, h('h2', {}, 'Apps on my servers'), h('span', { class: 'kicker' }, 'read-only'), h('span', { class: 'sp' }), h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Close', onclick: close }, '×')),
       h('div', { class: 'pb' },
-        !list ? loading('Loading servers') : !list.length ? h('p', { class: 'muted' }, 'No servers yet. The first plan with a new server creates one.') : list.map(s => {
+        !list ? loading('Loading servers') : !list.length ? h('p', { class: 'muted' }, 'None yet. After your first move, its server and apps show up here.') : list.map(s => {
           const d = S.serverDetails[s.name];
           const apps = d?.apps || (s.apps || []).map(a => ({ app: a }));
           return h('div', { class: 'srv' },
@@ -1049,7 +1054,7 @@ function serversPanel() {
             h('div', { class: 'meta' }, [s.host, s.region, s.size, s.memory_mb ? gb(s.memory_mb) : ''].filter(Boolean).join(' · ')),
             d ? h('div', { class: 'meta' }, `${d.os} · ${gb(d.memory_available_mb)} free · ${d.disk_free_gb} GB disk · Docker ${d.docker || 'none'}`) : null,
             h('div', { class: 'apps' }, apps.length ? apps.map(a => h('div', { class: 'app' }, h('b', {}, a.app), a.domains?.length ? h('span', { class: 'muted small' }, a.domains.join(', ')) : null, a.memory_mb ? h('span', { class: 'mem' }, `${a.memory_mb} MB`) : null)) : h('span', { class: 'muted small' }, 'No apps yet'),
-              !d ? h('div', { class: 'row' }, h('button', { class: 'btn ghost sm', type: 'button', disabled: busy['servers inspect'], onclick: () => inspect(s.name) }, 'Inspect')) : null));
+              !d ? h('div', { class: 'row' }, h('button', { class: 'btn ghost sm', type: 'button', disabled: busy['servers inspect'], onclick: () => inspect(s.name), 'aria-label': `Inspect ${s.name}` }, 'Inspect')) : null));
         })))];
 }
 
