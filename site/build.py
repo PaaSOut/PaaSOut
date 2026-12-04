@@ -279,6 +279,41 @@ def install_script(page):
     return page
 
 
+# Every link to another site opens in a new tab, keeping its own rel values (nofollow, me, sponsored)
+# and adding noopener. Links to PaaSOut.com itself, and in-page or relative links, stay in the tab.
+A_TAG = re.compile(r"<a\b[^>]*>", re.I)
+EXTERNAL = re.compile(r'\shref="https?://(?!(?:www\.)?paasout\.com(?:[/?#"]|$))[^"]*"', re.I)
+
+
+def external_new_tab(text):
+    def fix(m):
+        tag = m.group(0)
+        if not EXTERNAL.search(tag):
+            return tag
+        if not re.search(r'\starget=', tag, re.I):
+            tag = tag[:-1] + ' target="_blank">'
+        rel = re.search(r'\srel="([^"]*)"', tag, re.I)
+        if rel is None:
+            tag = tag[:-1] + ' rel="noopener">'
+        elif "noopener" not in rel.group(1).split():
+            tag = tag[:rel.start(1)] + (rel.group(1) + " noopener").strip() + tag[rel.end(1):]
+        return tag
+    return A_TAG.sub(fix, text)
+
+
+def external_new_tab_everywhere():
+    for root, _, files in os.walk(DIST):
+        for f in files:
+            if f.endswith(".html"):
+                p = os.path.join(root, f)
+                with open(p, encoding="utf-8") as fh:
+                    text = fh.read()
+                new = external_new_tab(text)
+                if new != text:
+                    with open(p, "w", encoding="utf-8") as fh:
+                        fh.write(new)
+
+
 def bold_name_everywhere():
     for root, _, files in os.walk(DIST):
         for f in files:
@@ -339,6 +374,7 @@ def main():
     write("_headers", "/install.sh\n  Content-Type: text/plain; charset=utf-8\n  Cache-Control: public, max-age=300\n/prices.json\n  Cache-Control: public, max-age=3600\n/*.js\n  Cache-Control: public, max-age=86400\n/*\n  X-Content-Type-Options: nosniff\n  Referrer-Policy: strict-origin-when-cross-origin\n")
     write("_redirects", "/Landing-Page.dc.html / 301\n/Migration-Guide.dc.html /migrate/digitalocean-app-platform-to-hetzner/ 301\n")
     bold_name_everywhere()
+    external_new_tab_everywhere()
     print("built %d pages into %s" % (len(urls), DIST))
 
 
