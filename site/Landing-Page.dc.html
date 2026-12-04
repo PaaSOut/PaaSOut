@@ -150,7 +150,8 @@ a.wk-t:focus-visible{outline-offset:-3px}
         <code style="flex:1;min-width:0;white-space:pre-wrap;overflow-wrap:anywhere;padding:14px 16px;font-family:var(--mono);font-size:13px;line-height:1.5;color:var(--band-ink)"><span style="color:var(--band-mut);user-select:none" aria-hidden="true">$ </span>curl -fsSL https://PaaSOut.com/install.sh | sh</code>
         <button type="button" onClick="{{ copyInstall }}" aria-label="Copy install command" style="font:inherit;font-size:14px;font-weight:700;min-width:76px;padding:0 14px;border:0;border-left:1px solid var(--band-line);background:transparent;color:var(--band-ink);cursor:pointer">{{ installCopyLabel }}</button>
       </div>
-      <p style="margin:10px 0 0;font-size:14.5px;color:var(--mut)">Then run <code style="font-family:var(--mono)">paasout analyze</code>. It's read-only, so it can't break anything.</p>
+      <p style="margin:10px 0 0;font-size:14px;color:var(--mut);max-width:640px;text-wrap:pretty">It downloads the release from GitHub and checks its checksum: <a href="/install.sh">read the script</a>. Or use <a href="/docs/install/">Homebrew, <code style="font-family:var(--mono);white-space:nowrap">go install</code> or a download</a>.</p>
+      <p style="margin:6px 0 0;font-size:14.5px;color:var(--mut)">Then run <code style="font-family:var(--mono)">paasout analyze</code>. It's read-only, so it can't break anything.</p>
     </div>
 
     <div aria-live="polite" style="background:var(--acc);color:var(--on-acc);border-radius:20px;padding:clamp(22px,3.5vw,40px);display:flex;flex-direction:column;gap:24px;min-height:min(440px,70vw)">
@@ -601,7 +602,7 @@ a.wk-t:focus-visible{outline-offset:-3px}
       </div>
       <button type="button" onClick="{{ goCalc }}" style="font:inherit;font-weight:700;min-height:50px;padding:12px 24px;border:1.5px solid var(--on-acc);border-radius:8px;background:transparent;color:var(--on-acc);cursor:pointer">See your savings</button>
     </div>
-    <p style="margin:14px 0 0;font-size:14.5px">Or <code style="font-family:var(--mono);white-space:nowrap">brew install hillelcoren/tap/paasout</code>, or <a href="https://github.com/hillelcoren/paasout#readme" style="color:inherit"><code style="font-family:var(--mono)">go install</code> it</a>. Then <a href="/docs/" style="color:inherit">read the docs</a>.</p>
+    <p style="margin:14px 0 0;font-size:14.5px;max-width:640px;text-wrap:pretty">It downloads the release from GitHub and checks its checksum: <a href="/install.sh" style="color:inherit">read the script</a>. Or use <a href="/docs/install/" style="color:inherit">Homebrew, <code style="font-family:var(--mono);white-space:nowrap">go install</code> or a download</a>. Then <a href="/docs/" style="color:inherit">read the docs</a>.</p>
   </div>
 </section>
 
