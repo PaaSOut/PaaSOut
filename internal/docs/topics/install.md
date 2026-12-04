@@ -11,7 +11,7 @@ nothing on a server depends on PaaSOut staying installed.
 The script:
 
 - detects your OS (Linux or macOS) and CPU (amd64 or arm64), and stops on anything else;
-- asks GitHub's public release API for the latest release of `paasout/paasout`;
+- asks GitHub's public release API for the latest release of `PaaSOut/PaaSOut`;
 - downloads `paasout_<version>_<os>_<arch>.tar.gz` and `checksums.txt` from that release, and
   refuses to install if the SHA-256 checksum doesn't match;
 - installs the binary to `/usr/local/bin/paasout` when that directory is writable by you, else to
@@ -41,7 +41,7 @@ This builds from source into `$(go env GOPATH)/bin`. A build made this way repor
 ## Windows
 
 Download `paasout_<version>_windows_amd64.zip` (or `_arm64`) from the GitHub releases page of
-`paasout/paasout` and put `paasout.exe` on your `PATH`. The install script doesn't run on
+`PaaSOut/PaaSOut` and put `paasout.exe` on your `PATH`. The install script doesn't run on
 Windows.
 
 ## Check that it works

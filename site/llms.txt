@@ -40,7 +40,7 @@ Pre-deploy and release commands, workers and cron, secrets held by the platform,
 - MCP server only: `paasout mcp` over stdio (in Claude Code: `claude mcp add paasout -- paasout mcp`)
 
 ## Links
-- Source: https://github.com/paasout/paasout
+- Source: https://github.com/PaaSOut/PaaSOut
 - Docs: https://PaaSOut.com/docs/ (the same topics offline: `paasout docs`)
 - Site and savings calculator: https://PaaSOut.com
 - Migration guides: https://PaaSOut.com/migrate/{source}-to-{provider}/, e.g. /migrate/heroku-to-hetzner/ or /migrate/digitalocean-app-platform-to-your-own-server/
