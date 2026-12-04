@@ -10,7 +10,7 @@ import (
 
 type backupIn struct {
 	App    string `json:"app" cli:"arg" jsonschema:"the app's name on the server"`
-	Server string `json:"server" jsonschema:"the server's name in your inventory"`
+	Server string `json:"server" jsonschema:"the server's name, as paasout servers list shows it"`
 }
 
 func init() {

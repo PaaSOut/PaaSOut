@@ -130,7 +130,7 @@ func TestRemove(t *testing.T) {
 		t.Errorf("removed too much: %q", f.scripts)
 	}
 	text := out.Text()
-	for _, want := range []string{"Docker volume paasout-shop_db_data", "/opt/paasout/apps/shop/generated.env", "1 backup dump(s) in /opt/paasout/backups/shop/dumps"} {
+	for _, want := range []string{"Docker volume paasout-shop_db_data", "/opt/paasout/apps/shop/generated.env", "1 backup dump in /opt/paasout/backups/shop/dumps"} {
 		if !strings.Contains(text, want) {
 			t.Errorf("result doesn't say %q:\n%s", want, text)
 		}

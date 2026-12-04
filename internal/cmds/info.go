@@ -52,7 +52,7 @@ func init() {
 
 	commands.Register(&commands.Command{
 		Name: "targets", Effect: commands.EffectRead,
-		Summary: "List where apps can go: runtimes (what they run on) and server providers (new or existing servers)",
+		Summary: "List where apps can go: runtimes (what runs the app) and servers (a new one at a provider, one you already run, or next to an app you've moved)",
 		Input:   &noIn{},
 		Run: func(ctx context.Context, e *commands.Env, _ any) (*commands.Result, error) {
 			rts := runtimes.All()
@@ -62,7 +62,8 @@ func init() {
 			for _, r := range rts {
 				fmt.Fprintf(&b, "  %s: %s\n", r.Name, r.Title)
 			}
-			b.WriteString("Servers:\n  existing server: --host user@address (any Linux server you can ssh into)\n")
+			b.WriteString("Servers:\n  a server you already run: --host user@address (any Linux server you can SSH into)\n")
+			b.WriteString("  next to an app you've moved: --server NAME (paasout servers list shows them)\n")
 			for _, p := range provs {
 				fmt.Fprintf(&b, "  new %s server: --new --provider %s (token: %s)\n", p.Title, p.Name, p.TokenEnv[0])
 			}

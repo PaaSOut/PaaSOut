@@ -52,8 +52,8 @@ func Verify(ctx context.Context, p *Plan, progress func(string)) (*Built, error)
 	}
 	if built.Plan.PlanID != p.PlanID {
 		return nil, commands.Errorf("PLAN_STALE", commands.ExitStalePlan,
-			"something changed since the plan was made (the source, the env file's keys or PaaSOut/runtime settings, or the server); review a fresh plan",
-			"plan %s is out of date: it now computes as %s", p.PlanID, built.Plan.PlanID)
+			"something changed since the plan was made (the source, the env file's keys, PaaSOut or runtime settings, or the server). Run the same `paasout plan` command again, review the new plan, and approve that one",
+			"plan %s is out of date: the same inputs now make plan %s", p.PlanID, built.Plan.PlanID)
 	}
 	return built, nil
 }
@@ -103,11 +103,11 @@ var connect = func(host string) interface {
 func Apply(ctx context.Context, e *commands.Env, built *Built) (*Outcome, error) {
 	p := built.Plan
 	if p.Blockers > 0 {
-		return nil, commands.Errorf("BLOCKED", commands.ExitBlocked, "resolve the blockers listed in the plan, then plan again", "the plan has %d blocker(s)", p.Blockers)
+		return nil, commands.Errorf("BLOCKED", commands.ExitBlocked, "fix each blocker as the plan says, then plan again", "the plan has %s, so nothing was changed", countOf(p.Blockers, "blocker"))
 	}
 	values := map[string]string{}
 	if len(p.FromSource) > 0 {
-		e.Progress("secrets", "reading %d secret value(s) from the source", len(p.FromSource))
+		e.Progress("secrets", "reading %s from the source", countOf(len(p.FromSource), "secret value"))
 		fromSource, err := readSourceSecrets(ctx, built)
 		if err != nil {
 			return nil, err
@@ -133,8 +133,8 @@ func Apply(ctx context.Context, e *commands.Env, built *Built) (*Outcome, error)
 	}
 	if len(missing) > 0 {
 		return nil, commands.Errorf("MISSING_SECRETS", commands.ExitBlocked,
-			"add them to an env file and plan again with --env-file (values are never shown); `paasout export` writes secrets.env.example with every key",
-			"%d secret value(s) missing: %s", len(missing), strings.Join(missing, ", "))
+			"add them to your env file, one KEY=VALUE per line, and plan again with --env-file (values are never shown); `paasout export` writes secrets.env.example with every key",
+			"%s missing: %s", countOf(len(missing), "secret value"), strings.Join(missing, ", "))
 	}
 	for _, v := range values {
 		e.Redactor.Add(v)

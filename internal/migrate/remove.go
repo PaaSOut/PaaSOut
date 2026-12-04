@@ -71,7 +71,7 @@ func Remove(ctx context.Context, e *commands.Env, server, app string, deleteData
 		return nil, err
 	}
 	if s == nil {
-		return nil, commands.Errorf("UNKNOWN_SERVER", commands.ExitUsage, "`paasout servers list` shows known servers", "no server named %q", server)
+		return nil, commands.Errorf("UNKNOWN_SERVER", commands.ExitUsage, "`paasout servers list` shows your servers", "no server named %q", server)
 	}
 	srv := connect(s.Host)
 	path := runtimes.ManifestPath(app)
@@ -83,7 +83,7 @@ func Remove(ctx context.Context, e *commands.Env, server, app string, deleteData
 	if strings.TrimSpace(out) == "PAASOUT_NO_APP" || json.Unmarshal([]byte(out), &m) != nil || m.App != app {
 		msg := fmt.Sprintf("PaaSOut didn't deploy an app named %s on %s (no %s there)", app, s.Name, path)
 		if forgot, _ := state.RemoveApp(s.Name, app); forgot {
-			msg += "; it was in your inventory, which no longer lists it"
+			msg += "; paasout servers list still showed it there, and now doesn't"
 		}
 		return nil, commands.Errorf("APP_NOT_FOUND", commands.ExitUsage, "`paasout servers inspect "+s.Name+"` lists the apps PaaSOut deployed there", "%s", msg)
 	}
@@ -148,10 +148,10 @@ func Remove(ctx context.Context, e *commands.Env, server, app string, deleteData
 	if !deleteData {
 		if strings.Contains(left, "PAASOUT_KEPT_ENV=1") {
 			res.DirKept = true
-			res.Kept = append(res.Kept, fmt.Sprintf("Generated database passwords in %s/generated.env, which a later deploy of %s reuses (delete with: rm -rf %s)", dir, app, dir))
+			res.Kept = append(res.Kept, fmt.Sprintf("Generated database passwords in %s/generated.env, which a later deploy of %s reuses (delete them with: rm -rf %s)", dir, app, dir))
 		}
 		if dumps, err := backup.List(ctx, srv, app); err == nil && len(dumps) > 0 {
-			res.Kept = append(res.Kept, fmt.Sprintf("%d backup dump(s) in %s/dumps (delete with: rm -rf %s)", len(dumps), backup.Dir(app), backup.Dir(app)))
+			res.Kept = append(res.Kept, fmt.Sprintf("%s in %s/dumps (delete them with: rm -rf %s)", countOf(len(dumps), "backup dump"), backup.Dir(app), backup.Dir(app)))
 		}
 	}
 	if _, err := state.RemoveApp(s.Name, app); err != nil {

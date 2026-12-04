@@ -343,8 +343,8 @@ func resolveTarget(ctx context.Context, p *Plan, app *model.App, b *runtimes.Bun
 		p.Target = fromInventory(existing)
 	case in.New && existing != nil:
 		return commands.Errorf("SERVER_EXISTS", commands.ExitUsage,
-			"drop --new to add the app to it, or choose another --server name",
-			"a server named %q is already in your inventory", existing.Name)
+			"drop --new to put the app next to what's on it, or choose another --server name",
+			"you already have a server named %q (paasout servers list shows it)", existing.Name)
 	case in.New:
 		return planNewServer(ctx, p, app, r, progress)
 	case existing != nil:
@@ -357,8 +357,8 @@ func resolveTarget(ctx context.Context, p *Plan, app *model.App, b *runtimes.Bun
 		p.Target = Target{Server: name, Host: in.Host, Address: hostAddress(in.Host), Provider: "ssh"}
 	case in.Server != "":
 		return commands.Errorf("UNKNOWN_SERVER", commands.ExitUsage,
-			"add --host user@address to use an existing server under this name, or --new to create it; `paasout servers list` shows known servers",
-			"no server named %q in your inventory", in.Server)
+			"`paasout servers list` shows your servers. To use a server you already run under this name, add --host user@address; to create it, add --new",
+			"no server named %q", in.Server)
 	default:
 		return missingTarget()
 	}
@@ -370,15 +370,15 @@ func fromInventory(s *state.Server) Target {
 }
 
 func missingTarget() error {
-	hint := "choose where the app goes: --new [--provider " + strings.Join(providers.Names(), "|") + "] to create a server, or --host user@address for one you have"
+	hint := "choose where the app goes: --new [--provider " + strings.Join(providers.Names(), "|") + "] to create a server, or --host user@address for one you already run"
 	if servers, _ := state.Servers(); len(servers) > 0 {
 		var names []string
 		for _, s := range servers {
 			names = append(names, s.Name)
 		}
-		hint += ", or --server with one of yours: " + strings.Join(names, ", ")
+		hint += ", or --server NAME to put it next to an app you've moved: " + strings.Join(names, ", ")
 	}
-	return commands.Errorf("MISSING_TARGET", commands.ExitUsage, hint, "no target server given")
+	return commands.Errorf("MISSING_TARGET", commands.ExitUsage, hint, "no server given")
 }
 
 // regionFor picks the new server's region: as given, the same DO region for App Platform apps
@@ -611,13 +611,42 @@ func SavePlan(p *Plan, path string) error {
 func ReadPlan(path string) (*Plan, error) {
 	data, err := os.ReadFile(path)
 	if err != nil {
-		return nil, commands.Errorf("PLAN_UNREADABLE", commands.ExitUsage, "create one with `paasout plan`", "cannot read plan %s: %v", path, err)
+		return nil, commands.Errorf("PLAN_UNREADABLE", commands.ExitUsage, "check the path, or make the plan with `paasout plan`", "can't read the plan file %s: %v", path, err)
 	}
 	var p Plan
 	if err := json.Unmarshal(data, &p); err != nil {
-		return nil, commands.Errorf("PLAN_INVALID", commands.ExitUsage, "create a fresh one with `paasout plan`", "%s is not a PaaSOut plan: %v", path, err)
+		return nil, commands.Errorf("PLAN_INVALID", commands.ExitUsage, "make a fresh one with `paasout plan`", "%s isn't a PaaSOut plan file: %v", path, err)
 	}
 	return &p, nil
+}
+
+// providerTitle names a provider for people (Hetzner Cloud, not hetzner).
+func providerTitle(name string) string {
+	if p, ok := providers.Get(name); ok {
+		return p.Info().Title
+	}
+	return name
+}
+
+// runtimeTitle names a runtime for people (Docker Compose + Caddy, not compose).
+func runtimeTitle(name string) string {
+	if r, ok := runtimes.Get(name); ok {
+		return r.Info().Title
+	}
+	return name
+}
+
+// GotchaLine counts the gotchas for people: "Gotchas: 0 blockers, 2 warnings, 5 handled for you."
+func GotchaLine(c map[gotchas.Severity]int) string {
+	return fmt.Sprintf("Gotchas: %s, %s, %d handled for you.", countOf(c[gotchas.Blocker], "blocker"), countOf(c[gotchas.Warning], "warning"), c[gotchas.Info])
+}
+
+// countOf is "1 blocker" or "2 blockers".
+func countOf(n int, one string) string {
+	if n == 1 {
+		return "1 " + one
+	}
+	return fmt.Sprintf("%d %ss", n, one)
 }
 
 // Text renders a plan compactly.
@@ -625,11 +654,11 @@ func (p *Plan) Text() string {
 	var b strings.Builder
 	where := p.Target.Server
 	if p.Target.New {
-		where += " (new " + p.Target.Provider + " server)"
+		where += " (new " + providerTitle(p.Target.Provider) + " server)"
 	} else {
 		where += " (" + p.Target.Host + ")"
 	}
-	fmt.Fprintf(&b, "Plan %s: move %s to %s with %s.\n", p.PlanID, p.App, where, p.Runtime)
+	fmt.Fprintf(&b, "Plan %s: move %s to %s, run by %s.\n", p.PlanID, p.App, where, runtimeTitle(p.Runtime))
 	if len(p.Placement) > 0 {
 		b.WriteString("What moves and what stays:\n")
 		for _, pl := range p.Placement {
@@ -666,12 +695,16 @@ func (p *Plan) Text() string {
 	if len(p.MissingSecrets) > 0 {
 		fmt.Fprintf(&b, "Missing secrets (%d): %s\n", len(p.MissingSecrets), strings.Join(p.MissingSecrets, ", "))
 	}
-	counts := gotchas.Count(p.Gotchas)
-	fmt.Fprintf(&b, "Gotchas: %d blocker, %d warning, %d handled/info.\n", counts[gotchas.Blocker], counts[gotchas.Warning], counts[gotchas.Info])
+	b.WriteString(GotchaLine(gotchas.Count(p.Gotchas)) + "\n")
 	for _, g := range p.Gotchas {
-		if g.Severity == gotchas.Blocker {
-			fmt.Fprintf(&b, "  [blocker] %s: %s Fix: %s\n", g.Title, g.Detail, g.Fix)
+		if g.Severity == gotchas.Info {
+			continue
 		}
+		fmt.Fprintf(&b, "  [%s] %s: %s", g.Severity, g.Title, g.Detail)
+		if g.Fix != "" {
+			b.WriteString(" Fix: " + g.Fix)
+		}
+		b.WriteString("\n")
 	}
 	return strings.TrimRight(b.String(), "\n")
 }

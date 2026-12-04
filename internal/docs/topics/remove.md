@@ -19,7 +19,7 @@ server. Nothing changes on the old platform.
   (`/etc/cron.d/paasout-<app>--autodeploy`) and the nightly backup
   (`/etc/cron.d/paasout-<app>--backup`, with its job and credentials).
 - Its directory, `/opt/paasout/apps/<app>`.
-- Its entry in your inventory.
+- Its entry in `paasout servers list`.
 
 The cron jobs go first, so no deploy on push starts while the app is being removed. A deploy
 already running (deploy on push, or `deploy.sh` run by hand) is waited for, up to 15 minutes,
@@ -39,8 +39,8 @@ The result lists where each kept piece is and the command that deletes it, for e
 
     Removed acme-shop from apps-1 (compose): its containers, routes, cron jobs and its files in /opt/paasout/apps/acme-shop (except generated.env, below). Its data was kept:
       Docker volume paasout-acme-shop_db_data (delete it with: docker volume rm paasout-acme-shop_db_data)
-      Generated database passwords in /opt/paasout/apps/acme-shop/generated.env, which a later deploy of acme-shop reuses (delete with: rm -rf /opt/paasout/apps/acme-shop)
-      3 backup dump(s) in /opt/paasout/backups/acme-shop/dumps (delete with: rm -rf /opt/paasout/backups/acme-shop)
+      Generated database passwords in /opt/paasout/apps/acme-shop/generated.env, which a later deploy of acme-shop reuses (delete them with: rm -rf /opt/paasout/apps/acme-shop)
+      3 backup dumps in /opt/paasout/backups/acme-shop/dumps (delete them with: rm -rf /opt/paasout/backups/acme-shop)
 
 `--delete-data` deletes all of it as well: databases, volumes, `generated.env` and the backup
 directory. After that, a later apply of the app copies data onto the server again.
@@ -87,5 +87,5 @@ became the live one at cutover, copy the data back to the old database before re
 the data: that's the default).
 
 A failed removal is safe to run again: every step checks what's already gone. Removing an app
-that PaaSOut didn't deploy there is refused (`APP_NOT_FOUND`); if your inventory still listed it,
-it stops listing it.
+that PaaSOut didn't deploy there is refused (`APP_NOT_FOUND`); if `paasout servers list` still
+showed it there, it stops showing it.

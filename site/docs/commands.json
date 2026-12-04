@@ -58,7 +58,7 @@
         "positional": false,
         "type": "bool",
         "required": false,
-        "doc": "include handled/info gotchas and full component data in the summary"
+        "doc": "also list the gotchas PaaSOut handles for you, and full component data, in the summary"
       },
       {
         "name": "current_cost",
@@ -168,7 +168,7 @@
         "positional": false,
         "type": "string",
         "required": false,
-        "doc": "with --remove: the server's name in your inventory"
+        "doc": "with --remove: the server's name, as paasout servers list shows it"
       },
       {
         "name": "delete_data",
@@ -215,7 +215,7 @@
         "positional": false,
         "type": "string",
         "required": true,
-        "doc": "the server's name in your inventory"
+        "doc": "the server's name, as paasout servers list shows it"
       }
     ]
   },
@@ -358,11 +358,11 @@
     "effect": "approve",
     "examples": [
       {
-        "description": "Move an app to a new droplet, asking before anything is created",
+        "description": "Move an app to a new server, asking before anything is created",
         "cli": "paasout migrate do:acme-shop --new --server apps-1 --env-file shop.env"
       },
       {
-        "description": "Add an app to a server you already have",
+        "description": "Put another app next to it on the same server",
         "cli": "paasout migrate ../blog/.do/app.yaml --server apps-1 --env-file blog.env"
       },
       {
@@ -394,7 +394,7 @@
         "positional": false,
         "type": "string",
         "required": false,
-        "doc": "a server from your inventory (paasout servers list); with --new, the name for the new server; with --host, the name to save it under"
+        "doc": "a server you moved an app to before, or saved with paasout servers add, to put this app next to it (paasout servers list shows them); with --new, the name for the new server; with --host, the name to save it under"
       },
       {
         "name": "host",
@@ -537,15 +537,15 @@
   {
     "name": "plan",
     "summary": "Plan moving an app to a server (new or existing, alone or next to other apps) and write a reviewable plan file",
-    "description": "Reads the app, then either inspects an existing server (read-only: Docker, free ports, RAM, apps already there) or prices a new droplet. Writes a plan with every action, the monthly cost of anything new, capacity, clashes and gotchas, identified by a plan_id. Nothing on any server changes.",
+    "description": "Reads the app, then either inspects an existing server (read-only: Docker, free ports, RAM, apps already there) or prices a new server at the provider. Writes a plan with every action, the monthly cost of anything new, capacity, clashes and gotchas, identified by a plan_id. Nothing on any server changes.",
     "effect": "plan",
     "examples": [
       {
-        "description": "First app: create a new droplet for it",
+        "description": "First app: create a new server for it",
         "cli": "paasout plan .do/app.yaml --new --server apps-1 --env-file shop.env"
       },
       {
-        "description": "Next apps: add them to the same droplet",
+        "description": "Next apps: put them next to it on the same server",
         "cli": "paasout plan ../blog/.do/app.yaml --server apps-1 --env-file blog.env"
       },
       {
@@ -581,7 +581,7 @@
         "positional": false,
         "type": "string",
         "required": false,
-        "doc": "a server from your inventory (paasout servers list); with --new, the name for the new server; with --host, the name to save it under"
+        "doc": "a server you moved an app to before, or saved with paasout servers add, to put this app next to it (paasout servers list shows them); with --new, the name for the new server; with --host, the name to save it under"
       },
       {
         "name": "host",
@@ -744,7 +744,7 @@
         "positional": false,
         "type": "string",
         "required": true,
-        "doc": "the server's name in your inventory"
+        "doc": "the server's name, as paasout servers list shows it"
       },
       {
         "name": "delete_data",
@@ -813,11 +813,11 @@
   },
   {
     "name": "servers add",
-    "summary": "Register an existing server under a name (checks ssh works; changes nothing on it)",
+    "summary": "Save a server you already run under a name, to use with --server (checks SSH works; changes nothing on it)",
     "effect": "local",
     "examples": [
       {
-        "description": "Register a VPS",
+        "description": "Save a VPS you run",
         "cli": "paasout servers add apps-1 --host root@203.0.113.10"
       }
     ],
@@ -861,20 +861,20 @@
         "positional": true,
         "type": "string",
         "required": true,
-        "doc": "the server's name in your inventory"
+        "doc": "the server's name, as paasout servers list shows it"
       }
     ]
   },
   {
     "name": "servers list",
-    "summary": "List the servers PaaSOut knows (created by it, or used with --host) and the apps on each",
+    "summary": "List your servers and the apps on each: the ones you moved apps to (created by PaaSOut or reached with --host) and the ones you saved with servers add",
     "effect": "read",
     "tool": "servers_list",
     "fields": null
   },
   {
     "name": "servers remove",
-    "summary": "Forget a server (removes it from the inventory only; the machine and its apps are untouched)",
+    "summary": "Forget a server: PaaSOut stops listing it, and the machine and its apps are untouched",
     "effect": "local",
     "tool": "servers_remove",
     "fields": [
@@ -884,7 +884,7 @@
         "positional": true,
         "type": "string",
         "required": true,
-        "doc": "the server's name in your inventory"
+        "doc": "the server's name, as paasout servers list shows it"
       }
     ]
   },
@@ -919,7 +919,7 @@
   },
   {
     "name": "targets",
-    "summary": "List where apps can go: runtimes (what they run on) and server providers (new or existing servers)",
+    "summary": "List where apps can go: runtimes (what runs the app) and servers (a new one at a provider, one you already run, or next to an app you've moved)",
     "effect": "read",
     "tool": "targets",
     "fields": null
@@ -1040,7 +1040,7 @@
         "positional": false,
         "type": "string",
         "required": true,
-        "doc": "the server's name in your inventory"
+        "doc": "the server's name, as paasout servers list shows it"
       }
     ]
   },

@@ -30,7 +30,7 @@ Warnings and blockers need you.
 
 `analyze` and `plan` print a count, then every blocker and warning with its fix:
 
-    Gotchas: 0 blocker, 5 warning, 6 handled/info.
+    Gotchas: 0 blockers, 5 warnings, 6 handled for you.
       [warning] Managed database: Database "db" (postgres, cluster "acme-pg") is a managed cluster
       outside the app. ... Fix: Either keep it: add the server to its trusted sources (or the same
       VPC) and put its connection values in --env-file; or plan with --databases move ...

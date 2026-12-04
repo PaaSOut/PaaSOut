@@ -14,7 +14,7 @@ import (
 
 type removeIn struct {
 	App        string `json:"app" cli:"arg" jsonschema:"the app's name on the server (paasout servers inspect lists them)"`
-	Server     string `json:"server" jsonschema:"the server's name in your inventory"`
+	Server     string `json:"server" jsonschema:"the server's name, as paasout servers list shows it"`
 	DeleteData bool   `json:"delete_data,omitempty" jsonschema:"also delete the app's data: its databases, volumes and backup dumps (by default they stay, and the result says where)"`
 	EnvFile    string `json:"env_file,omitempty" jsonschema:"an env file with the runtime's settings, when the deploy used them (COOLIFY_URL, COOLIFY_API_TOKEN, DOKPLOY_URL, DOKPLOY_API_KEY); only PaaSOut and runtime settings are read"`
 	Yes        bool   `json:"yes,omitempty" jsonschema:"CLI only: confirm without a prompt (for scripts run by a person). Ignored over MCP, where a person approves with paasout approve --remove"`
@@ -23,7 +23,7 @@ type removeIn struct {
 // approveRemoveIn are approve's flags for a removal.
 type approveRemoveIn struct {
 	Remove     string `json:"remove,omitempty" jsonschema:"approve taking this app off --server (paasout remove) instead of approving a plan"`
-	Server     string `json:"server,omitempty" jsonschema:"with --remove: the server's name in your inventory"`
+	Server     string `json:"server,omitempty" jsonschema:"with --remove: the server's name, as paasout servers list shows it"`
 	DeleteData bool   `json:"delete_data,omitempty" jsonschema:"with --remove: approve deleting the app's data too (databases, volumes, backup dumps)"`
 }
 
@@ -94,11 +94,11 @@ func approveRemove(e *commands.Env, in *approveIn) (*commands.Result, error) {
 	b := migrate.BindRemove(s, app, in.DeleteData)
 	if !in.Yes {
 		if !e.Interactive || e.Confirm == nil {
-			return nil, commands.Errorf("NEEDS_TERMINAL", commands.ExitNeedsApproval, "run this in a terminal, or pass --yes if you are the person approving", "approve asks a person to confirm")
+			return nil, commands.Errorf("NEEDS_TERMINAL", commands.ExitNeedsApproval, "run it in your own terminal, or pass --yes if you are the person approving", "approve needs a person to confirm, in a terminal")
 		}
 		fmt.Fprintln(os.Stderr, b.Summary)
 		if !e.Confirm("Approve this removal?") {
-			return nil, commands.Errorf("DECLINED", commands.ExitNeedsApproval, "", "not approved")
+			return nil, commands.Errorf("DECLINED", commands.ExitNeedsApproval, "run `paasout approve --remove "+app+" --server "+quote(s.Name)+dataFlag(in.DeleteData)+"` again when you're ready", "not approved: nothing changed")
 		}
 	}
 	if err := state.ApproveBound(migrate.RemoveKey(s.Name, app), os.Getenv("USER"), b.Digest); err != nil {

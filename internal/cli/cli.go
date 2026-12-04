@@ -318,7 +318,10 @@ Global flags:
   --non-interactive  never prompt; a missing answer is an error naming the flag
   --approve=MODE     terminal (default), plan-file, or auto
 
-Start with:  paasout analyze .do/app.yaml      Docs: paasout docs getting-started
+Start with:
+  paasout ui                   move an app step by step in your browser
+  paasout analyze <app>        see what moving an app takes (changes nothing)
+Docs: paasout docs getting-started
 `)
 	return b.String()
 }

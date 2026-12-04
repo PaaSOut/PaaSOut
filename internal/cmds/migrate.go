@@ -26,14 +26,14 @@ type analyzeIn struct {
 	Runtime     string   `json:"runtime,omitempty" jsonschema:"target runtime, to tailor the gotchas: compose (default), coolify, dokploy, kamal or dokku"`
 	EnvFile     string   `json:"env_file,omitempty" jsonschema:"path to a .env file with secret values; only its keys are read, to report which secrets are missing"`
 	Repo        string   `json:"repo,omitempty" jsonschema:"path to a local checkout of the app's code, for code-level gotcha checks"`
-	Detail      bool     `json:"detail,omitempty" jsonschema:"include handled/info gotchas and full component data in the summary"`
+	Detail      bool     `json:"detail,omitempty" jsonschema:"also list the gotchas PaaSOut handles for you, and full component data, in the summary"`
 	CurrentCost float64  `json:"current_cost,omitempty" jsonschema:"what the app costs per month on its PaaS today, in USD (from your bill); otherwise estimated from the PaaS's prices when it publishes them"`
 	Keep        []string `json:"keep,omitempty" jsonschema:"a component to leave on the old platform, or a database to leave where it is, while the rest moves; repeat it for more (names as analyze shows them). File storage such as Spaces always stays"`
 }
 
 type targetFlags struct {
 	Runtime     string   `json:"runtime,omitempty" jsonschema:"what the app runs on afterwards: compose (default: plain Docker Compose + Caddy), coolify, dokploy, kamal or dokku; see paasout targets"`
-	Server      string   `json:"server,omitempty" jsonschema:"a server from your inventory (paasout servers list); with --new, the name for the new server; with --host, the name to save it under"`
+	Server      string   `json:"server,omitempty" jsonschema:"a server you moved an app to before, or saved with paasout servers add, to put this app next to it (paasout servers list shows them); with --new, the name for the new server; with --host, the name to save it under"`
 	Host        string   `json:"host,omitempty" jsonschema:"an existing server as user@address (ssh with your own keys)"`
 	New         bool     `json:"new,omitempty" jsonschema:"create a new server for the app at a cloud provider (DigitalOcean unless --provider says otherwise; needs that provider's token)"`
 	Provider    string   `json:"provider,omitempty" jsonschema:"provider for --new: digitalocean (default), hetzner, vultr, linode, lightsail or scaleway; see paasout targets"`
@@ -136,12 +136,12 @@ func init() {
 			}
 			src := quote(in.Source)
 			next := []commands.Next{
-				{Why: "Plan the move to a new droplet", CLI: "paasout plan " + src + " --new" + envFlag(in.EnvFile), Tool: "plan", Args: map[string]any{"source": in.Source, "new": true}},
+				{Why: "Plan the move to a new server", CLI: "paasout plan " + src + " --new" + envFlag(in.EnvFile), Tool: "plan", Args: map[string]any{"source": in.Source, "new": true}},
 			}
 			if servers, _ := state.Servers(); len(servers) > 0 {
-				next = append(next, commands.Next{Why: "Or add it to a server you already have", CLI: "paasout plan " + src + " --server " + servers[0].Name + envFlag(in.EnvFile), Tool: "plan", Args: map[string]any{"source": in.Source, "server": servers[0].Name}})
+				next = append(next, commands.Next{Why: "Or put it next to an app you've moved, on " + servers[0].Name, CLI: "paasout plan " + src + " --server " + servers[0].Name + envFlag(in.EnvFile), Tool: "plan", Args: map[string]any{"source": in.Source, "server": servers[0].Name}})
 			} else {
-				next = append(next, commands.Next{Why: "Or move it to an existing server", CLI: "paasout plan " + src + " --host root@<server-ip>" + envFlag(in.EnvFile), Tool: "plan", Args: map[string]any{"source": in.Source, "host": "root@<server-ip>"}})
+				next = append(next, commands.Next{Why: "Or move it to a server you already run", CLI: "paasout plan " + src + " --host root@<server-ip>" + envFlag(in.EnvFile), Tool: "plan", Args: map[string]any{"source": in.Source, "host": "root@<server-ip>"}})
 			}
 			next = append(next, commands.Next{Why: "See the generated files without touching a server", CLI: "paasout export " + src, Tool: "export", Args: map[string]any{"source": in.Source}})
 			if names := migrate.KeepNames(in.Keep); len(names) > 0 {
@@ -158,11 +158,11 @@ func init() {
 	commands.Register(&commands.Command{
 		Name: "plan", Effect: commands.EffectPlan,
 		Summary: "Plan moving an app to a server (new or existing, alone or next to other apps) and write a reviewable plan file",
-		Description: "Reads the app, then either inspects an existing server (read-only: Docker, free ports, RAM, apps already there) or prices a new droplet. " +
+		Description: "Reads the app, then either inspects an existing server (read-only: Docker, free ports, RAM, apps already there) or prices a new server at the provider. " +
 			"Writes a plan with every action, the monthly cost of anything new, capacity, clashes and gotchas, identified by a plan_id. Nothing on any server changes.",
 		Examples: []commands.Example{
-			{Description: "First app: create a new droplet for it", CLI: "paasout plan .do/app.yaml --new --server apps-1 --env-file shop.env"},
-			{Description: "Next apps: add them to the same droplet", CLI: "paasout plan ../blog/.do/app.yaml --server apps-1 --env-file blog.env"},
+			{Description: "First app: create a new server for it", CLI: "paasout plan .do/app.yaml --new --server apps-1 --env-file shop.env"},
+			{Description: "Next apps: put them next to it on the same server", CLI: "paasout plan ../blog/.do/app.yaml --server apps-1 --env-file blog.env"},
 			{Description: "An existing server you already run", CLI: "paasout plan .do/app.yaml --host root@203.0.113.10 --env-file shop.env"},
 			{Description: "Move every database except the cache, and leave the docs site on the platform", CLI: "paasout plan .do/app.yaml --new --databases move --keep cache --keep docs --env-file shop.env"},
 		},
@@ -181,13 +181,13 @@ func init() {
 			if err := migrate.SavePlan(p, out); err != nil {
 				return nil, err
 			}
-			text := p.Text() + "\nPlan written to " + out + "."
+			text := p.Text() + "\nPlan written to " + out + ". Nothing has changed anywhere yet."
 			var next []commands.Next
 			switch {
 			case p.Blockers > 0:
-				text += " It has blockers: fix them, then plan again."
+				text += "\nIt has blockers: fix each one as it says, then plan again."
 			case len(p.MissingSecrets) > 0:
-				next = append(next, commands.Next{Why: "Supply the missing secrets in an env file, then plan again", CLI: "paasout plan " + quote(in.Source) + " ... --env-file <file>"})
+				next = append(next, commands.Next{Why: "Add the missing secret values to your env file, then plan again", CLI: "paasout plan " + quote(in.Source) + " ... --env-file <file>"})
 			default:
 				next = append(next,
 					commands.Next{Why: "A person approves the plan (agents can't)", CLI: "paasout approve " + quote(out), HumanOnly: true},
@@ -236,7 +236,7 @@ func init() {
 			}
 			if !in.Yes {
 				if !e.Interactive || e.Confirm == nil {
-					return nil, commands.Errorf("NEEDS_TERMINAL", commands.ExitNeedsApproval, "run this in a terminal, or pass --yes if you are the person approving", "approve asks a person to confirm")
+					return nil, commands.Errorf("NEEDS_TERMINAL", commands.ExitNeedsApproval, "run it in your own terminal, or pass --yes if you are the person approving", "approve needs a person to confirm, in a terminal")
 				}
 				if in.Cutover {
 					fmt.Fprintln(os.Stderr, binding.Summary)
@@ -244,7 +244,7 @@ func init() {
 					fmt.Fprintln(os.Stderr, p.Text())
 				}
 				if !e.Confirm(question) {
-					return nil, commands.Errorf("DECLINED", commands.ExitNeedsApproval, "", "not approved")
+					return nil, commands.Errorf("DECLINED", commands.ExitNeedsApproval, "run `paasout approve "+quote(in.Plan)+approveFlag(in.Cutover)+"` again when you're ready", "not approved: nothing changed")
 				}
 			}
 			who := os.Getenv("USER")
@@ -303,7 +303,7 @@ func init() {
 				text += " Preview: " + out.PreviewURL
 			}
 			if len(out.Domains) > 0 {
-				text += fmt.Sprintf("\nWhen the preview looks right, point %s at %s (lower the TTL first). The old app is untouched until you remove it.", strings.Join(out.Domains, ", "), out.Address)
+				text += fmt.Sprintf("\nThe old app is untouched, and %s still point at it. When the preview looks right, run the cutover: it copies the latest data and lists the DNS records to change.", strings.Join(out.Domains, ", "))
 			}
 			for _, r := range out.Data {
 				text += "\n" + r.Text()
@@ -428,7 +428,7 @@ func approvedStep(e *commands.Env, id string, b migrate.CutoverBinding, question
 	return approvedOnce(e, oneShot{ID: id, Binding: b, Question: question,
 		Need:    fmt.Sprintf("the cutover of %s needs a person's approval: it replaces the server's data with a final copy", p.App),
 		Changed: fmt.Sprintf("the cutover of %s was approved for something else: the server, the data sources or the env file changed since (now: %s)", p.App, b.Summary),
-		Hint:    "ask the person to stop the old app's writes and run `" + approveCmd + "` in their terminal, then call cutover again",
+		Hint:    "ask the person to stop the old app's writes and run `" + approveCmd + "` in their terminal, then run cutover again",
 		Retry:   retry}, cliYes)
 }
 
@@ -459,7 +459,7 @@ func approvedOnce(e *commands.Env, s oneShot, cliYes bool) error {
 		if e.Confirm(s.Question) {
 			return state.ApproveBound(s.ID, os.Getenv("USER"), s.Binding.Digest)
 		}
-		return commands.Errorf("DECLINED", commands.ExitNeedsApproval, "", "not done")
+		return commands.Errorf("DECLINED", commands.ExitNeedsApproval, "run `"+s.Retry+"` again when you're ready", "not confirmed: nothing changed")
 	}
 	msg := s.Need
 	if exists {
@@ -506,11 +506,11 @@ func approved(e *commands.Env, p *migrate.Plan, cliYes bool, planPath string) er
 		if e.Confirm("Apply this plan now?") {
 			return state.Approve(p.PlanID, os.Getenv("USER"))
 		}
-		return commands.Errorf("DECLINED", commands.ExitNeedsApproval, "", "not applied")
+		return commands.Errorf("DECLINED", commands.ExitNeedsApproval, "run `paasout apply "+quote(planPath)+"` again when you're ready", "not applied: nothing changed")
 	}
 	return &commands.Error{Code: "NEEDS_APPROVAL", Exit: commands.ExitNeedsApproval,
 		Message:      fmt.Sprintf("plan %s needs a person's approval before it can change servers", p.PlanID),
-		Hint:         "ask the person to run `paasout approve " + planPath + "` in their terminal (it shows the plan first), then call apply again",
+		Hint:         "ask the person to run `paasout approve " + quote(planPath) + "` in their terminal (it shows the plan first), then run apply again",
 		RetryCommand: "paasout apply " + quote(planPath)}
 }
 
@@ -556,6 +556,21 @@ func fileNames(b *runtimes.Bundle) []string {
 		out = append(out, f.Path)
 	}
 	return out
+}
+
+func approveFlag(cutover bool) string {
+	if cutover {
+		return " --cutover"
+	}
+	return ""
+}
+
+// countOf is "1 blocker" or "2 blockers".
+func countOf(n int, one string) string {
+	if n == 1 {
+		return "1 " + one
+	}
+	return fmt.Sprintf("%d %ss", n, one)
 }
 
 func keepFlags(names []string) string {

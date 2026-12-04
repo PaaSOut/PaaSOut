@@ -81,7 +81,7 @@ type cutoverPrep struct {
 func prepareCutover(ctx context.Context, p *Plan, progress func(string)) (*cutoverPrep, error) {
 	srvState, err := state.FindServer(p.Target.Server)
 	if err != nil || srvState == nil {
-		return nil, commands.Errorf("NOT_APPLIED", commands.ExitUsage, "run `paasout apply` on the plan first", "server %s isn't in your inventory: the plan hasn't been applied", p.Target.Server)
+		return nil, commands.Errorf("NOT_APPLIED", commands.ExitUsage, "run `paasout apply` on the plan first", "server %s isn't one of your servers yet: the plan hasn't been applied", p.Target.Server)
 	}
 	// Rebuild the app and bundle from the plan's inputs, on the server as it is now.
 	in := p.Inputs

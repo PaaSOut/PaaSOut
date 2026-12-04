@@ -186,10 +186,10 @@ func (r *Report) Text() string {
 	}
 	if stay > 0 {
 		fmt.Fprintf(&b, "%s (%s, %s): %d components, %d staying on %s; what moves needs %s, and a server for it alone ~%d MB.\n",
-			r.App, r.Source.Kind, r.Source.Ref, len(r.Components), stay, PlatformTitle(r.Source.Kind), ram, r.SuggestedServerMB)
+			r.App, PlatformTitle(r.Source.Kind), r.Source.Ref, len(r.Components), stay, PlatformTitle(r.Source.Kind), ram, r.SuggestedServerMB)
 	} else {
 		fmt.Fprintf(&b, "%s (%s, %s): %d components, %s; a server for it alone needs ~%d MB.\n",
-			r.App, r.Source.Kind, r.Source.Ref, len(r.Components), ram, r.SuggestedServerMB)
+			r.App, PlatformTitle(r.Source.Kind), r.Source.Ref, len(r.Components), ram, r.SuggestedServerMB)
 	}
 	for _, c := range r.Components {
 		line := fmt.Sprintf("  - %s [%s] %s", c.Name, c.Kind, c.Build)
@@ -235,12 +235,12 @@ func (r *Report) Text() string {
 		fmt.Fprintf(&b, "Secrets to supply (%d): %s\n", len(r.SecretKeys), strings.Join(r.SecretKeys, ", "))
 	}
 	if len(r.FromSource) > 0 {
-		fmt.Fprintf(&b, "Read from %s at apply (no env file needed, never shown) (%d): %s\n", r.Source.Kind, len(r.FromSource), strings.Join(r.FromSource, ", "))
+		fmt.Fprintf(&b, "Read from %s at apply, so no env file needed; never shown (%d): %s\n", PlatformTitle(r.Source.Kind), len(r.FromSource), strings.Join(r.FromSource, ", "))
 	}
 	if len(r.MissingSecrets) > 0 && (len(r.FromSource) > 0 || len(r.MissingSecrets) < len(r.SecretKeys)) {
 		fmt.Fprintf(&b, "Values you must still supply in an env file (%d): %s\n", len(r.MissingSecrets), strings.Join(r.MissingSecrets, ", "))
 	}
-	fmt.Fprintf(&b, "Gotchas: %d blocker, %d warning, %d handled/info.\n", r.Counts[gotchas.Blocker], r.Counts[gotchas.Warning], r.Counts[gotchas.Info])
+	b.WriteString(GotchaLine(r.Counts) + "\n")
 	for _, g := range r.Gotchas {
 		if g.Severity == gotchas.Info {
 			continue
@@ -258,6 +258,7 @@ func (r *Report) Text() string {
 		}
 		fmt.Fprintf(&b, "Today it costs about $%.2f/month (%s%s). `paasout plan` shows the cost after the move.\n", c.MonthlyUSD, c.Basis, partial)
 	}
+	b.WriteString("Nothing changed: analyze only reads.\n")
 	return strings.TrimRight(b.String(), "\n")
 }
 

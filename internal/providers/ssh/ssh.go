@@ -120,11 +120,11 @@ func (e *Error) Hint() string {
 	s := strings.ToLower(e.Stderr)
 	switch {
 	case strings.Contains(s, "permission denied"):
-		return "ssh refused the key. Check `ssh " + e.Target + " true` works without a password (ssh-add your key, or use the right user)."
+		return "the server refused your SSH key. Check that `ssh " + e.Target + " true` works without a password (ssh-add your key, or use the right user), then try again."
 	case strings.Contains(s, "sudo"):
-		return "the ssh user needs passwordless sudo (or connect as root)."
+		return "the SSH user needs passwordless sudo, or connect as root."
 	case strings.Contains(s, "could not resolve") || strings.Contains(s, "timed out") || strings.Contains(s, "refused"):
-		return "the server isn't reachable on port 22; check the address and firewall."
+		return "the server isn't reachable on port 22: check the address, and that its firewall lets SSH in from this machine, then try again."
 	}
 	return "run `ssh " + e.Target + " true` to see what's wrong."
 }

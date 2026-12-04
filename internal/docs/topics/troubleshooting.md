@@ -52,9 +52,9 @@ Two rules cover most failures:
 | Error | What it means | What to do |
 |---|---|---|
 | `MISSING_TARGET` | The plan has no server | Add `--new`, `--host user@address` or `--server NAME` |
-| `SERVER_EXISTS` | `--new` with a name that's already in your inventory | Drop `--new` to put the app on that server, or choose another `--server` name |
-| `UNKNOWN_SERVER` | No server with that name in your inventory | `paasout servers list` shows them. `paasout servers add` registers one you have |
-| `UNKNOWN_PROVIDER` | No provider with that name | Use one from `paasout targets`, or `--host` for a server you already have |
+| `SERVER_EXISTS` | `--new` with the name of a server you already have | Drop `--new` to put the app on that server, or choose another `--server` name |
+| `UNKNOWN_SERVER` | None of your servers has that name | `paasout servers list` shows them. `paasout servers add` saves one you already run |
+| `UNKNOWN_PROVIDER` | No provider with that name | Use one from `paasout targets`, or `--host` for a server you already run |
 | `UNKNOWN_SIZE` | The provider has no size with that slug | The message lists where to find the slugs |
 | `SIZE_NOT_IN_REGION` | That size isn't offered in that region | Choose a region the message lists, or another `--size` |
 | `NO_SIZE` | No shared-CPU size in the region has enough memory | Pass `--size` and `--region` yourself |

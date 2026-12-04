@@ -29,18 +29,18 @@ type serverAddIn struct {
 }
 
 type serverNameIn struct {
-	Name string `json:"name" cli:"arg" jsonschema:"the server's name in your inventory"`
+	Name string `json:"name" cli:"arg" jsonschema:"the server's name, as paasout servers list shows it"`
 }
 
 type verifyIn struct {
 	App    string `json:"app" cli:"arg" jsonschema:"the app's name on the server"`
-	Server string `json:"server" jsonschema:"the server's name in your inventory"`
+	Server string `json:"server" jsonschema:"the server's name, as paasout servers list shows it"`
 }
 
 func init() {
 	commands.Register(&commands.Command{
 		Name: "servers list", Effect: commands.EffectRead,
-		Summary: "List the servers PaaSOut knows (created by it, or used with --host) and the apps on each",
+		Summary: "List your servers and the apps on each: the ones you moved apps to (created by PaaSOut or reached with --host) and the ones you saved with servers add",
 		Input:   &noIn{},
 		Run: func(ctx context.Context, e *commands.Env, _ any) (*commands.Result, error) {
 			servers, err := state.Servers()
@@ -48,8 +48,8 @@ func init() {
 				return nil, err
 			}
 			if len(servers) == 0 {
-				return &commands.Result{OK: true, Summary: "No servers yet. The first `paasout plan --new` creates one; `paasout servers add` registers one you have.", Data: servers,
-					Next: []commands.Next{{Why: "Register an existing server", CLI: "paasout servers add <name> --host root@<ip>", Tool: "servers_add"}}}, nil
+				return &commands.Result{OK: true, Summary: "No servers yet. After your first move (paasout apply), its server shows up here. To save a server you already run, use `paasout servers add`.", Data: servers,
+					Next: []commands.Next{{Why: "Save a server you already run", CLI: "paasout servers add <name> --host root@<ip>", Tool: "servers_add"}}}, nil
 			}
 			var b strings.Builder
 			for _, s := range servers {
@@ -68,8 +68,8 @@ func init() {
 
 	commands.Register(&commands.Command{
 		Name: "servers add", Effect: commands.EffectLocal,
-		Summary:  "Register an existing server under a name (checks ssh works; changes nothing on it)",
-		Examples: []commands.Example{{Description: "Register a VPS", CLI: "paasout servers add apps-1 --host root@203.0.113.10"}},
+		Summary:  "Save a server you already run under a name, to use with --server (checks SSH works; changes nothing on it)",
+		Examples: []commands.Example{{Description: "Save a VPS you run", CLI: "paasout servers add apps-1 --host root@203.0.113.10"}},
 		Input:    &serverAddIn{},
 		Run: func(ctx context.Context, e *commands.Env, raw any) (*commands.Result, error) {
 			in := raw.(*serverAddIn)
@@ -81,7 +81,7 @@ func init() {
 			if repoint && !in.Replace {
 				return nil, commands.Errorf("SERVER_EXISTS", commands.ExitUsage,
 					"choose another name, or pass --replace if "+in.Name+" really is "+in.Host+" now (plans and approvals made for it must be redone)",
-					"%s is already registered as %s", in.Name, old.Host)
+					"%s is already saved, for %s", in.Name, old.Host)
 			}
 			if repoint && e.Via == commands.ViaMCP && e.Approve != commands.ApproveAuto {
 				return nil, &commands.Error{Code: "NEEDS_APPROVAL", Exit: commands.ExitNeedsApproval,
@@ -111,7 +111,7 @@ func init() {
 
 	commands.Register(&commands.Command{
 		Name: "servers remove", Effect: commands.EffectLocal,
-		Summary: "Forget a server (removes it from the inventory only; the machine and its apps are untouched)",
+		Summary: "Forget a server: PaaSOut stops listing it, and the machine and its apps are untouched",
 		Input:   &serverNameIn{},
 		Run: func(ctx context.Context, e *commands.Env, raw any) (*commands.Result, error) {
 			in := raw.(*serverNameIn)
@@ -120,7 +120,7 @@ func init() {
 				return nil, err
 			}
 			if !ok {
-				return nil, commands.Errorf("UNKNOWN_SERVER", commands.ExitUsage, "`paasout servers list` shows known servers", "no server named %q", in.Name)
+				return nil, commands.Errorf("UNKNOWN_SERVER", commands.ExitUsage, "`paasout servers list` shows your servers", "no server named %q", in.Name)
 			}
 			return &commands.Result{OK: true, Summary: "Forgot " + in.Name + ". Nothing on the machine changed."}, nil
 		},
@@ -312,7 +312,7 @@ func findServer(name string) (*state.Server, error) {
 		return nil, err
 	}
 	if s == nil {
-		return nil, commands.Errorf("UNKNOWN_SERVER", commands.ExitUsage, "`paasout servers list` shows known servers; `paasout servers add` registers one", "no server named %q", name)
+		return nil, commands.Errorf("UNKNOWN_SERVER", commands.ExitUsage, "`paasout servers list` shows your servers; `paasout servers add` saves one you already run", "no server named %q", name)
 	}
 	return s, nil
 }

@@ -29,8 +29,8 @@ func init() {
 			"It records the same approval as `paasout approve`, so like approve it's CLI only and never an MCP tool: an agent runs analyze, plan and apply, and a person approves. " +
 			"Without a terminal (--json, --events, --non-interactive) and without --yes it stops after the plan (NEEDS_APPROVAL). Safe to run again after a failed apply; once the app is deployed on that target it says so instead of applying again (another --server or --host plans for that server). It never runs cutover.",
 		Examples: []commands.Example{
-			{Description: "Move an app to a new droplet, asking before anything is created", CLI: "paasout migrate do:acme-shop --new --server apps-1 --env-file shop.env"},
-			{Description: "Add an app to a server you already have", CLI: "paasout migrate ../blog/.do/app.yaml --server apps-1 --env-file blog.env"},
+			{Description: "Move an app to a new server, asking before anything is created", CLI: "paasout migrate do:acme-shop --new --server apps-1 --env-file shop.env"},
+			{Description: "Put another app next to it on the same server", CLI: "paasout migrate ../blog/.do/app.yaml --server apps-1 --env-file blog.env"},
 			{Description: "A person scripting it, approving up front", CLI: "paasout migrate .do/app.yaml --host root@203.0.113.10 --env-file shop.env --yes"},
 		},
 		Input: &migrateIn{},
@@ -112,7 +112,7 @@ func runMigrate(ctx context.Context, e *commands.Env, raw any) (*commands.Result
 			text += "\nNot every check passed yet (a new certificate can take a minute or two): run verify again."
 		}
 	}
-	text += "\nNext: try the app on the preview URL with real data. When it looks right, stop the old app's writes, then approve and run the cutover. migrate never cuts over for you."
+	text += "\nNext: try the app on the preview URL. When it looks right, stop the old app's writes, then approve and run the cutover (the commands are below). migrate never cuts over for you."
 	return &commands.Result{OK: true, Summary: text, Data: data, Next: afterApply(o.App, o.Server, out)}, nil
 }
 
@@ -151,7 +151,7 @@ func readyToMove(found []gotchas.Finding, missing []string, envFile string) erro
 	}
 	if len(blockers) > 0 {
 		return &commands.Error{Code: "BLOCKED", Exit: commands.ExitBlocked,
-			Message: fmt.Sprintf("%d blocker(s) to fix before anything moves: %s", len(blockers), strings.Join(blockers, "; ")),
+			Message: fmt.Sprintf("%s to fix before anything moves: %s", countOf(len(blockers), "blocker"), strings.Join(blockers, "; ")),
 			Hint:    "fix each one as it says, then run paasout migrate again; nothing has changed anywhere"}
 	}
 	if len(missing) > 0 {
@@ -160,7 +160,7 @@ func readyToMove(found []gotchas.Finding, missing []string, envFile string) erro
 			hint = "put them in an env file, one KEY=VALUE per line (`paasout export <source>` writes secrets.env.example with every key), then run paasout migrate again with --env-file <file>"
 		}
 		return &commands.Error{Code: "MISSING_SECRETS", Exit: commands.ExitBlocked,
-			Message: fmt.Sprintf("%d secret value(s) missing: %s", len(missing), strings.Join(missing, ", ")), Hint: hint}
+			Message: fmt.Sprintf("%s missing: %s", countOf(len(missing), "secret value"), strings.Join(missing, ", ")), Hint: hint}
 	}
 	return nil
 }
@@ -220,8 +220,8 @@ func deployedPlan(path, source string, target targetFlags) *migrate.Plan {
 }
 
 func alreadyDeployed(p *migrate.Plan, planFile string) *commands.Result {
-	text := fmt.Sprintf("%s is already deployed on %s (plan %s in %s), so migrate applied nothing.", p.App, p.Target.Server, p.PlanID, planFile) +
-		"\nCheck it on the preview URL with verify; when it looks right, stop the old app's writes, then approve and run the cutover."
+	text := fmt.Sprintf("%s is already deployed on %s (plan %s in %s), so migrate changed nothing.", p.App, p.Target.Server, p.PlanID, planFile) +
+		"\nCheck it on the preview URL with verify. When it looks right, stop the old app's writes, then approve and run the cutover."
 	next := append(afterApply(p.App, p.Target.Server, planFile),
 		commands.Next{Why: "Or deploy it again (needs a new approval; refuses if anything changed)", CLI: "paasout apply " + quote(planFile), Tool: "apply", Args: map[string]any{"plan": planFile}})
 	return &commands.Result{OK: true, Summary: text, Data: map[string]any{"plan_file": planFile, "plan": p, "deployed": true}, Next: next}

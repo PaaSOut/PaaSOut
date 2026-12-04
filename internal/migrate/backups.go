@@ -113,7 +113,7 @@ func Backup(ctx context.Context, e *commands.Env, server, app string) (*BackupOu
 		return nil, err
 	}
 	if s == nil {
-		return nil, commands.Errorf("UNKNOWN_SERVER", commands.ExitUsage, "`paasout servers list` shows known servers", "no server named %q", server)
+		return nil, commands.Errorf("UNKNOWN_SERVER", commands.ExitUsage, "`paasout servers list` shows your servers", "no server named %q", server)
 	}
 	srv := connect(s.Host)
 	values, err := backup.Secrets(ctx, srv, app)
