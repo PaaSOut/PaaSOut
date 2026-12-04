@@ -144,14 +144,14 @@ a.wk-t:focus-visible{outline-offset:-3px}
       <p style="font-size:clamp(18px,2vw,21px);color:var(--mut);margin:0 0 26px;max-width:32em;text-wrap:pretty">PaaSOut moves your whole app, database and all, off Heroku, Render, Railway, Fly.io, Vercel, Netlify or DigitalOcean App Platform onto a cheap server you control. Heroku apps often save 70% or more.</p>
       <div style="display:flex;gap:12px;flex-wrap:wrap;margin-bottom:22px">
         <button type="button" onClick="{{ goCalc }}" style="font:inherit;font-weight:700;min-height:50px;padding:12px 24px;border:0;border-radius:8px;background:var(--ink);color:var(--bg);cursor:pointer;flex:1 1 200px" style-hover="opacity:0.88">See your savings</button>
-        <a href="https://github.com/hillelcoren/paasout" style="display:inline-flex;align-items:center;justify-content:center;flex:1 1 200px;font-weight:700;min-height:50px;padding:0 24px;border:1.5px solid var(--ink);border-radius:8px;color:var(--ink);text-decoration:none;box-sizing:border-box" style-hover="background:var(--bg2)">Read the code on GitHub</a>
+        <a href="/install.sh" data-install-script role="button" aria-haspopup="dialog" aria-controls="install-script" style="display:inline-flex;align-items:center;justify-content:center;flex:1 1 200px;font-weight:700;min-height:50px;padding:0 24px;border:1.5px solid var(--ink);border-radius:8px;color:var(--ink);text-decoration:none;box-sizing:border-box" style-hover="background:var(--bg2)">Read the code</a>
       </div>
       <div style="display:flex;align-items:stretch;background:var(--band);border-radius:8px;overflow:hidden;max-width:640px">
         <code style="flex:1;min-width:0;white-space:pre-wrap;overflow-wrap:anywhere;padding:14px 16px;font-family:var(--mono);font-size:13px;line-height:1.5;color:var(--band-ink)"><span style="color:var(--band-mut);user-select:none" aria-hidden="true">$ </span>curl -fsSL https://PaaSOut.com/install.sh | sh</code>
         <button type="button" onClick="{{ copyInstall }}" aria-label="Copy install command" style="font:inherit;font-size:14px;font-weight:700;min-width:76px;padding:0 14px;border:0;border-left:1px solid var(--band-line);background:transparent;color:var(--band-ink);cursor:pointer">{{ installCopyLabel }}</button>
       </div>
-      <p style="margin:10px 0 0;font-size:14px;color:var(--mut);max-width:640px;text-wrap:pretty">It downloads the release from GitHub and checks its checksum: <a href="/install.sh" data-install-script aria-haspopup="dialog">read the script</a>. Or use <a href="/docs/install/">Homebrew, <code style="font-family:var(--mono);white-space:nowrap">go install</code> or a download</a>.</p>
-      <p style="margin:6px 0 0;font-size:14.5px;color:var(--mut)">Then run <code style="font-family:var(--mono)">paasout analyze</code>. It's read-only, so it can't break anything.</p>
+      <p style="margin:12px 0 0;font-size:14.5px;color:var(--mut);max-width:640px;text-wrap:pretty">It downloads PaaSOut from GitHub and verifies its checksum. Or use <a href="/docs/install/">Homebrew, <code style="font-family:var(--mono);white-space:nowrap">go install</code> or a download</a>.</p>
+      <p style="margin:4px 0 0;font-size:14.5px;color:var(--mut);max-width:640px;text-wrap:pretty">Then run <code style="font-family:var(--mono)">paasout analyze</code>. It's read-only, so it can't break anything.</p>
     </div>
 
     <div aria-live="polite" style="background:var(--acc);color:var(--on-acc);border-radius:20px;padding:clamp(22px,3.5vw,40px);display:flex;flex-direction:column;gap:24px;min-height:min(440px,70vw)">
@@ -595,14 +595,14 @@ a.wk-t:focus-visible{outline-offset:-3px}
   <div style="max-width:1200px;margin:0 auto">
     <h2 id="cta-h" style="font-family:var(--disp);font-size:clamp(44px,8vw,112px);line-height:0.92;letter-spacing:-0.04em;margin:0 0 16px;text-wrap:balance">Keep the app. Lose the bill.</h2>
     <p style="margin:0 0 28px;font-size:clamp(17px,1.8vw,20px);max-width:36em;text-wrap:pretty">Start with <code style="font-family:var(--mono)">paasout analyze</code>. It's read-only, so the worst that can happen is you learn what your PaaS was doing for you.</p>
-    <div style="display:flex;flex-wrap:wrap;gap:12px;align-items:stretch">
-      <div style="display:flex;align-items:stretch;background:var(--on-acc);border-radius:8px;overflow:hidden;flex:1 1 320px;max-width:640px;min-width:0">
-        <code style="flex:1;min-width:0;overflow-x:auto;scrollbar-width:none;white-space:nowrap;padding:15px 16px;font-family:var(--mono);font-size:13px;color:var(--band-ink)"><span aria-hidden="true">$ </span>curl -fsSL https://PaaSOut.com/install.sh | sh</code>
+    <div style="display:flex;flex-wrap:wrap;gap:12px;align-items:stretch;max-width:860px">
+      <div style="display:flex;align-items:stretch;background:var(--on-acc);border-radius:8px;overflow:hidden;flex:999 1 320px;min-width:0">
+        <code style="flex:1;min-width:0;white-space:pre-wrap;overflow-wrap:anywhere;padding:14px 16px;font-family:var(--mono);font-size:13px;line-height:1.5;color:var(--band-ink)"><span style="color:var(--band-mut);user-select:none" aria-hidden="true">$ </span>curl -fsSL https://PaaSOut.com/install.sh | sh</code>
         <button type="button" onClick="{{ copyInstall2 }}" aria-label="Copy install command" style="font:inherit;font-size:14px;font-weight:700;min-width:76px;padding:0 14px;border:0;border-left:1px solid var(--band-line);background:transparent;color:var(--band-ink);cursor:pointer">{{ install2CopyLabel }}</button>
       </div>
-      <button type="button" onClick="{{ goCalc }}" style="font:inherit;font-weight:700;min-height:50px;padding:12px 24px;border:1.5px solid var(--on-acc);border-radius:8px;background:transparent;color:var(--on-acc);cursor:pointer">See your savings</button>
+      <button type="button" onClick="{{ goCalc }}" style="font:inherit;font-weight:700;min-height:50px;padding:12px 24px;border:1.5px solid var(--on-acc);border-radius:8px;background:transparent;color:var(--on-acc);cursor:pointer;flex:1 0 auto" style-hover="background:color-mix(in oklch,var(--on-acc) 10%,transparent)">See your savings</button>
     </div>
-    <p style="margin:14px 0 0;font-size:14.5px;max-width:640px;text-wrap:pretty">It downloads the release from GitHub and checks its checksum: <a href="/install.sh" data-install-script aria-haspopup="dialog" style="color:inherit">read the script</a>. Or use <a href="/docs/install/" style="color:inherit">Homebrew, <code style="font-family:var(--mono);white-space:nowrap">go install</code> or a download</a>. Then <a href="/docs/" style="color:inherit">read the docs</a>.</p>
+    <p style="margin:14px 0 0;font-size:14.5px;max-width:640px;text-wrap:pretty">It downloads PaaSOut from GitHub and verifies its checksum (<a href="/install.sh" data-install-script aria-haspopup="dialog" aria-controls="install-script" style="color:inherit">read the code</a>). Or use <a href="/docs/install/" style="color:inherit">Homebrew, <code style="font-family:var(--mono);white-space:nowrap">go install</code> or a download</a>. Then <a href="/docs/" style="color:inherit">read the docs</a>.</p>
   </div>
 </section>
 
@@ -713,7 +713,9 @@ a.wk-t:focus-visible{outline-offset:-3px}
 .isx-b svg{width:14px;height:14px}
 .isx-b1{background:var(--ink);color:var(--bg)}
 .isx-b1:hover{background:var(--ink);color:var(--bg);opacity:.88}
-.isx-a{margin-left:auto;font-size:15px;font-weight:600}
+.isx-as{margin-left:auto;display:flex;flex-direction:column;align-items:flex-end;gap:2px}
+.isx-a{font-size:15px;font-weight:600}
+.isx-a svg{width:11px;height:11px;margin-left:4px;vertical-align:0}
 .isx :focus-visible{outline:2px solid var(--acc-ink);outline-offset:2px}
 /* Phones: a full-height sheet. */
 @media (max-width:640px){
@@ -729,7 +731,8 @@ a.wk-t:focus-visible{outline-offset:-3px}
   .isx-ft{padding:12px 16px calc(12px + env(safe-area-inset-bottom));gap:8px}
   .isx-ft .isx-b1{flex:1 1 100%}
   .isx-ft .isx-b:not(.isx-b1){flex:1 1 auto;padding:0 14px}
-  .isx-a{margin:0 auto;padding:0 4px}
+  .isx-as{margin:0 auto;flex-direction:row;flex-wrap:wrap;justify-content:center;gap:0 20px}
+  .isx-a{padding:8px 2px}
 }
 @media (prefers-reduced-motion:reduce){.isx[open]{animation:none}}
 </style>
@@ -809,7 +812,7 @@ a.wk-t:focus-visible{outline-offset:-3px}
     <button type="button" class="isx-b isx-b1" data-isx-copy>Copy the install command</button>
     <a class="isx-b" href="/install.sh" target="_blank" rel="noopener">View the raw script <svg viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 2.5h6.5V9M11.5 2.5L3 11"/></svg><span class="wk-vh"> (opens in a new tab)</span></a>
     <a class="isx-b" href="/install.sh" download="install.sh">Download</a>
-    <a class="isx-a" href="/docs/install/">Other ways to install</a>
+    <span class="isx-as"><a class="isx-a" href="https://github.com/hillelcoren/paasout" target="_blank" rel="noopener">All the code on GitHub<svg viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 2.5h6.5V9M11.5 2.5L3 11"/></svg><span class="wk-vh"> (opens in a new tab)</span></a><a class="isx-a" href="/docs/install/">Other ways to install</a></span>
   </footer>
 </div>
 </dialog>
@@ -840,6 +843,12 @@ a.wk-t:focus-visible{outline-offset:-3px}
     if (!a || e.defaultPrevented || e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
     e.preventDefault();
     open(a);
+  });
+  // The hero's "Read the code" is a link styled and announced as a button, so Space opens it too.
+  document.addEventListener('keydown', function (e) {
+    if (e.key !== ' ' || !e.target.matches || !e.target.matches('a[data-install-script][role="button"]')) return;
+    e.preventDefault();
+    open(e.target);
   });
   // Outside the panel is the dialog's own backdrop (the panel fills the dialog box).
   d.addEventListener('mousedown', function (e) { down = e.target; });
