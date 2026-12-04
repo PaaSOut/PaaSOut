@@ -8,6 +8,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -113,6 +114,15 @@ func (e *Error) Error() string {
 		msg += ": " + lastLine(e.Stderr)
 	}
 	return msg
+}
+
+func (e *Error) Unwrap() error { return e.Err }
+
+// Transient says the connection itself failed (ssh exits 255: dropped, refused or timed out),
+// as opposed to the remote command failing. A read can safely be tried again; a write can't.
+func (e *Error) Transient() bool {
+	var ee *exec.ExitError
+	return errors.As(e.Err, &ee) && ee.ExitCode() == 255
 }
 
 // Hint suggests a fix.

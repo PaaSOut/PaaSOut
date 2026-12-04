@@ -6,6 +6,7 @@ import (
 	"context"
 	"encoding/base64"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"strconv"
 	"strings"
@@ -119,8 +120,20 @@ func (a *API) Raw(ctx context.Context, method, path string, body any) (int, []by
 	s.WriteString(`if [ -f "$d/o" ]; then echo "PAASOUT_BODY=$(base64 < "$d/o" | tr -d '\n')"; fi` + "\n")
 	s.WriteString(`echo "PAASOUT_ERR=$(head -c 300 "$d/e" | tr -d '\n')"` + "\n")
 	var buf bytes.Buffer
-	if err := a.Server.Run(ctx, s.String(), &buf); err != nil {
-		return 0, nil, fmt.Errorf("calling the %s API on the server: %v", a.Platform, err)
+	err := a.Server.Run(ctx, s.String(), &buf)
+	// A dropped SSH connection (one of the many short ones while waiting on a deploy) shouldn't end
+	// the move: a read is tried again a few times. A write isn't: it may already have happened.
+	for wait, tries := RetryWait, 0; err != nil && method == "GET" && transient(err) && tries < 3; wait, tries = wait*2, tries+1 {
+		select {
+		case <-ctx.Done():
+			return 0, nil, ctx.Err()
+		case <-time.After(wait):
+		}
+		buf.Reset()
+		err = a.Server.Run(ctx, s.String(), &buf)
+	}
+	if err != nil {
+		return 0, nil, fmt.Errorf("calling the %s API on the server: %w", a.Platform, err)
 	}
 	status, resp, curlErr := -1, []byte(nil), ""
 	sc := bufio.NewScanner(&buf)
@@ -208,6 +221,12 @@ func shq(s string) string { return "'" + strings.ReplaceAll(s, "'", `'\''`) + "'
 
 // Shq is shq for the runtimes.
 func Shq(s string) string { return shq(s) }
+
+// transient says err is a failed SSH connection rather than a failed command.
+func transient(err error) bool {
+	var t interface{ Transient() bool }
+	return errors.As(err, &t) && t.Transient()
+}
 
 // RetryWait is the first pause after a rate-limited call; it doubles each time (tests shorten it).
 var RetryWait = 2 * time.Second
