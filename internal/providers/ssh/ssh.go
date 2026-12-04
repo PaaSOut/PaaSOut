@@ -41,28 +41,64 @@ func baseArgs(target string) []string {
 // asRoot runs the stdin script as root: directly when the user is root, else with sudo -n.
 const asRoot = `if [ "$(id -u)" = 0 ]; then exec bash -s; else exec sudo -n bash -s; fi`
 
+// connectRetryWait is the first pause before trying a refused connection again; it doubles.
+var connectRetryWait = 2 * time.Second
+
+// notConnected says ssh failed before the remote command started (refused, reset or timed out
+// while connecting, e.g. while sshd restarts after an unattended openssh upgrade on a fresh
+// server). Such a call is safe to repeat, even a write. A connection lost after the command
+// started ("Connection to ... closed by remote host") is not.
+func notConnected(err error, stderr string) bool {
+	var ee *exec.ExitError
+	if !errors.As(err, &ee) || ee.ExitCode() != 255 {
+		return false
+	}
+	for _, s := range []string{"Connection refused", "Connection reset by peer", "Connection timed out", "Operation timed out",
+		"kex_exchange_identification", "No route to host", "Network is unreachable", "port 22: Connection closed"} {
+		if strings.Contains(stderr, s) {
+			return true
+		}
+	}
+	return strings.Contains(stderr, "Connection closed by") && strings.Contains(stderr, " port ")
+}
+
+// ssh runs one ssh call, trying again (up to 4 times, waits doubling) while the connection
+// can't be made. stdin is rebuilt for each try.
+func (s Server) ssh(ctx context.Context, remote string, stdin func() io.Reader, stdout, stderr io.Writer) error {
+	wait := connectRetryWait
+	for try := 0; ; try++ {
+		var errb bytes.Buffer
+		cmd := exec.CommandContext(ctx, "ssh", append(baseArgs(s.Target), remote)...)
+		cmd.Stdin = stdin()
+		cmd.Stdout = stdout
+		cmd.Stderr = io.MultiWriter(stderr, &errb)
+		err := cmd.Run()
+		if err == nil {
+			return nil
+		}
+		msg := strings.TrimSpace(errb.String())
+		if try >= 4 || !notConnected(err, msg) {
+			return &Error{Target: s.Target, Err: err, Stderr: msg}
+		}
+		select {
+		case <-ctx.Done():
+			return &Error{Target: s.Target, Err: ctx.Err(), Stderr: msg}
+		case <-time.After(wait):
+		}
+		wait *= 2
+	}
+}
+
 // Run runs a bash script on the server, streaming combined output to out.
 func (s Server) Run(ctx context.Context, script string, out io.Writer) error {
-	cmd := exec.CommandContext(ctx, "ssh", append(baseArgs(s.Target), asRoot)...)
-	cmd.Stdin = strings.NewReader(script)
-	cmd.Stdout = out
-	cmd.Stderr = out
-	if err := cmd.Run(); err != nil {
-		return &Error{Target: s.Target, Err: err}
-	}
-	return nil
+	return s.ssh(ctx, asRoot, func() io.Reader { return strings.NewReader(script) }, out, out)
 }
 
 // Output runs a script and returns its stdout (stderr is returned in the error).
 func (s Server) Output(ctx context.Context, script string) (string, error) {
-	cmd := exec.CommandContext(ctx, "ssh", append(baseArgs(s.Target), asRoot)...)
-	cmd.Stdin = strings.NewReader(script)
-	var stdout, stderr bytes.Buffer
-	cmd.Stdout, cmd.Stderr = &stdout, &stderr
-	if err := cmd.Run(); err != nil {
-		return stdout.String(), &Error{Target: s.Target, Err: err, Stderr: strings.TrimSpace(stderr.String())}
-	}
-	return stdout.String(), nil
+	var stdout bytes.Buffer
+	err := s.ssh(ctx, asRoot, func() io.Reader { return strings.NewReader(script) }, &stdout, io.Discard)
+	return stdout.String(), err
 }
 
 // Upload writes content to path on the server with the given mode.
@@ -71,14 +107,7 @@ func (s Server) Upload(ctx context.Context, path string, content []byte, mode ui
 	// The file content travels on stdin after the script, separated by a marker line.
 	script := fmt.Sprintf("set -e\nmkdir -p %q\numask 077\nhead -c %d > %q.paasout-tmp\nchmod %o %q.paasout-tmp\nmv %q.paasout-tmp %q\n",
 		dir, len(content), path, mode, path, path, path)
-	cmd := exec.CommandContext(ctx, "ssh", append(baseArgs(s.Target), asRootWithPayload(script))...)
-	cmd.Stdin = bytes.NewReader(content)
-	var stderr bytes.Buffer
-	cmd.Stderr = &stderr
-	if err := cmd.Run(); err != nil {
-		return &Error{Target: s.Target, Err: err, Stderr: strings.TrimSpace(stderr.String())}
-	}
-	return nil
+	return s.ssh(ctx, asRootWithPayload(script), func() io.Reader { return bytes.NewReader(content) }, io.Discard, io.Discard)
 }
 
 // asRootWithPayload passes a script as an argument so stdin is free for file content.
