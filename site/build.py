@@ -305,7 +305,17 @@ def main():
     og_title = re.search(r'<meta property="og:title" content="([^"]*)"', landing).group(1)
     og_desc = re.search(r'<meta property="og:description" content="([^"]*)"', landing).group(1)
     landing = with_social(landing, html.unescape(og_title), html.unescape(og_desc), ORIGIN + "/", "website")
-    write("index.html", hoist(landing))
+    # Who made it, for search engines: an author tag and SoftwareApplication data naming the developer.
+    # No ratings or reviews: only facts.
+    ld = {"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "PaaSOut", "url": ORIGIN + "/",
+          "description": html.unescape(og_desc), "applicationCategory": "DeveloperApplication",
+          "operatingSystem": "macOS, Linux, Windows", "license": "https://www.apache.org/licenses/LICENSE-2.0",
+          "offers": {"@type": "Offer", "price": "0", "priceCurrency": "USD"},
+          "author": {"@type": "Person", "name": "Hillel Coren", "url": "https://hillel.dev",
+                     "sameAs": ["https://github.com/hillelcoren", "https://x.com/hillelcoren", "https://hillel.dev"]}}
+    head = ('<meta name="author" content="Hillel Coren">\n<script type="application/ld+json">%s</script>\n'
+            % json.dumps(ld, separators=(",", ":")).replace("</", "<\\/"))
+    write("index.html", hoist(landing).replace("</head>", head + "</head>", 1))
     for f in ["support.js", "prices.json", "llms.txt", "icon.svg", "og.png"]:
         shutil.copy(os.path.join(SITE, f), os.path.join(DIST, f))
     shutil.copytree(os.path.join(SITE, "brand"), os.path.join(DIST, "brand"))
