@@ -60,6 +60,7 @@ type configFile struct{}
 
 func (configFile) Info() sources.Info {
 	return sources.Info{
+		Kind:    Kind,
 		Name:    "railway-config",
 		Title:   "Railway (railway.json / railway.toml in a repo)",
 		Refs:    []string{"railway.json", "railway.toml", "path/to/repo (finds railway.json or railway.toml)"},

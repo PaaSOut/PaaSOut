@@ -37,6 +37,7 @@ type API struct {
 
 func (API) Info() sources.Info {
 	return sources.Info{
+		Kind:  Kind,
 		Name:  "heroku-api",
 		Title: "Heroku (Platform API)",
 		Refs: []string{"heroku:<app-name>", "heroku:<app-name>@<owner>/<repo>#<branch> (GitHub)",

@@ -1,0 +1,192 @@
+[
+  {
+    "name": "compose-file",
+    "kind": "docker-compose",
+    "title": "Docker Compose file (an already containerised app)",
+    "refs": [
+      "compose.yaml",
+      "docker-compose.yml",
+      "path/to/repo (finds compose.yaml or docker-compose.yml)"
+    ],
+    "secrets": "Compose files rarely hold real secrets: variables whose names look like credentials (PASSWORD, SECRET, TOKEN, KEY), values with credentials in a URL, values interpolated from your shell (${VAR}) and env_file keys are read as names only; supply their values with --env-file."
+  },
+  {
+    "name": "digitalocean-api",
+    "kind": "digitalocean-app-platform",
+    "title": "DigitalOcean App Platform (API)",
+    "refs": [
+      "do:\u003capp-id\u003e",
+      "do:\u003capp-name\u003e"
+    ],
+    "token_env": [
+      "DIGITALOCEAN_TOKEN",
+      "DIGITALOCEAN_ACCESS_TOKEN"
+    ],
+    "token_help": "Create a read-only token at https://cloud.digitalocean.com/account/api/tokens with the custom scope app:read (nothing else is needed), then export DIGITALOCEAN_TOKEN=...",
+    "secrets": "App Platform returns secret values encrypted (EV[...]), so only their names are read; supply the values with --env-file.",
+    "prefix": "do"
+  },
+  {
+    "name": "digitalocean-spec",
+    "kind": "digitalocean-app-platform",
+    "title": "DigitalOcean App Platform (app spec file)",
+    "refs": [
+      ".do/app.yaml",
+      "path/to/repo (finds .do/app.yaml)",
+      "app.yaml saved with: doctl apps spec get \u003capp-id\u003e \u003e app.yaml"
+    ],
+    "secrets": "Spec files never hold secret values (App Platform returns them encrypted), so supply them with --env-file."
+  },
+  {
+    "name": "fly-api",
+    "kind": "fly-io",
+    "title": "Fly.io (Machines API)",
+    "refs": [
+      "fly:\u003capp-name\u003e"
+    ],
+    "token_env": [
+      "FLY_API_TOKEN"
+    ],
+    "token_help": "fly tokens create readonly (or the dashboard's Tokens page); FLY_ORG picks the organization to list (default personal)",
+    "secrets": "Fly never returns secret values outside the app's own Machines: PaaSOut reads secret names only; supply the values with --env-file (`fly ssh console -C env` prints them from a running Machine).",
+    "prefix": "fly"
+  },
+  {
+    "name": "fly-toml",
+    "kind": "fly-io",
+    "title": "Fly.io (fly.toml in a repo)",
+    "refs": [
+      "fly.toml",
+      "path/to/repo (finds fly.toml)"
+    ],
+    "secrets": "fly.toml holds no secrets (they're set with `fly secrets set`): analyze fly:\u003capp\u003e to read their names, and supply the values with --env-file."
+  },
+  {
+    "name": "heroku-api",
+    "kind": "heroku",
+    "title": "Heroku (Platform API)",
+    "refs": [
+      "heroku:\u003capp-name\u003e",
+      "heroku:\u003capp-name\u003e@\u003cowner\u003e/\u003crepo\u003e#\u003cbranch\u003e (GitHub)",
+      "heroku:\u003capp-name\u003e@https://gitlab.com/acme/app.git#main"
+    ],
+    "token_env": [
+      "HEROKU_API_KEY"
+    ],
+    "token_help": "Create a token with `heroku authorizations:create --scope read,read-protected -d paasout` (read-protected is what lets it read config vars; Account settings \u003e API Key works too but has full access), then export HEROKU_API_KEY=...",
+    "secrets": "Config var values are read from Heroku at apply time and go straight to the server; reports show names only.",
+    "prefix": "heroku"
+  },
+  {
+    "name": "heroku-repo",
+    "kind": "heroku",
+    "title": "Heroku app repo (app.json, Procfile, heroku.yml)",
+    "refs": [
+      "path/to/repo (finds app.json, heroku.yml or Procfile)",
+      "path/to/app.json",
+      "path/to/Procfile"
+    ],
+    "secrets": "A repo holds variable names only (app.json env): supply the values with --env-file, or analyze heroku:\u003capp\u003e to read config vars from Heroku at apply."
+  },
+  {
+    "name": "netlify-api",
+    "kind": "netlify",
+    "title": "Netlify (API)",
+    "refs": [
+      "netlify:\u003csite-id-or-name\u003e"
+    ],
+    "token_env": [
+      "NETLIFY_AUTH_TOKEN"
+    ],
+    "token_help": "User settings \u003e Applications \u003e Personal access tokens (a token sees every team its user is in)",
+    "secrets": "Variable values are read by PaaSOut at apply time (straight to the server, never shown); variables marked Contains secret values can't be read back from Netlify, so supply them with --env-file. Only the production value is read, and only variables set on the site (not the team's shared ones).",
+    "prefix": "netlify"
+  },
+  {
+    "name": "netlify-toml",
+    "kind": "netlify",
+    "title": "Netlify (netlify.toml in a repo)",
+    "refs": [
+      "netlify.toml",
+      "path/to/repo (finds netlify.toml)"
+    ],
+    "secrets": "netlify.toml holds build variables only ([build.environment], committed, so read as values); the site's other variables live on Netlify. Analyze netlify:\u003csite\u003e to read them, or supply them with --env-file."
+  },
+  {
+    "name": "railway-api",
+    "kind": "railway",
+    "title": "Railway (public API)",
+    "refs": [
+      "railway:\u003cproject-id\u003e",
+      "railway:\u003cproject-id\u003e/\u003cenvironment\u003e"
+    ],
+    "token_env": [
+      "RAILWAY_API_TOKEN",
+      "RAILWAY_TOKEN"
+    ],
+    "token_help": "an account or workspace token (Account Settings \u003e Tokens) in RAILWAY_API_TOKEN, or a project token (Project Settings \u003e Tokens) in RAILWAY_TOKEN",
+    "secrets": "Railway returns variable values to the token, so PaaSOut reads them itself at apply time (straight to the server, never shown); reference variables to databases and services become PaaSOut bindings.",
+    "prefix": "railway"
+  },
+  {
+    "name": "railway-config",
+    "kind": "railway",
+    "title": "Railway (railway.json / railway.toml in a repo)",
+    "refs": [
+      "railway.json",
+      "railway.toml",
+      "path/to/repo (finds railway.json or railway.toml)"
+    ],
+    "secrets": "Config files hold build and deploy settings only: variables, databases and domains live in the project. Analyze railway:\u003cproject-id\u003e to read them, or supply values with --env-file."
+  },
+  {
+    "name": "render-api",
+    "kind": "render",
+    "title": "Render (API)",
+    "refs": [
+      "render:\u003cservice-id\u003e",
+      "render:\u003cservice-name\u003e",
+      "render:\u003cweb-id\u003e,\u003cworker-id\u003e,\u003ccron-id\u003e (several services as one app)"
+    ],
+    "token_env": [
+      "RENDER_API_KEY"
+    ],
+    "token_help": "Create an API key in the Render Dashboard (Account Settings \u003e API Keys), then export RENDER_API_KEY=... Render API keys can't be limited to read-only, so PaaSOut only ever sends GET requests with it.",
+    "secrets": "Every Render env var is treated as a secret (Render doesn't mark which are); their values are read from Render at apply time and go straight to the server.",
+    "prefix": "render"
+  },
+  {
+    "name": "render-blueprint",
+    "kind": "render",
+    "title": "Render Blueprint (render.yaml)",
+    "refs": [
+      "render.yaml",
+      "path/to/repo (finds render.yaml)"
+    ],
+    "secrets": "A Blueprint holds no secret values (sync: false and generateValue variables are set on Render): supply them with --env-file, or analyze render:\u003cservice-id\u003e to read env vars from Render at apply."
+  },
+  {
+    "name": "vercel-api",
+    "kind": "vercel",
+    "title": "Vercel (REST API)",
+    "refs": [
+      "vercel:\u003cproject-id-or-name\u003e"
+    ],
+    "token_env": [
+      "VERCEL_TOKEN"
+    ],
+    "token_help": "Account Settings \u003e Tokens (scope it to the project's team); set VERCEL_TEAM_ID for a team's projects",
+    "secrets": "Plain variables are read as values; encrypted ones are read by PaaSOut at apply time (straight to the server, never shown); sensitive ones are write-only on Vercel, so supply them with --env-file. Only production variables are read.",
+    "prefix": "vercel"
+  },
+  {
+    "name": "vercel-json",
+    "kind": "vercel",
+    "title": "Vercel (vercel.json in a repo)",
+    "refs": [
+      "vercel.json",
+      "path/to/repo (finds vercel.json)"
+    ],
+    "secrets": "vercel.json holds no variables: they live in the project. Analyze vercel:\u003cproject\u003e to read them, or supply them with --env-file."
+  }
+]

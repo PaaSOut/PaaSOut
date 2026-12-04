@@ -28,6 +28,7 @@ type APISource struct {
 
 func (s *APISource) Info() sources.Info {
 	return sources.Info{
+		Kind:      Kind,
 		Name:      "netlify-api",
 		Title:     "Netlify (API)",
 		Refs:      []string{"netlify:<site-id-or-name>"},

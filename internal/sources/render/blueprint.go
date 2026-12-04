@@ -29,6 +29,7 @@ type Blueprint struct{}
 
 func (Blueprint) Info() sources.Info {
 	return sources.Info{
+		Kind:  Kind,
 		Name:  "render-blueprint",
 		Title: "Render Blueprint (render.yaml)",
 		Refs:  []string{"render.yaml", "path/to/repo (finds render.yaml)"},

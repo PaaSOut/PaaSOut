@@ -24,6 +24,9 @@ const (
 	Unknown      Area = ""
 )
 
+// Areas lists every area, Unknown included.
+var Areas = []Area{USEast, USCentral, USWest, Canada, SouthAmerica, EUWest, EUCentral, EUNorth, India, AsiaSE, AsiaNE, Australia, Africa, Unknown}
+
 // areaWords maps substrings of region names to areas; checked in order, first match wins.
 var areaWords = []struct {
 	words []string

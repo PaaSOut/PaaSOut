@@ -24,6 +24,7 @@ type file struct{}
 
 func (file) Info() sources.Info {
 	return sources.Info{
+		Kind:  Kind,
 		Name:  "compose-file",
 		Title: "Docker Compose file (an already containerised app)",
 		Refs:  []string{"compose.yaml", "docker-compose.yml", "path/to/repo (finds compose.yaml or docker-compose.yml)"},

@@ -20,6 +20,7 @@ type tomlFile struct{}
 
 func (tomlFile) Info() sources.Info {
 	return sources.Info{
+		Kind:    Kind,
 		Name:    "fly-toml",
 		Title:   "Fly.io (fly.toml in a repo)",
 		Refs:    []string{"fly.toml", "path/to/repo (finds fly.toml)"},

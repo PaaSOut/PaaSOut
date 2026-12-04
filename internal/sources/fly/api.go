@@ -194,6 +194,7 @@ func init() { sources.Register(&APISource{}) }
 
 func (s *APISource) Info() sources.Info {
 	return sources.Info{
+		Kind:      Kind,
 		Name:      "fly-api",
 		Title:     "Fly.io (Machines API)",
 		Refs:      []string{"fly:<app-name>"},

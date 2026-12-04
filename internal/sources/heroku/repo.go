@@ -30,6 +30,7 @@ type Repo struct{}
 
 func (Repo) Info() sources.Info {
 	return sources.Info{
+		Kind:  Kind,
 		Name:  "heroku-repo",
 		Title: "Heroku app repo (app.json, Procfile, heroku.yml)",
 		Refs:  []string{"path/to/repo (finds app.json, heroku.yml or Procfile)", "path/to/app.json", "path/to/Procfile"},

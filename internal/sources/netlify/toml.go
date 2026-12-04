@@ -59,6 +59,7 @@ type tomlFile struct{}
 
 func (tomlFile) Info() sources.Info {
 	return sources.Info{
+		Kind:    Kind,
 		Name:    "netlify-toml",
 		Title:   "Netlify (netlify.toml in a repo)",
 		Refs:    []string{"netlify.toml", "path/to/repo (finds netlify.toml)"},

@@ -1,0 +1,215 @@
+{
+  "providers": [
+    {
+      "name": "digitalocean",
+      "title": "DigitalOcean",
+      "token_env": [
+        "DIGITALOCEAN_TOKEN",
+        "DIGITALOCEAN_ACCESS_TOKEN"
+      ],
+      "token_help": "Create a token at https://cloud.digitalocean.com/account/api/tokens with custom scopes droplet (create, read), ssh_key (create, read), sizes (read), then export DIGITALOCEAN_TOKEN=...",
+      "ssh_user": "root",
+      "features": [
+        "vpc",
+        "monitoring"
+      ],
+      "size_help": "https://slugs.do-api.dev",
+      "regions": [
+        "blr1",
+        "fra1",
+        "lon1",
+        "nyc1",
+        "sfo3",
+        "sgp1",
+        "syd1",
+        "tor1"
+      ],
+      "default_region": "nyc1"
+    },
+    {
+      "name": "hetzner",
+      "title": "Hetzner Cloud",
+      "token_env": [
+        "HCLOUD_TOKEN"
+      ],
+      "token_help": "Create an API token in https://console.hetzner.com/projects (open the project, then Security \u003e API tokens) with Read \u0026 Write permission (Hetzner tokens are per project and have no finer scopes), then export HCLOUD_TOKEN=...",
+      "ssh_user": "root",
+      "features": [
+        "vpc"
+      ],
+      "size_help": "https://www.hetzner.com/cloud#pricing",
+      "regions": [
+        "ash",
+        "fsn1",
+        "hel1",
+        "hil",
+        "nbg1",
+        "sin"
+      ],
+      "default_region": "fsn1"
+    },
+    {
+      "name": "lightsail",
+      "title": "Amazon Lightsail",
+      "token_env": [
+        "AWS_ACCESS_KEY_ID",
+        "AWS_SECRET_ACCESS_KEY"
+      ],
+      "token_all_required": true,
+      "token_help": "Create an access key for an IAM user at https://console.aws.amazon.com/iam/home#/users (Security credentials \u003e Create access key) whose policy allows lightsail:GetBundles, lightsail:GetKeyPairs, lightsail:ImportKeyPair, lightsail:GetInstances, lightsail:GetInstance, lightsail:CreateInstances, lightsail:TagResource and lightsail:OpenInstancePublicPorts, then export AWS_ACCESS_KEY_ID=... and AWS_SECRET_ACCESS_KEY=... (plus AWS_SESSION_TOKEN for temporary credentials; AWS_REGION sets the home region, default us-east-1).",
+      "ssh_user": "ubuntu",
+      "size_help": "https://aws.amazon.com/lightsail/pricing/",
+      "regions": [
+        "ap-northeast-1a",
+        "ap-south-1a",
+        "ap-southeast-1a",
+        "ap-southeast-2a",
+        "ca-central-1a",
+        "eu-central-1a",
+        "eu-north-1a",
+        "eu-west-2a",
+        "us-east-1a",
+        "us-east-2a",
+        "us-west-2a"
+      ],
+      "default_region": "us-east-1a"
+    },
+    {
+      "name": "linode",
+      "title": "Akamai Linode",
+      "token_env": [
+        "LINODE_TOKEN"
+      ],
+      "token_help": "Create a personal access token at https://cloud.linode.com/profile/tokens with Linodes: Read/Write (plus VPCs: Read/Write if you use --vpc; everything else No Access), then export LINODE_TOKEN=...",
+      "ssh_user": "root",
+      "features": [
+        "vpc"
+      ],
+      "size_help": "https://www.linode.com/pricing/#compute-shared",
+      "regions": [
+        "ap-northeast",
+        "ap-south",
+        "ap-southeast",
+        "ap-west",
+        "br-gru",
+        "ca-central",
+        "eu-central",
+        "eu-west",
+        "se-sto",
+        "us-central",
+        "us-east",
+        "us-west"
+      ],
+      "default_region": "us-east"
+    },
+    {
+      "name": "scaleway",
+      "title": "Scaleway",
+      "token_env": [
+        "SCW_SECRET_KEY",
+        "SCW_DEFAULT_PROJECT_ID"
+      ],
+      "token_all_required": true,
+      "token_help": "Create an API key at https://console.scaleway.com/iam/api-keys for an IAM application or user whose policy grants, on your project, the InstancesFullAccess, BlockStorageFullAccess and SSHKeysFullAccess permission sets (plus PrivateNetworksFullAccess if you use --vpc); then export SCW_SECRET_KEY=\u003csecret key\u003e and SCW_DEFAULT_PROJECT_ID=\u003cproject id from https://console.scaleway.com/project/settings\u003e.",
+      "ssh_user": "root",
+      "features": [
+        "vpc"
+      ],
+      "size_help": "https://www.scaleway.com/en/pricing/virtual-instances/",
+      "regions": [
+        "fr-par-1",
+        "nl-ams-1"
+      ],
+      "default_region": "fr-par-1"
+    },
+    {
+      "name": "vultr",
+      "title": "Vultr",
+      "token_env": [
+        "VULTR_API_KEY"
+      ],
+      "token_help": "Enable the API and copy your personal access token at https://my.vultr.com/settings/#settingsapi (Vultr API keys have full account access; restrict them to your IP under Access Control), then export VULTR_API_KEY=...",
+      "ssh_user": "root",
+      "features": [
+        "vpc"
+      ],
+      "size_help": "https://www.vultr.com/pricing/#cloud-compute",
+      "regions": [
+        "bom",
+        "ewr",
+        "fra",
+        "jnb",
+        "lax",
+        "lhr",
+        "nrt",
+        "ord",
+        "sao",
+        "sgp",
+        "sto",
+        "syd",
+        "yto"
+      ],
+      "default_region": "ewr"
+    }
+  ],
+  "runtimes": [
+    {
+      "name": "compose",
+      "title": "Docker Compose + Caddy",
+      "notes": "Plain files on the server, one Compose project per app, one shared Caddy with automatic HTTPS. Redeploy with deploy.sh. Nothing to install or log in to.",
+      "needs": [
+        "PAASOUT_GIT_TOKEN (private repos)",
+        "PAASOUT_REGISTRY_USER / PAASOUT_REGISTRY_PASSWORD (private images)"
+      ],
+      "data_move": true
+    },
+    {
+      "name": "coolify",
+      "title": "Coolify",
+      "notes": "Hands the app to Coolify v4 through its API: one project, an application per service and worker, Coolify databases, scheduled tasks. Installs Coolify (with an admin login and API token PaaSOut keeps in /opt/paasout/coolify) if the server doesn't have it. Manage it afterwards in Coolify's dashboard on port 8000.",
+      "needs": [
+        "COOLIFY_API_TOKEN (optional: PaaSOut creates one when it can)",
+        "COOLIFY_URL (optional, default http://127.0.0.1:8000 as seen from the server)",
+        "COOLIFY_ROOT_EMAIL (optional: the admin login PaaSOut creates on install)",
+        "COOLIFY_SERVER_UUID (optional: which Coolify server to deploy to; default its localhost)",
+        "PAASOUT_GIT_TOKEN (private repos: a deploy key is added on GitHub, HTTPS credentials elsewhere)",
+        "PAASOUT_REGISTRY_USER / PAASOUT_REGISTRY_PASSWORD (private images)"
+      ],
+      "data_move": true
+    },
+    {
+      "name": "dokku",
+      "title": "Dokku",
+      "notes": "Hands the app to Dokku (installed if missing, v0.38.34): one Dokku app with a process type per component, dev databases through the official plugins, Let's Encrypt with DOKKU_LETSENCRYPT_EMAIL. Redeploy with deploy.sh or `dokku ps:rebuild`.",
+      "needs": [
+        "PAASOUT_GIT_TOKEN (private repos)",
+        "DOKKU_LETSENCRYPT_EMAIL (HTTPS certificates)",
+        "PAASOUT_REGISTRY_USER / PAASOUT_REGISTRY_PASSWORD (private images)"
+      ],
+      "data_move": true
+    },
+    {
+      "name": "dokploy",
+      "title": "Dokploy",
+      "notes": "Hands the app to Dokploy through its API: one project, an application per service and worker, Dokploy databases, schedules. Installs Dokploy (Docker Swarm + Traefik; admin login and API key kept in /opt/paasout/dokploy) if the server doesn't have it. Manage it afterwards in Dokploy's dashboard on port 3000.",
+      "needs": [
+        "DOKPLOY_API_KEY (optional on a fresh install: PaaSOut creates the admin and a key)",
+        "DOKPLOY_URL (optional, default http://127.0.0.1:3000 as seen from the server)",
+        "DOKPLOY_ADMIN_EMAIL (optional: the admin login PaaSOut creates on install)",
+        "PAASOUT_GIT_TOKEN (private GitHub repos: PaaSOut adds a read-only deploy key)",
+        "PAASOUT_REGISTRY_USER / PAASOUT_REGISTRY_PASSWORD (private images)"
+      ],
+      "data_move": true
+    },
+    {
+      "name": "kamal",
+      "title": "Kamal 2",
+      "notes": "A standard Kamal 2 setup (config/deploy.yml, .kamal/secrets, hooks). Kamal runs on the server from its official image against the server itself, with a registry on 127.0.0.1: nothing to install locally. kamal-proxy gives automatic HTTPS. Redeploy with deploy.sh.",
+      "needs": [
+        "PAASOUT_GIT_TOKEN (private repos)",
+        "PAASOUT_REGISTRY_USER / PAASOUT_REGISTRY_PASSWORD (private base images)"
+      ],
+      "data_move": true
+    }
+  ]
+}

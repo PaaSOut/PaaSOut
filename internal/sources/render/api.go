@@ -35,6 +35,7 @@ type API struct {
 
 func (API) Info() sources.Info {
 	return sources.Info{
+		Kind:      Kind,
 		Name:      "render-api",
 		Title:     "Render (API)",
 		Refs:      []string{"render:<service-id>", "render:<service-name>", "render:<web-id>,<worker-id>,<cron-id> (several services as one app)"},

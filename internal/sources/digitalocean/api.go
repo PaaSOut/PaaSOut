@@ -40,6 +40,7 @@ type API struct {
 
 func (API) Info() sources.Info {
 	return sources.Info{
+		Kind:      Kind,
 		Name:      "digitalocean-api",
 		Title:     "DigitalOcean App Platform (API)",
 		Refs:      []string{"do:<app-id>", "do:<app-name>"},

@@ -40,6 +40,11 @@ type Info struct {
 	Features []string `json:"features,omitempty"`
 	// SizeHelp points to the list of size slugs.
 	SizeHelp string `json:"size_help,omitempty"`
+	// Regions are the regions PaaSOut picks from when --region isn't given (the nearest to
+	// where the app runs now), and DefaultRegion the one used with nothing to go by. All()
+	// fills both from RegionFor.
+	Regions       []string `json:"regions,omitempty"`
+	DefaultRegion string   `json:"default_region,omitempty"`
 }
 
 // Size is a server size, normalised across providers.
@@ -133,7 +138,17 @@ func Get(name string) (Provider, bool) {
 func All() []Info {
 	var out []Info
 	for _, p := range registry {
-		out = append(out, p.Info())
+		info := p.Info()
+		info.DefaultRegion = p.RegionFor(Unknown)
+		seen := map[string]bool{}
+		for _, a := range Areas {
+			if r := p.RegionFor(a); r != "" && !seen[r] {
+				seen[r] = true
+				info.Regions = append(info.Regions, r)
+			}
+		}
+		sort.Strings(info.Regions)
+		out = append(out, info)
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].Name < out[j].Name })
 	return out

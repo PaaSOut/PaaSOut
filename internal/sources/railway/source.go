@@ -21,6 +21,7 @@ type APISource struct {
 
 func (s *APISource) Info() sources.Info {
 	return sources.Info{
+		Kind:      Kind,
 		Name:      "railway-api",
 		Title:     "Railway (public API)",
 		Refs:      []string{"railway:<project-id>", "railway:<project-id>/<environment>"},

@@ -28,6 +28,7 @@ type APISource struct {
 
 func (s *APISource) Info() sources.Info {
 	return sources.Info{
+		Kind:      Kind,
 		Name:      "vercel-api",
 		Title:     "Vercel (REST API)",
 		Refs:      []string{"vercel:<project-id-or-name>"},
@@ -265,6 +266,7 @@ type jsonFile struct{}
 
 func (jsonFile) Info() sources.Info {
 	return sources.Info{
+		Kind:    Kind,
 		Name:    "vercel-json",
 		Title:   "Vercel (vercel.json in a repo)",
 		Refs:    []string{"vercel.json", "path/to/repo (finds vercel.json)"},

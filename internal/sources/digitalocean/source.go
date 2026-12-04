@@ -20,6 +20,7 @@ type specFile struct{}
 
 func (specFile) Info() sources.Info {
 	return sources.Info{
+		Kind:    Kind,
 		Name:    "digitalocean-spec",
 		Title:   "DigitalOcean App Platform (app spec file)",
 		Refs:    []string{".do/app.yaml", "path/to/repo (finds .do/app.yaml)", "app.yaml saved with: doctl apps spec get <app-id> > app.yaml"},

@@ -45,7 +45,10 @@ type AppRef struct {
 
 // Info describes a source for people and agents.
 type Info struct {
-	Name  string   `json:"name"`  // e.g. "digitalocean-api"
+	Name string `json:"name"` // e.g. "digitalocean-api"
+	// Kind is the platform the source reads (model.Origin.Kind, which gotcha rules match on),
+	// e.g. "digitalocean-app-platform": a platform's API and file sources share it.
+	Kind  string   `json:"kind"`
 	Title string   `json:"title"` // e.g. "DigitalOcean App Platform (API)"
 	Refs  []string `json:"refs"`  // accepted reference forms, as examples
 	// TokenEnv lists env vars an API source reads its token from (empty for files).
