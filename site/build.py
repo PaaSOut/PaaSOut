@@ -229,15 +229,15 @@ def cli_steps():
 # fails if the script's length or any line changes (every line is covered below, the comments
 # included), so the modal's words can never describe an old script. When install.sh changes:
 # update the modal's steps and "never does" list in Landing-Page.dc.html, then the hashes here.
-INSTALL_SH_LINES = 22
+INSTALL_SH_LINES = 66
 INSTALL_SH_RANGES = [  # (first line, last line, first 16 hex of sha256 of those lines joined by "\n")
-    (1, 4, "b08d9f4acd5a6b03"),     # comments (not shown as a step)
-    (5, 10, "b0ff7c7c12d83e5e"),    # set -eu; check OS and CPU
-    (11, 12, "cdac4a9fa710d0de"),   # ask GitHub's API for the latest tag
-    (13, 16, "853b779397d4240d"),   # download the archive into a temp folder
-    (17, 18, "4007d1c68c87f706"),   # checksums.txt, SHA-256
-    (19, 21, "0ac6c688dd28b9ba"),   # extract the binary, install it
-    (22, 22, "f98cc823635d9dc5"),   # say where, run paasout version
+    (1, 14, "6c5e84af6963850d"),  # header comment (not shown as a step)
+    (15, 30, "5e7078d94dba45ff"),  # set -eu, repo; 1. check OS and CPU
+    (31, 39, "e0e6ea91e8550b7b"),  # 2. ask GitHub for the latest release
+    (40, 48, "6b1bd7e8c99f6a60"),  # 3. download the release and checksums
+    (49, 53, "e27e99a48d0cd3e4"),  # 4. verify the SHA-256 checksum
+    (54, 62, "088a9d7107a50761"),  # 5. install the binary
+    (63, 66, "6884218ae89f30a1"),  # 6. say where, PATH tip, run paasout version
 ]
 INSTALL_PRE = re.compile(r'<pre([^>]*?) data-install-lines="(\d+)-(\d+)"([^>]*)></pre>')
 
@@ -268,7 +268,7 @@ def install_script(page):
         return "<pre%s%s><code>%s</code></pre>" % (m.group(1), m.group(4), rows)
 
     page = INSTALL_PRE.sub(fill, page)
-    want = [(a, b) for a, b, _ in INSTALL_SH_RANGES if a > 4]
+    want = [(a, b) for a, b, _ in INSTALL_SH_RANGES[1:]]  # the first range is the header comment
     if shown != want:
         raise SystemExit("Landing-Page.dc.html: the install script modal shows lines %s, expected %s" % (shown, want))
     return page

@@ -738,18 +738,18 @@ a.wk-t:focus-visible{outline-offset:-3px}
   <header class="isx-hd">
     <p class="isx-kick">install.sh</p>
     <h2 class="isx-t" id="isx-t">What the install script does</h2>
-    <p class="isx-sum" id="isx-sum">22 lines. It downloads PaaSOut from GitHub, checks its checksum, and copies one file. Nothing else.</p>
+    <p class="isx-sum" id="isx-sum">40 lines of code, each section commented. It downloads PaaSOut from GitHub, checks its checksum, and copies one file. Nothing else.</p>
     <button type="button" class="isx-x" data-isx-close aria-label="Close"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" aria-hidden="true"><path d="M3.5 3.5l9 9M12.5 3.5l-9 9"/></svg></button>
   </header>
   <div class="isx-body">
-    <p class="isx-note">Lines 1 to 4 are comments. Here is every other line, in order.</p>
+    <p class="isx-note">Lines 1 to 14 are a comment that sums it up. Here is every other line, in order, with its own comments.</p>
     <ol class="isx-steps">
       <li class="isx-step">
         <div class="isx-ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="6" width="12" height="12" rx="1.5"/><rect x="9.5" y="9.5" width="5" height="5"/><path d="M9.5 2.5V6M14.5 2.5V6M9.5 18v3.5M14.5 18v3.5M2.5 9.5H6M2.5 14.5H6M18 9.5h3.5M18 14.5h3.5"/></svg></div>
         <div>
           <h3 class="isx-h"><span class="isx-k">1</span>Check your system</h3>
           <p class="isx-p">Stops at the first error, then reads your OS and CPU. Only Linux or macOS on amd64 or arm64 go on; on Windows it tells you to download the zip.</p>
-          <pre class="isx-code" data-install-lines="5-10" aria-label="install.sh, lines 5 to 10"></pre>
+          <pre class="isx-code" data-install-lines="15-30" aria-label="install.sh, lines 15 to 30"></pre>
         </div>
       </li>
       <li class="isx-step">
@@ -757,23 +757,23 @@ a.wk-t:focus-visible{outline-offset:-3px}
         <div>
           <h3 class="isx-h"><span class="isx-k">2</span>Ask GitHub for the latest version</h3>
           <p class="isx-p">One read from GitHub's public release API to get the newest version tag. Set <code>PAASOUT_VERSION</code> to pin one instead.</p>
-          <pre class="isx-code" data-install-lines="11-12" aria-label="install.sh, lines 11 to 12"></pre>
+          <pre class="isx-code" data-install-lines="31-39" aria-label="install.sh, lines 31 to 39"></pre>
         </div>
       </li>
       <li class="isx-step">
         <div class="isx-ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M7 10.5l5 5 5-5M4 16.5v2A2.5 2.5 0 0 0 6.5 21h11a2.5 2.5 0 0 0 2.5-2.5v-2"/></svg></div>
         <div>
           <h3 class="isx-h"><span class="isx-k">3</span>Download the release</h3>
-          <p class="isx-p">Downloads that release's archive from github.com/hillelcoren/paasout into a temporary folder, which is deleted when the script exits.</p>
-          <pre class="isx-code" data-install-lines="13-16" aria-label="install.sh, lines 13 to 16"></pre>
+          <p class="isx-p">Downloads that release's archive and its <code>checksums.txt</code> from github.com/hillelcoren/paasout into a temporary folder, which is deleted when the script exits.</p>
+          <pre class="isx-code" data-install-lines="40-48" aria-label="install.sh, lines 40 to 48"></pre>
         </div>
       </li>
       <li class="isx-step">
         <div class="isx-ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.75l7.5 3v5.6c0 4.6-3.1 8.4-7.5 9.9-4.4-1.5-7.5-5.3-7.5-9.9v-5.6z"/><path d="M8.75 12l2.25 2.25 4.25-4.5"/></svg></div>
         <div>
           <h3 class="isx-h"><span class="isx-k">4</span>Verify the checksum</h3>
-          <p class="isx-p">Downloads <code>checksums.txt</code> from the same release and checks the archive's SHA-256. If it doesn't match, the script stops before anything is installed.</p>
-          <pre class="isx-code" data-install-lines="17-18" aria-label="install.sh, lines 17 to 18"></pre>
+          <p class="isx-p">Checks the archive's SHA-256 against the release's <code>checksums.txt</code>. If it doesn't match, the script stops before anything is installed.</p>
+          <pre class="isx-code" data-install-lines="49-53" aria-label="install.sh, lines 49 to 53"></pre>
         </div>
       </li>
       <li class="isx-step">
@@ -781,15 +781,15 @@ a.wk-t:focus-visible{outline-offset:-3px}
         <div>
           <h3 class="isx-h"><span class="isx-k">5</span>Install one file</h3>
           <p class="isx-p">Takes only the <code>paasout</code> binary out of the archive and puts it in <code>/usr/local/bin</code>, or in <code>~/.local/bin</code> if that isn't writable. No sudo.</p>
-          <pre class="isx-code" data-install-lines="19-21" aria-label="install.sh, lines 19 to 21"></pre>
+          <pre class="isx-code" data-install-lines="54-62" aria-label="install.sh, lines 54 to 62"></pre>
         </div>
       </li>
       <li class="isx-step">
         <div class="isx-ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M8.25 12.25l2.5 2.5 5-5.25"/></svg></div>
         <div>
           <h3 class="isx-h"><span class="isx-k">6</span>Show you it worked</h3>
-          <p class="isx-p">Prints where it put <code>paasout</code> and runs <code>paasout version</code>, which only prints the version.</p>
-          <pre class="isx-code" data-install-lines="22-22" aria-label="install.sh, line 22"></pre>
+          <p class="isx-p">Prints where it put <code>paasout</code> and runs <code>paasout version</code>, which only prints the version. If that folder isn't on your PATH, it tells you so; it doesn't edit your shell files.</p>
+          <pre class="isx-code" data-install-lines="63-66" aria-label="install.sh, lines 63 to 66"></pre>
         </div>
       </li>
     </ol>
