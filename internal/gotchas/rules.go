@@ -447,20 +447,6 @@ func checkExtras(in Input) []Finding {
 	return out
 }
 
-func checkHealth(in Input) []Finding {
-	var comps []string
-	for _, c := range in.App.ComponentsOf(model.KindService) {
-		if c.HealthCheck != nil && c.HealthCheck.Path != "" {
-			comps = append(comps, c.Name)
-		}
-	}
-	if len(comps) == 0 {
-		return nil
-	}
-	return []Finding{{Severity: Info, Handled: true, Components: comps,
-		Detail: "HTTP health checks are kept: Caddy checks them and only sends traffic to healthy containers, and deploys wait for them."}}
-}
-
 func checkDowntime(in Input) []Finding {
 	if in.Runtime != "compose" && in.Runtime != "" {
 		return nil
