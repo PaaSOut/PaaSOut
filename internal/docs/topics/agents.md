@@ -5,6 +5,24 @@ exists as an MCP tool (`paasout mcp`, over stdio) and as a CLI command with `--j
 three a person runs (`approve`, `migrate` and `ui`, below). The tools and the CLI come from one
 registry, so they always match.
 
+## Why use PaaSOut from your agent
+
+An agent can move an app on its own, but it improvises a new migration each time from what it
+remembers, with a shell that holds the person's tokens. Through PaaSOut it runs the same tested
+steps instead:
+
+- every app is checked against the gotcha catalog (`paasout gotchas`): release commands, cron,
+  workers, private database networks, buildpacks, proxy headers and the rest;
+- every change and its cost goes into a plan a person approves; the agent can't approve, and a
+  plan that changed since is refused (`PLAN_STALE`);
+- secret values never appear in a result, so they never reach the agent;
+- the data copy is checked table by table, and cutover lists each DNS record's old value;
+- apply, cutover and remove take a lock per plan and per server, so two agents (or an agent and
+  a person) can't run them at once (`RUN_IN_PROGRESS`).
+
+When a move turns up something PaaSOut missed, tell the person and suggest an issue at
+https://github.com/PaaSOut/PaaSOut/issues, so it can be fixed once, for everyone.
+
 ## Set it up
 
     claude mcp add paasout -- paasout mcp

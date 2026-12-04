@@ -47,6 +47,13 @@ first, then warnings, then info.
 The gotchas you get depend on the runtime: `--runtime` on `analyze` tailors them (deploy on push,
 for example, differs between compose and Kamal).
 
+## Found one it misses?
+
+Each rule is something a platform did silently that a plain server won't. If your move hit one
+PaaSOut didn't catch, open an issue at https://github.com/PaaSOut/PaaSOut/issues with what
+the platform did and what broke, so it can be fixed or added as a rule once, in the open; every
+plan after that release catches it. Or write the rule yourself: `paasout docs writing-an-adapter`.
+
 ## Every rule
 
 `paasout gotchas` lists every rule PaaSOut checks. Each is tested with one fixture that triggers
