@@ -177,8 +177,7 @@ a.wk-t:focus-visible{outline-offset:-3px}
       <div style="flex:1;display:flex;flex-direction:column;justify-content:center">
         <p style="font-family:var(--disp);font-size:clamp(21px,2.3vw,30px);line-height:1.12;font-weight:800;letter-spacing:-0.02em;margin:0 0 clamp(10px,1.4vw,18px);text-wrap:balance">{{ heroLead }}</p>
         <div style="font-family:var(--disp);font-size:clamp(110px,19vw,230px);line-height:0.8;font-weight:800;letter-spacing:-0.06em;margin-left:-0.04em">{{ bigText }}</div>
-        <div style="font-family:var(--disp);font-size:clamp(22px,3vw,34px);font-weight:800;letter-spacing:-0.02em;margin-top:18px;text-wrap:balance">{{ bigSub }}</div>
-        <p style="font-size:clamp(16px,1.5vw,18px);font-weight:500;margin:8px 0 0;text-wrap:balance">{{ heroCompare }}</p>
+        <div style="font-family:var(--disp);font-size:clamp(22px,3vw,34px);font-weight:800;letter-spacing:-0.02em;margin-top:18px;text-wrap:balance">{{ heroLine }}</div>
       </div>
       <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;border-top:1.5px solid var(--on-acc);padding-top:14px">
         <div style="font-size:15px;flex:1 1 200px">{{ scenarioText }}</div>
@@ -1208,7 +1207,7 @@ class Component extends DCLogic {
       },
       platforms: [], providerOptions: [], sizeOptions: [], providerLinks: [], rows: [],
       ramOptions: RAM.map(x => ({ value: x, label: gbl(x) })),
-      heroLead: 'A typical small Heroku app saves', heroCompare: '',
+      heroLead: 'A typical small Heroku app saves', heroCompare: '', heroLine: 'Loading prices',
       bigText: '–', bigSub: 'Loading prices', scenarioText: '',
     };
     if (!p) return v;
@@ -1253,6 +1252,8 @@ class Component extends DCLogic {
       // Hero card: say whose app the number is for and what it is compared with.
       heroLead: (typical ? 'A typical small ' : 'Your ') + c.plat.short.replace(/ /g, '\u00a0') + (typical ? ' app saves' : ' app would save'),
       heroCompare: c.current > 0 ? this.money(c.current) + '/mo on ' + c.plat.short + ' becomes ' + this.money(c.after) + '/mo on ' + (c.prov.own ? 'your own server' : c.prov.name) + '.' : '',
+      // One line under the big number: what it compares, or (no saving, no numbers yet) why there's none.
+      heroLine: has ? this.money(c.current) + '/mo on ' + c.plat.short + ' becomes ' + this.money(c.after) + '/mo on ' + (c.prov.own ? 'your own server' : c.prov.name) + '.' : (none ? 'No saving at this size. Stay where you are.' : 'Enter your bill to see what you would save.'),
       scenarioText: (svc ? [pl(s.web, 'web service'), pl(s.workers, 'worker')].concat(s.dbs ? [pl(s.dbs, 'database') + (s.moveDb ? ' moved onto the server' : ' kept managed')] : []).join(', ') : 'Based on your ' + this.money(c.current) + '/mo bill') + '. List prices, ' + new Date(p.as_of + 'T12:00:00').toLocaleDateString('en-US', { month: 'short', year: 'numeric' }) + '.',
       guideLabel: c.plat.short + ' to ' + (c.prov.own ? 'your own server' : c.prov.name),
       isPlaceholder: !!p.placeholder, asOf: p.as_of,
