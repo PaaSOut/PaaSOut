@@ -1223,8 +1223,8 @@ class Component extends DCLogic {
     });
     const save = Math.round(c.saving), cur = c.current, max = Math.max(cur, c.after, 1);
     return Object.assign(v, {
-      // The example's platform (typical.from, Heroku) comes first; the rest keep prices.json's order.
-      platforms: [...p.platforms].sort((a, b) => (b.id === this.typical.from) - (a.id === this.typical.from)).map(x => { const a = x.id === c.plat.id; return { short: x.short, pressed: a, select: () => this.setState({ from: x.id }), bg: a ? 'var(--acc)' : 'transparent', fg: a ? 'var(--on-acc)' : 'var(--band-ink)', border: a ? 'var(--acc)' : 'var(--band-line)' }; }),
+      // Listed in this order (the example's platform, Heroku, first); any others keep prices.json's order after them.
+      platforms: [...p.platforms].sort((a, b) => { const o = ['heroku', 'render', 'app-platform'], r = x => (o.indexOf(x.id) + 1 || o.length + 1); return r(a) - r(b); }).map(x => { const a = x.id === c.plat.id; return { short: x.short, pressed: a, select: () => this.setState({ from: x.id }), bg: a ? 'var(--acc)' : 'transparent', fg: a ? 'var(--on-acc)' : 'var(--band-ink)', border: a ? 'var(--acc)' : 'var(--band-line)' }; }),
       providerOptions: p.providers.map(x => ({ id: x.id, name: x.name })),
       providerLinks: p.providers.filter(x => x.url).map(x => ({ name: x.affiliate_url ? x.name + ' (affiliate)' : x.name, url: x.affiliate_url || x.url, rel: x.affiliate_url ? 'sponsored nofollow noopener' : 'nofollow noopener' })),
       sizeOptions: c.plat.sizes.map(x => ({ value: x.ram_mb, label: gbl(x.ram_mb) })),
