@@ -370,18 +370,23 @@ def savings_copy_errors(d):
     """The guide template, the landing page's FAQ and llms.txt quote the typical App Platform app's
     savings. Recompute them and fail if the copy says something else."""
     prices, app = d["prices"], d["typical"]
-    plat = next(p for p in prices["platforms"] if p["id"] == app.get("from", "app-platform"))
+    # The copy quotes the App Platform example, plus Heroku's figure for the same app; the hero card
+    # starts on whichever platform `typical.from` names, and computes its own numbers live.
+    plat = next(p for p in prices["platforms"] if p["id"] == "app-platform")
+    hk = calc(prices, next(p for p in prices["platforms"] if p["id"] == "heroku"), next(p for p in prices["providers"] if p["id"] == "hetzner"), app, True)
     het = next(p for p in prices["providers"] if p["id"] == "hetzner")
     do = next(p for p in prices["providers"] if p["id"] == "digitalocean")
     h = calc(prices, plat, het, app, True)
     o = calc(prices, plat, do, app, True)
     want = {
         "guide": ["about %s a month" % money(h["current"]), "about %s a month on a Hetzner %s server" % (money(h["after"]), gb(h["server"]["ram_mb"])),
-                  "about %d%% less, or %s a year" % (h["pct"], money(h["saving"] * 12)), "about %d%% less" % o["pct"]],
+                  "about %d%% less, or %s a year" % (h["pct"], money(h["saving"] * 12)), "about %d%% less" % o["pct"],
+                  "The same app on Heroku saves about %d%% (%s to %s a month)" % (hk["pct"], money(hk["current"]), money(hk["after"]))],
         "landing": ["about %s a month" % money(h["current"]), "about %s a month on a Hetzner %s server" % (money(h["after"]), gb(h["server"]["ram_mb"])),
-                    "about %s a year saved" % money(h["saving"] * 12)],
+                    "about %s a year saved" % money(h["saving"] * 12), "A typical App Platform app saves about %d%%." % h["pct"]],
         "llms": ["about %s/mo" % money(h["current"]), "about %s/mo on a Hetzner %s server" % (money(h["after"]), gb(h["server"]["ram_mb"])),
-                 "about %d%% less, %s/yr" % (h["pct"], money(h["saving"] * 12)), "About %d%% less on a DigitalOcean Droplet" % o["pct"]],
+                 "about %d%% less, %s/yr" % (h["pct"], money(h["saving"] * 12)), "About %d%% less on a DigitalOcean Droplet" % o["pct"],
+                 "The same app on Heroku saves about %d%% (about %s/mo to %s/mo)." % (hk["pct"], money(hk["current"]), money(hk["after"]))],
     }
     texts = {"guide": d["guide"], "landing": d["landing"], "llms": d["llms"]}
     errs = []

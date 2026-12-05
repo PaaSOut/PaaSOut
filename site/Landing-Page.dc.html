@@ -160,7 +160,7 @@ a.wk-t:focus-visible{outline-offset:-3px}
     <div style="display:flex;flex-direction:column;justify-content:center;container-type:inline-size">
       <p style="font-family:var(--mono);font-size:13.5px;color:var(--mut);margin:0 0 18px;text-wrap:balance"><span style="white-space:nowrap">free, open-source</span> <span style="white-space:nowrap">CLI + GUI</span> · Apache-2.0</p>
       <h1 style="font-family:var(--disp);font-size:min(max(46px,7.2vw),92px,15cqi);line-height:0.94;letter-spacing:-0.03em;font-weight:800;margin:0 0 22px;text-wrap:balance"><span style="display:block">Get&nbsp;off your&nbsp;PaaS.</span> <span style="display:block;color:var(--acc-ink);margin-top:0.06em">Keep&nbsp;the&nbsp;app, lose&nbsp;the&nbsp;bill.</span></h1>
-      <p style="font-size:clamp(18px,2vw,21px);color:var(--mut);margin:0 0 26px;max-width:32em;text-wrap:pretty">PaaSOut moves your whole app, database and all, off Heroku, Render, Railway, Fly.io, Vercel, Netlify or DigitalOcean App Platform onto a cheap server you control. Heroku apps often save 70% or more.</p>
+      <p style="font-size:clamp(18px,2vw,21px);color:var(--mut);margin:0 0 26px;max-width:32em;text-wrap:pretty">PaaSOut moves your whole app, database and all, off Heroku, Render, Railway, Fly.io, Vercel, Netlify or DigitalOcean App Platform onto a cheap server you control. A typical App Platform app saves about 38%.</p>
       <div style="display:flex;gap:12px;flex-wrap:wrap;margin-bottom:22px">
         <button type="button" onClick="{{ goCalc }}" style="font:inherit;font-weight:700;min-height:50px;padding:12px 24px;border:0;border-radius:8px;background:var(--ink);color:var(--bg);cursor:pointer;flex:1 1 200px" style-hover="opacity:0.88">See your savings</button>
         <a href="/install.sh" data-install-script role="button" aria-haspopup="dialog" aria-controls="install-script" style="display:inline-flex;align-items:center;justify-content:center;flex:1 1 200px;font-weight:700;min-height:50px;padding:0 24px;border:1.5px solid var(--ink);border-radius:8px;color:var(--ink);text-decoration:none;box-sizing:border-box" style-hover="background:var(--bg2)">Read the install script</a>
@@ -936,7 +936,7 @@ a.wk-t:focus-visible{outline-offset:-3px}
 <script type="text/x-dc" data-dc-script>
 class Component extends DCLogic {
   // The example the hero card shows until the visitor puts in their own numbers.
-  typical = { from: 'app-platform', mode: 'services', web: 1, webSize: 1024, workers: 2, workerSize: 512, dbs: 1, moveDb: true, storage: true, to: 'hetzner' };
+  typical = { from: 'heroku', mode: 'services', web: 1, webSize: 1024, workers: 2, workerSize: 512, dbs: 1, moveDb: true, storage: true, to: 'hetzner' };
   state = { prices: null, err: false, ...this.typical, bill: '', ram: 2048, copied: '', theme: null, cliStep: 0, cliPlaying: false };
   calcRef = React.createRef();
   cliRef = React.createRef();
@@ -1208,7 +1208,7 @@ class Component extends DCLogic {
       },
       platforms: [], providerOptions: [], sizeOptions: [], providerLinks: [], rows: [],
       ramOptions: RAM.map(x => ({ value: x, label: gbl(x) })),
-      heroLead: 'A typical small App\u00a0Platform app saves', heroCompare: '',
+      heroLead: 'A typical small Heroku app saves', heroCompare: '',
       bigText: '–', bigSub: 'Loading prices', scenarioText: '',
     };
     if (!p) return v;
