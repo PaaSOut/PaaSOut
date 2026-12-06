@@ -352,6 +352,23 @@ def external_new_tab(text):
     return text
 
 
+# Launch-day banner on the landing page, shown while today <= until (the build checks the date, so it
+# goes away with the first deploy after that day). Feedback, never votes: Product Hunt's rules.
+LAUNCH_BANNER = {"until": "2026-12-08", "url": "https://www.producthunt.com/posts/paasout",
+                 "text": "PaaSOut is on Product Hunt today. Feedback welcome"}
+
+
+def launch_banner(text):
+    import datetime
+    b = LAUNCH_BANNER
+    if datetime.date.today().isoformat() > b["until"]:
+        return text.replace("<!--launch-banner-->\n", "")
+    bar = ('<div class="launch-bar" style="background:var(--band);color:var(--band-ink);font-size:14px;line-height:1.4;'
+           'text-align:center;padding:9px 16px"><a href="%s" style="color:inherit;text-decoration:underline;'
+           'text-underline-offset:3px">%s \u2192</a></div>\n' % (b["url"], html.escape(b["text"])))
+    return text.replace("<!--launch-banner-->\n", bar)
+
+
 def external_new_tab_everywhere():
     for root, _, files in os.walk(DIST):
         for f in files:
@@ -412,7 +429,7 @@ def main():
                      "sameAs": ["https://github.com/hillelcoren", "https://x.com/hillelcoren", "https://bsky.app/profile/hillel.dev", "https://hillel.dev"]}}
     head = ('<meta name="author" content="Hillel Coren">\n<script type="application/ld+json">%s</script>\n'
             % json.dumps(ld, separators=(",", ":")).replace("</", "<\\/"))
-    write("index.html", hoist(landing).replace("</head>", head + "</head>", 1))
+    write("index.html", launch_banner(hoist(landing).replace("</head>", head + "</head>", 1)))
     for f in ["support.js", "llms.txt", "icon.svg", "og.png"]:
         shutil.copy(os.path.join(SITE, f), os.path.join(DIST, f))
     served = json.loads(read("prices.json"))

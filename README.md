@@ -4,6 +4,9 @@
 
 **Get off your PaaS. Keep the app, lose the bill.**
 
+PaaSOut launched on [Product Hunt](https://www.producthunt.com/posts/paasout) on December 6, 2026.
+Feedback there, or in [Issues](https://github.com/PaaSOut/PaaSOut/issues), is very welcome.
+
 PaaSOut is a free, open-source migration engine. It reads an app from DigitalOcean App Platform,
 Heroku, Render, Railway, Fly.io, Vercel, Netlify or a Docker Compose file, finds what the platform
 was doing silently, and moves the app onto a cheap server: a new one it creates, or one you already
