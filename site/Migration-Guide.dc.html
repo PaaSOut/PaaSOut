@@ -102,7 +102,7 @@ $ paasout cutover paasout-plan-shop.json</pre>
     </li>
     <li>
       <h3 style="font-size:18px;margin:0 0 6px">7. Switch DNS</h3>
-      <p style="margin:0;color:var(--mut)">Change the records at your DNS provider. PaaSOut never touches {{ from }}, so keep the old app paused, not deleted, until you're sure: pointing DNS back is your rollback. Then remove it yourself.</p>
+      <p style="margin:0;color:var(--mut)">Change the records at your DNS provider. PaaSOut never touches {{ from }}, so keep the old app paused, not deleted, until you're sure: pointing DNS back is your rollback (copy newer data back first if your database moved). Then remove it yourself.</p>
     </li>
   </ol>
 
@@ -129,7 +129,7 @@ $ paasout cutover paasout-plan-shop.json</pre>
   <p style="margin:0 0 clamp(36px,5vw,56px);color:var(--mut)">Your app on {{ to }}, run by Docker Compose + Caddy (the default) or by Coolify, Dokploy, Kamal or Dokku. Plain files you can read and edit. Nothing on the server depends on PaaSOut, so you can uninstall it after cutover. Your next app can share the same server; each plan checks the RAM and that no domains clash.</p>
 
   <h2 style="font-size:clamp(24px,3vw,32px);letter-spacing:-0.02em;margin:0 0 8px">If something goes wrong</h2>
-  <p style="margin:0 0 clamp(36px,5vw,56px);color:var(--mut)">Before cutover, nothing has changed on {{ from }}. Stop at any point and you've lost a little time (plus the new server's bill, if PaaSOut created one, until you delete it). With the Compose runtime, a release that crash-loops is rolled back to the previous one automatically. After cutover, point DNS back at {{ from }} to roll back; if your database moved, copy back anything written on the new server first.</p>
+  <p style="margin:0 0 clamp(36px,5vw,56px);color:var(--mut)">Before cutover, nothing has changed on {{ from }}. Stop at any point and you've lost a little time (plus the new server's bill, if PaaSOut created one, until you delete it). With the Compose runtime, a release that crash-loops is rolled back to the previous one automatically. After cutover, reopen the old app and point DNS back at {{ from }} to roll back; if your database moved, copy back anything written on the new server before you do.</p>
 
   <div style="display:flex;gap:12px;flex-wrap:wrap">
     <a href="{{ calcHref }}" style="display:inline-flex;align-items:center;font-weight:700;min-height:48px;padding:0 22px;border-radius:10px;background:var(--acc);color:var(--on-acc);text-decoration:none">See your savings</a>

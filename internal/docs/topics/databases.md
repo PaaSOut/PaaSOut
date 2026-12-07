@@ -66,9 +66,10 @@ that's deleted afterwards. The old database must accept connections from the ser
 
 ### Roll back
 
-Point DNS back and take the old app out of maintenance. Anything written on the new
-server after cutover exists only there: copy it back first if it matters (`paasout docs cutover`
-shows the reverse copy).
+Anything written on the new server after cutover exists only there, so pointing DNS back isn't
+enough. Leave the old app in maintenance, stop the app on the server, copy its database back over the
+old one, and only then take the old app out of maintenance and point DNS back. `paasout docs cutover`
+has the steps and the commands.
 
 ### What isn't copied
 

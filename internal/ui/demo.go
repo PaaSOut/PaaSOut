@@ -370,10 +370,11 @@ func (d *demo) cutover(p *migrate.Plan) *migrate.CutoverOutcome {
 	for _, c := range p.DataCopies {
 		o.Data = append(o.Data, &datamove.Result{Database: c.Database, Engine: c.Engine, From: c.From, Tables: 9, Rows: 48331, Source: counts, Target: counts})
 	}
-	o.Rollback = "To roll back: take the old app out of maintenance and point DNS back to the old platform (shop.acme.example CNAME acme-shop-x1y2z.ondigitalocean.app)."
+	o.Rollback = "To roll back: "
 	if len(o.Data) > 0 {
-		o.Rollback += " Data written to the server's databases after cutover isn't in the old database: copy it back first if it matters (`paasout docs cutover` shows how)."
+		o.Rollback += "data written to the server's databases after cutover isn't in the old database, so if it matters, leave the old app in maintenance and copy it back first (`paasout docs cutover` shows how). Then "
 	}
+	o.Rollback += "take the old app out of maintenance and point DNS back to the old platform (shop.acme.example CNAME acme-shop-x1y2z.ondigitalocean.app)."
 	return o
 }
 

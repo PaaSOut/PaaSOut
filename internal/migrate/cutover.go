@@ -263,7 +263,12 @@ func rollback(o *CutoverOutcome) string {
 		}
 		prev = append(prev, r.Domain+" "+r.Previous)
 	}
-	s := "To roll back: take the old app out of maintenance"
+	s := "To roll back: "
+	if len(o.Data) > 0 {
+		// In this order: the copy replaces the old database, so the old app mustn't write before it.
+		s += "data written to the server's databases after cutover isn't in the old database, so if it matters, leave the old app in maintenance and copy it back first (`paasout docs cutover` shows how). Then "
+	}
+	s += "take the old app out of maintenance"
 	switch {
 	case len(o.DNS) == 0:
 	case len(prev) > 0:
@@ -271,11 +276,7 @@ func rollback(o *CutoverOutcome) string {
 	default:
 		s += " and point DNS back to the values your DNS had before"
 	}
-	s += "."
-	if len(o.Data) > 0 {
-		s += " Data written to the server's databases after cutover isn't in the old database: copy it back first if it matters (`paasout docs cutover` shows how)."
-	}
-	return s
+	return s + "."
 }
 
 // sameCopies checks the copies a cutover would make are the ones in the approved plan: same

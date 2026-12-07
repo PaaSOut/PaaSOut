@@ -134,9 +134,11 @@ run cutover again. Cutover never touches DNS or the old platform.
 After they change DNS, call `verify` until each domain points at the server. Tell them the
 saving (`savings` prints a short text they can share).
 
-**Rollback:** take the old app out of maintenance, point each DNS record back to the old value
-cutover listed. If databases moved, data written on the server since cutover isn't in the old
-database; `paasout docs cutover` shows how to copy it back.
+**Rollback:** if databases moved, data written on the server since cutover isn't in the old
+database. Before anything else, the old app stays in maintenance, the app on the server is stopped,
+and they copy the data back (`paasout docs cutover` has the commands; it replaces the old database,
+it doesn't merge). Then take the old app out of maintenance and point each DNS record back to the
+old value cutover listed.
 
 ## Backups
 

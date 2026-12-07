@@ -81,10 +81,10 @@ without an approval returns `NEEDS_APPROVAL` with the `approve` command to show 
 
 ## Before you remove
 
-If the app's domains already point at the server, point them back to the old platform first,
-or they'll stop answering: `paasout docs cutover` shows the rollback. If the server's database
-became the live one at cutover, copy the data back to the old database before removing (or keep
-the data: that's the default).
+If the server's database became the live one at cutover, copy the data back to the old database
+before the old app takes writes again. If the app's domains point at the server, point them back to
+the old platform before removing, or they'll stop answering. `paasout docs cutover` has both, in
+order. Removing keeps the server's data by default.
 
 A failed removal is safe to run again: every step checks what's already gone. Removing an app
 that PaaSOut didn't deploy there is refused (`APP_NOT_FOUND`); if `paasout servers list` still

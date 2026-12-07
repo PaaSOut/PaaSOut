@@ -208,8 +208,9 @@ app serves. See `paasout docs servers`.
 
 ## Undo the move
 
-Point DNS back and take the old app out of maintenance: it was never deleted
-(`paasout docs cutover`). Then `paasout remove acme-shop --server apps-1` takes the app off the
+Take the old app out of maintenance and point DNS back: it was never deleted. If you moved the
+database, first copy back anything written on the server since cutover, or it stays behind
+(`paasout docs cutover` has the steps). Then `paasout remove acme-shop --server apps-1` takes the app off the
 server and keeps its data (databases, volumes, backups), saying where. `--delete-data` removes
 that too. See `paasout docs remove`.
 

@@ -92,46 +92,74 @@ estimate isn't part of the plan id, so prices changing never makes a plan stale.
 
 ## Roll back
 
-1. Take the old app out of maintenance (or scale it back up). It was never deleted.
+Cutover never changes the old app, so you can go back to it. What to do depends on where the
+database is.
+
+**If the databases stayed where they were** (`--databases attach`, the default), both apps use the
+same one, so there's nothing to copy:
+
+1. Take the old app out of maintenance (or scale it back up).
 2. Point each DNS record back to the value cutover listed as current (if DNS already pointed at
    the server at cutover, restore the values your DNS had before). With a low TTL this takes
    minutes.
-3. If the databases moved: anything written to the server's databases after cutover isn't in the
-   old database. If it matters, copy it back before the old app takes writes again (below).
 
-If the databases stayed where they were (`--databases attach`, the default), both apps used the
-same database and there's nothing to copy.
+**If you moved a database** (`--databases move`), changing DNS isn't enough: anything written after
+cutover is only on the server. Say a customer's invoice is created there, and then you decide to go
+back. To take the invoice with you, do this in order:
+
+1. Leave the old app in maintenance, its workers and scheduled jobs stopped too, so nothing writes
+   to the old database. The copy replaces what's in it.
+2. Stop the app on the server, so no more invoices are created there.
+3. Copy the server's database back over the old one (below), and compare row counts. The invoice is
+   now in the old database.
+4. Take the old app out of maintenance (or scale it back up).
+5. Point DNS back, as above. Leave the app on the server stopped: until DNS has changed everywhere,
+   some visitors still reach it.
+
+If nothing written since cutover matters, skip step 3.
+
+The copy back replaces the old database; it doesn't merge the two. If the old app has taken writes
+since cutover too, copying back would lose them: compare the two databases and bring the newer rows
+across yourself. Files in a volume on the server aren't in the database: copy those back too if they
+matter.
 
 To take the app off the server afterwards: `paasout docs remove`.
 
 ## Copy newer data back to the old database
 
-It's the cutover copy in the other direction: the server's database replaces the old one's
-contents. Stop the app on the server first so nothing writes during the copy, run it on the server
-from the app's directory, and use the old database's own connection values (from your env file).
-For the compose runtime, `<db>` is the database's service in `/opt/paasout/apps/<app>/compose.yml`.
-Put the old database's password in the shell first, so it stays off the command line:
-`read -rs PGPASSWORD; export PGPASSWORD` (Postgres) or `read -rs MYSQL_PWD; export MYSQL_PWD`
-(MySQL).
+You run this yourself, on the server: it's the cutover copy in the other direction, and the
+server's database replaces the old one's contents. First make sure nothing is writing to either
+database (steps 1 and 2 above), and back up the old one: most platforms can take a snapshot.
+
+Use the old database's own connection values (from your env file). It must accept connections from
+the server (its trusted sources), as it did for the copy. For the compose runtime, `<db>` is the
+database's service in `/opt/paasout/apps/<app>/compose.yml`. Put the old database's password in the
+shell first, so it stays off the command line: `read -rs PGPASSWORD; export PGPASSWORD` (Postgres)
+or `read -rs MYSQL_PWD; export MYSQL_PWD` (MySQL).
+
+The dump goes to a file first, and the `&&` means the old database isn't touched unless the dump
+finished.
 
 Postgres:
 
     cd /opt/paasout/apps/<app>
     docker compose stop <web and worker services>
-    docker compose exec -T <db> sh -c 'pg_dump -U "$POSTGRES_USER" --no-owner --no-privileges --clean --if-exists "$POSTGRES_DB"' \
-      | docker run --rm -i -e PGPASSWORD -e PGSSLMODE=require postgres:<version> \
-          psql -h <old host> -p <old port> -U <old user> -d <old database> --single-transaction -v ON_ERROR_STOP=1
+    umask 077
+    docker compose exec -T <db> sh -c 'pg_dump -U "$POSTGRES_USER" --no-owner --no-privileges --clean --if-exists "$POSTGRES_DB"' > /root/copy-back.sql \
+      && docker run --rm -i -e PGPASSWORD -e PGSSLMODE=require postgres:<version> \
+          psql -h <old host> -p <old port> -U <old user> -d <old database> --single-transaction -v ON_ERROR_STOP=1 < /root/copy-back.sql
 
-MySQL:
+MySQL (the `sed` removes DEFINER clauses, which name a user the old database doesn't have):
 
     cd /opt/paasout/apps/<app>
     docker compose stop <web and worker services>
-    docker compose exec -T <db> sh -c 'MYSQL_PWD="$MYSQL_ROOT_PASSWORD" mysqldump -uroot --single-transaction --routines --triggers --events --no-tablespaces "$MYSQL_DATABASE"' \
-      | docker run --rm -i -e MYSQL_PWD mysql:<version> mysql -h<old host> -P<old port> -u<old user> <old database>
+    umask 077
+    docker compose exec -T <db> sh -c 'MYSQL_PWD="$MYSQL_ROOT_PASSWORD" mysqldump -uroot --single-transaction --routines --triggers --events --no-tablespaces "$MYSQL_DATABASE"' > /root/copy-back.sql \
+      && sed -i -E '/^(\/\*!5[0-9]{4} |CREATE |DELIMITER )/ s/DEFINER=`[^`]+`@`[^`]+`//g' /root/copy-back.sql \
+      && docker run --rm -i -e MYSQL_PWD mysql:<version> mysql -h<old host> -P<old port> -u<old user> <old database> < /root/copy-back.sql
 
-With another runtime, dump from the database's own container instead (`docker ps` shows it; the
-names per runtime are in `paasout docs databases`).
+With another runtime, stop the app its own way and dump from the database's container instead
+(`docker ps` shows it; the names per runtime are in `paasout docs databases`).
 
-The old database must accept connections from the server (its trusted sources), as it did for
-the copy. Then compare row counts on both sides before the old app takes
-writes again. Users and grants aren't copied, as in the forward copy.
+Compare row counts on both sides before the old app takes writes again, then delete
+`/root/copy-back.sql`: it holds your data. Users and grants aren't copied, as in the forward copy.

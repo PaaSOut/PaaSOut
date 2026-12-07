@@ -104,6 +104,10 @@ func TestCutoverSavingsAndRollback(t *testing.T) {
 			t.Errorf("cutover text lacks %q:\n%s", want, text)
 		}
 	}
+	// The copy back comes before the old app reopens: it replaces the old database.
+	if i, j := strings.Index(text, "copy it back first"), strings.Index(text, "take the old app out of maintenance"); i < 0 || j < i {
+		t.Errorf("the copy back must come before the old app reopens:\n%s", text)
+	}
 	if !strings.HasSuffix(text, "(38%).") || out.Savings == nil || out.DNS[0].Previous != "CNAME acme-shop-x1y2.ondigitalocean.app" {
 		t.Errorf("the savings line must end the output, and the result carry it: %+v", out)
 	}

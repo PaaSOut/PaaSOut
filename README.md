@@ -94,7 +94,11 @@ paasout verify acme-shop --server apps-1
 
 Put the old app in maintenance and approve the cutover. PaaSOut makes the final data copy, refuses
 to finish unless every table's row count matches, and lists the DNS records to change next to
-their old values, so you can always point back.
+their old values, so you can point back.
+
+Going back after a moved database has taken writes needs one more step. An invoice created on the
+new server isn't in the old database, so copy the data back before you reopen the old app and point
+DNS back: [the steps, in order](https://paasout.com/docs/cutover/#roll-back).
 
 ![The Cutover step: acme-shop is ready on apps-1, the final copy matched table by table, and one DNS record to change, with what it was before](docs/screenshots/09-cutover.png)
 
