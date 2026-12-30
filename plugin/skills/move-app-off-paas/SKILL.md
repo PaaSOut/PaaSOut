@@ -117,12 +117,17 @@ Apply creates or prepares the server, deploys the app, makes a test copy of move
 and installs nightly backups. Then call `verify` (`paasout verify <app> --server <name>`) and
 give the person the **preview URL** to try. The old app keeps running and serving users.
 
+If the app has scheduled jobs, they now run on both sides. Before apply, ask which ones aren't safe
+to run twice; `paasout docs cutover` says how to turn those off on the server and when to turn them
+on again.
+
 ## 7. Cutover (Person approves first)
 
 Only when the person is happy with the preview. Tell them to:
 
 1. lower the TTL of the app's DNS records (ideally a day ahead);
-2. stop the old app's writes (maintenance mode, or scale to zero);
+2. stop the old app's writes (maintenance mode, or scale to zero), its workers and scheduled jobs
+   included;
 3. run `paasout approve paasout-plan-<app>.json --cutover` in their terminal.
 
 Then call `cutover` with the plan file. It stops the app on the server, makes the final copy of

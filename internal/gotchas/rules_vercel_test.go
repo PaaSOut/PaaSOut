@@ -43,7 +43,7 @@ func TestVercelRules(t *testing.T) {
 		{"vercel-system-env", next, Info},
 		{"vercel-routing", next, Warning},
 		{"vercel-json-only", next, Warning},
-		{"scheduled-jobs", next, Info},
+		{"scheduled-jobs", next, Warning},
 		{"static-sites", spa, Info},
 	} {
 		if got, ok := c.got[c.rule]; !ok || got != c.want {

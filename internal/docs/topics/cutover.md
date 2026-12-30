@@ -1,17 +1,53 @@
 # Cutover, savings and rolling back
 
 Cutover is the switch from the old app to the one on your server. Run it after `apply`, once the
-app works on its preview URL. This page covers the steps, what to do if it fails, DNS, the
-savings, and how to roll back.
+app works on its preview URL. This page covers the steps, scheduled jobs, what to do if it fails,
+DNS, the savings, and how to roll back.
 
 ## Cut over, step by step
 
 1. A day ahead, lower the TTL of the app's DNS records.
-2. Stop the old app's writes: turn on maintenance mode, or scale it to zero.
+2. Stop the old app's writes: turn on maintenance mode, or scale it to zero. Stop its workers and
+   scheduled jobs too: maintenance mode alone often leaves them running.
 3. Approve the cutover: `paasout approve paasout-plan-acme-shop.json --cutover`.
 4. Run it: `paasout cutover paasout-plan-acme-shop.json`.
 5. Change the DNS records it lists.
 6. Run `paasout verify <app> --server <name>` until each domain points at the server.
+
+If you turned scheduled jobs off on the server, turn them on again after step 4 (next section).
+
+## Scheduled jobs: don't run them twice
+
+`apply` turns the app's scheduled jobs on, on the server, while the old app still runs them. Until
+you stop the old ones, a job can run on both sides:
+
+- **The database stayed where it was** (`--databases attach`, the default): both runs change the
+  same data.
+- **The database moved** (`--databases move`): the server's run only changes the test copy, but it
+  can still send emails, charge cards or call other services.
+
+That's harmless for a job that's safe to run twice, such as clearing a cache. For any other job:
+
+1. Right after `apply`, turn the job off on the server (below). If even one double run would hurt,
+   stop it on the old platform before `apply` instead.
+2. At cutover, stop the job on the old platform and let its queued work finish.
+3. Run `paasout cutover`.
+4. Turn the job on again on the server.
+
+| Runtime | Off | On |
+|---|---|---|
+| compose, kamal | `rm /etc/cron.d/paasout-<app>` | `install -m 644 /opt/paasout/apps/<app>/crontab /etc/cron.d/paasout-<app>` |
+| coolify | The application's Scheduled Tasks: disable each one | Enable it there |
+| dokploy | The application's Schedules: disable each one | Enable it there |
+| dokku | `dokku cron:set <app> maintenance true` | `dokku cron:set <app> maintenance false` |
+
+With compose, kamal and dokploy, another deploy by PaaSOut turns the jobs on again: running `apply`
+or `deploy.sh`, or with compose a push that deploys (`paasout docs deploy-on-push`). Check they're
+still off just before cutover.
+
+PaaSOut doesn't track job runs, so its row counts can't tell you a job ran exactly once. To check,
+have the job log a unique id for each run and compare the logs on both sides: with compose and
+kamal, `/var/log/paasout-<app>-<job>.log`; in Coolify, the task's executions.
 
 ## What cutover does
 

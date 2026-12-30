@@ -186,7 +186,9 @@ on every push, that keeps working on the server (`paasout docs deploy-on-push`).
 
 1. A day ahead, lower the TTL of the app's DNS records, so the switch (and a rollback) takes
    minutes.
-2. Stop the old app's writes: turn on maintenance mode, or scale it to zero.
+2. Stop the old app's writes: turn on maintenance mode, or scale it to zero. Stop its scheduled
+   jobs too: they've been running on both sides since apply (`paasout docs cutover` says how to
+   avoid that).
 3. Approve the cutover: `paasout approve paasout-plan-acme-shop.json --cutover`.
 4. Run it: `paasout cutover paasout-plan-acme-shop.json`. It makes the final copy, refuses to
    finish unless every table's row count matches, restarts the app on the copied data, and lists

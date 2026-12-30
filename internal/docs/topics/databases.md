@@ -45,7 +45,8 @@ neither. A dev database can't be kept: it lives inside the app on the platform. 
 2. `paasout apply`: deploys, then makes a **test copy** and counts every table on both sides.
    The old app keeps running and writing; small differences are expected here.
 3. Check the app on its preview URL, with real data.
-4. Stop the old app's writes (maintenance mode, or scale it to zero).
+4. Stop the old app's writes (maintenance mode, or scale it to zero), its workers and scheduled jobs
+   included.
 5. `paasout approve <plan-file> --cutover`, then `paasout cutover <plan-file>`: the **final copy**
    replaces the test copy; cutover refuses to finish unless every table's row count matches exactly;
    the app restarts on the copied data. The result lists the DNS records to change.

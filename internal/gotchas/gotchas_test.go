@@ -51,7 +51,7 @@ func TestTriggers(t *testing.T) {
 		{"secrets-required", laravel, Info},
 		{"platform-extras", laravel, Warning},
 		{"buildpack-build", node, Warning},
-		{"scheduled-jobs", node, Info},
+		{"scheduled-jobs", node, Warning}, // the jobs run on both sides until the old app stops
 		{"bindable-variables", node, Warning},
 		{"scaling", node, Info},
 		{"static-sites", node, Info},
@@ -80,11 +80,41 @@ func TestIngressFixture(t *testing.T) {
 	fs := Check(Input{App: fixture(t, "ingress-hosts.yaml"), Runtime: "compose"})
 	var tz, registry bool
 	for _, f := range fs {
-		tz = tz || (f.Rule == "scheduled-jobs" && f.Severity == Warning)
+		tz = tz || (f.Rule == "scheduled-jobs" && f.Title == "Scheduled job time zone")
 		registry = registry || f.Rule == "private-registry"
 	}
 	if !tz || !registry {
 		t.Errorf("time zone warning %v, registry warning %v", tz, registry)
+	}
+}
+
+// Apply turns scheduled jobs on while the old app still runs them: one warning, saying how to turn
+// them off on the target runtime. An app with no scheduled jobs doesn't get it.
+func TestScheduledJobsRunTwice(t *testing.T) {
+	find := func(file, runtime string) []Finding {
+		var out []Finding
+		for _, f := range Check(Input{App: fixture(t, file), Name: "acme-app", Runtime: runtime}) {
+			if f.Rule == "scheduled-jobs" && strings.Contains(f.Title, "both sides") {
+				out = append(out, f)
+			}
+		}
+		return out
+	}
+	for rt, how := range map[string]string{
+		"":        "depends on the runtime",
+		"compose": "rm /etc/cron.d/paasout-acme-app`",
+		"kamal":   "/opt/paasout/apps/acme-app/crontab",
+		"coolify": "Scheduled Tasks in Coolify",
+		"dokploy": "Schedules in Dokploy",
+		"dokku":   "dokku cron:set acme-app maintenance true",
+	} {
+		fs := find("node-buildpack.yaml", rt)
+		if len(fs) != 1 || fs[0].Severity != Warning || fs[0].Handled || len(fs[0].Components) == 0 || !strings.Contains(fs[0].Fix, how) {
+			t.Errorf("%q: want one warning whose fix has %q, got %+v", rt, how, fs)
+		}
+		if fs := find("laravel-multi.yaml", rt); len(fs) != 0 {
+			t.Errorf("%q: fired on an app with no scheduled jobs: %+v", rt, fs)
+		}
 	}
 }
 

@@ -110,9 +110,13 @@ func checkReleaseJobs(in Input) []Finding {
 
 func checkScheduled(in Input) []Finding {
 	var out []Finding
+	var jobs []string
 	for _, c := range in.App.ComponentsOf(model.KindJob) {
 		if c.Trigger != model.TriggerSchedule {
 			continue
+		}
+		if c.Schedule != "" {
+			jobs = append(jobs, c.Name)
 		}
 		out = append(out, Finding{Severity: Info, Handled: true, Components: []string{c.Name},
 			Detail: fmt.Sprintf("Job %q runs on the schedule %q. PaaSOut adds a cron entry on the server (/etc/cron.d) that runs it in a fresh container.", c.Name, c.Schedule)})
@@ -122,7 +126,33 @@ func checkScheduled(in Input) []Finding {
 				Fix:    "Shift the hour in the schedule to UTC, or set the server's time zone (timedatectl set-timezone " + tz + ") if every app on it agrees."})
 		}
 	}
+	if len(jobs) > 0 {
+		out = append(out, Finding{Severity: Warning, Title: "Scheduled jobs run on both sides until the old app stops", Components: jobs,
+			Detail: "Apply turns these jobs on, and the old app still runs them too: " + strings.Join(jobs, ", ") + ". With a database that stays where it is, both runs change the same data. With one that moves, the server's run works on the test copy, but can still send emails or charge cards.",
+			Fix: "If a job isn't safe to run twice, turn it off on the server right after apply, and on again once the old app's jobs are stopped and cutover is done: " + pauseJobs(in) +
+				" If even one double run would hurt, stop the job on the old platform before apply. Steps: `paasout docs cutover`."})
+	}
 	return out
+}
+
+// pauseJobs says how to turn an app's scheduled jobs off and on again on the server.
+func pauseJobs(in Input) string {
+	app := in.Name
+	if app == "" && in.App != nil {
+		app = in.App.Name
+	}
+	app = model.Slug(app)
+	switch in.Runtime {
+	case "compose", "kamal":
+		return fmt.Sprintf("`rm /etc/cron.d/paasout-%[1]s` turns them off, `install -m 644 /opt/paasout/apps/%[1]s/crontab /etc/cron.d/paasout-%[1]s` turns them on (so does any deploy).", app)
+	case "coolify":
+		return "disable and enable each one under the application's Scheduled Tasks in Coolify."
+	case "dokploy":
+		return "disable and enable each one under the application's Schedules in Dokploy (applying again enables them)."
+	case "dokku":
+		return fmt.Sprintf("`dokku cron:set %[1]s maintenance true` turns them off, `dokku cron:set %[1]s maintenance false` turns them on.", app)
+	}
+	return "how depends on the runtime."
 }
 
 func checkDeployOnPush(in Input) []Finding {
