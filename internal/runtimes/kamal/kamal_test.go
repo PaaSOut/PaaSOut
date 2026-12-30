@@ -428,7 +428,7 @@ func TestDataMove(t *testing.T) {
 	if err := (Runtime{}).Restart(context.Background(), d); err != nil {
 		t.Fatal(err)
 	}
-	if len(srv.scripts) != 1 || srv.scripts[0] != "cd '/opt/paasout/apps/blog' && bin/kamal app boot\n" {
+	if len(srv.scripts) != 1 || !strings.HasPrefix(srv.scripts[0], "cd '/opt/paasout/apps/blog' && bin/kamal app boot </dev/null\n") {
 		t.Errorf("restart ran %q", srv.scripts)
 	}
 	if strings.Contains(out.String(), "pass") {

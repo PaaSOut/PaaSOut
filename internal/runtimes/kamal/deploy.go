@@ -153,10 +153,18 @@ func (Runtime) FindDatabases(ctx context.Context, d *runtimes.Deployment) error 
 // Restart reboots the app's roles with the running version (`kamal app boot`), leaving the
 // accessories (its databases) alone (runtimes.DataRuntime).
 func (Runtime) Restart(ctx context.Context, d *runtimes.Deployment) error {
-	return d.Server.Run(ctx, "cd "+shq(d.Bundle.Dir)+" && bin/kamal app boot\n", d.Output)
+	// The scheduled jobs Stop paused come back even if the boot fails. The script arrives on stdin
+	// and bin/kamal reads stdin (docker run -i): without </dev/null it swallows the lines after it.
+	return d.Server.Run(ctx, "cd "+shq(d.Bundle.Dir)+" && bin/kamal app boot </dev/null\nrc=$?\n"+runtimes.ResumeCron(d.Bundle.Dir, "paasout-"+d.Bundle.App)+"exit $rc\n", d.Output)
 }
 
-// Stop stops the app's containers; accessories (its databases) keep running.
+// Stop stops the app's containers; accessories (its databases) keep running. Its scheduled jobs
+// run in new containers (`kamal app exec`), which stopping the app doesn't prevent: their cron
+// file is paused until Restart, and a job that's running is stopped. Kamal names those containers
+// <app>-<role>-exec-<version>-<random>; the role comes from the crontab.
 func (Runtime) Stop(ctx context.Context, d *runtimes.Deployment) error {
-	return d.Server.Run(ctx, "cd "+shq(d.Bundle.Dir)+" && bin/kamal app stop\n", d.Output)
+	jobs := "[ ! -f crontab ] || for r in $(sed -n 's/.* app exec --roles \\([^ ]*\\) .*/\\1/p' crontab | sort -u); do\n" +
+		"  docker ps -q --filter \"name=^/?" + d.Bundle.App + "-$r-exec-\" | xargs -r docker stop\ndone\n"
+	return d.Server.Run(ctx, runtimes.PauseCron(d.Bundle.Dir, "paasout-"+d.Bundle.App)+
+		"cd "+shq(d.Bundle.Dir)+" && bin/kamal app stop </dev/null\nrc=$?\n"+jobs+"[ $rc = 0 ] || exit $rc\n", d.Output)
 }

@@ -186,6 +186,7 @@ func (g *gen) deployScript() string {
 	}
 	w(`if [ -f crontab ]; then $SUDO install -m 644 crontab /etc/cron.d/paasout-$APP; else $SUDO rm -f /etc/cron.d/paasout-$APP; fi`)
 	g.writeAutodeployCron(w)
+	w("rm -f paasout-$APP.paused paasout-$APP--autodeploy.paused # left by a cutover that was cut off")
 	w("")
 	w("# Keep the two previous builds of each image for a quick rollback; remove older ones.")
 	for _, grp := range g.groups {

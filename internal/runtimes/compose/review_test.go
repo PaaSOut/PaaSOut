@@ -175,7 +175,7 @@ func (localServer) Host() string                                         { retur
 // stopped, and with nothing to skip `docker compose stop` (no services) stopped everything.
 func TestStopLeavesEveryDatabaseRunning(t *testing.T) {
 	dir := t.TempDir()
-	stub := "#!/bin/sh\nif [ \"$2\" = config ]; then printf '%s\\n' $SERVICES; else echo \"$*\" >> " + dir + "/calls; fi\n"
+	stub := "#!/bin/sh\nif [ \"$2\" = config ]; then printf '%s\\n' $SERVICES; elif [ \"$1\" = ps ]; then :; else echo \"$*\" >> " + dir + "/calls; fi\n"
 	if err := os.WriteFile(filepath.Join(dir, "docker"), []byte(stub), 0o755); err != nil {
 		t.Fatal(err)
 	}

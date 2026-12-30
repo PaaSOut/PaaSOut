@@ -232,6 +232,7 @@ func (g *gen) deployScript() string {
 	w("# Promote: bin/kamal (and cron jobs) use this version from now on.")
 	w(`echo "$COMMIT" > .version`)
 	w(`if [ -f crontab ]; then install -m 644 crontab /etc/cron.d/paasout-$APP; else rm -f /etc/cron.d/paasout-$APP; fi`)
+	w("rm -f paasout-$APP.paused # left by a cutover that was cut off")
 	w(`echo "$(date -u +%%FT%%TZ) $COMMIT" >> releases.log`)
 	if g.main.Kind == model.KindService {
 		w(`log "deployed $APP ($COMMIT). Preview: https://$APP.$IP.sslip.io"`)

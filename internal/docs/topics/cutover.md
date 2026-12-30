@@ -53,11 +53,13 @@ kamal, `/var/log/paasout-<app>-<job>.log`; in Coolify, the task's executions.
 
 When you run `paasout cutover <plan-file>`, it:
 
-1. stops the app on the server, so nothing writes to its database during the copy;
+1. stops the app on the server and pauses its scheduled jobs (and deploy on push, with compose), so
+   nothing writes to its database during the copy. A job that's running then is stopped;
 2. makes the final data copy of every database you moved (`--databases move`), replacing the test
    copy apply made;
 3. checks every table's row count matches the old database exactly;
-4. restarts the app on the server, on the copied data;
+4. restarts the app on the server, on the copied data, and turns on again the jobs it paused (a job
+   you turned off yourself stays off);
 5. lists the DNS records to change.
 
 It never changes DNS or the old platform for you. With databases that stayed where they were

@@ -190,15 +190,16 @@ func Cutover(ctx context.Context, e *commands.Env, p *Plan, repeat bool, approve
 		}
 		// Stop the app on the server first: its own writes (workers, cron, a boot-time
 		// migration) must not land between the restore and the row count.
-		if stopper, ok := built.Runtime.(runtimes.AppStopper); ok {
-			e.Progress("cutover", "stopping %s on the server for the final copy", out.App)
-			if err := stopper.Stop(ctx, dep); err != nil {
-				return nil, err
-			}
-		}
 		start := func() error {
 			e.Progress("cutover", "starting %s on the copied data", out.App)
 			return dataRT.Restart(ctx, dep)
+		}
+		if stopper, ok := built.Runtime.(runtimes.AppStopper); ok {
+			e.Progress("cutover", "stopping %s and its scheduled jobs on the server for the final copy", out.App)
+			if err := stopper.Stop(ctx, dep); err != nil {
+				_ = start() // it may have stopped in part, or its scheduled jobs may be paused
+				return nil, err
+			}
 		}
 		for _, c := range built.Plan.DataCopies {
 			res, err := copyData(ctx, e, srv, built.App, c, values, dep.DBEndpoints)

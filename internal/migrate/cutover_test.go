@@ -78,6 +78,33 @@ func TestCutoverMarksBeforeRestart(t *testing.T) {
 	}
 }
 
+// A stop that fails may have stopped the app in part and paused its scheduled jobs: cutover
+// starts it all again, and copies nothing.
+func TestCutoverStartsAgainWhenStopFails(t *testing.T) {
+	p, _, _, _ := cutoverSetup(t)
+	restarts := 0
+	runtimes.Register(stopFails{dataRuntime{restartErr: new(error)}, &restarts})
+	env, _ := testEnv()
+	_, err := Cutover(context.Background(), env, p, false, allow)
+	if err == nil || !strings.Contains(err.Error(), "stop failed") {
+		t.Fatalf("want the stop's failure: %v", err)
+	}
+	if restarts != 1 || state.Marked(CutoverKey("apps-1", p.App)) {
+		t.Errorf("restarts %d, marked %v: want the app started again and not cut over", restarts, state.Marked(CutoverKey("apps-1", p.App)))
+	}
+}
+
+type stopFails struct {
+	dataRuntime
+	restarts *int
+}
+
+func (stopFails) Stop(context.Context, *runtimes.Deployment) error { return errors.New("stop failed") }
+func (s stopFails) Restart(context.Context, *runtimes.Deployment) error {
+	*s.restarts++
+	return nil
+}
+
 func allow(CutoverBinding) error { return nil }
 
 // Cutover ends with the plan's savings and how to roll back: the DNS values to restore (when DNS

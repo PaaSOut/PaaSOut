@@ -136,6 +136,19 @@ $SOURCE
 YAML
 }
 spec shop "  - { key: DATABASE_URL, type: SECRET }" > "$WORK/shop.yaml"
+# A scheduled job, on the runtimes that run it in a new container (cutover must pause it there).
+case "$RUNTIME" in
+compose | kamal | dokku)
+  cat >> "$WORK/shop.yaml" <<YAML
+jobs:
+  - name: tick
+    kind: SCHEDULED
+    schedule: { cron: '0 3 * * *' }
+    run_command: sleep 600
+$SOURCE
+YAML
+  ;;
+esac
 spec blog "  - { key: DB_CONNECTION, value: mysql }
   - { key: DB_HOST, type: SECRET }
   - { key: DB_PASSWORD, type: SECRET }" > "$WORK/blog.yaml"
@@ -186,6 +199,24 @@ step "new writes on the old platform, then cutover"
 S "docker exec old-pg psql -U doadmin -d shop -qc 'INSERT INTO orders(total) SELECT g FROM generate_series(1,25) g'"
 S "docker exec old-my mysql -uroot -proot-pass-123 blog -e \"INSERT INTO posts(title) VALUES ('four')\" 2>/dev/null"
 BEFORE_SHOP=$(started "$SHOP") BEFORE_BLOG=$(started "$BLOG")
+# Start the scheduled job as cron would, so it's running when cutover starts.
+ticks() { S "docker ps --no-trunc --format '{{.Command}}' | grep -c 'sleep 600' || true"; }
+schedule() { # the job's line, without its schedule and user
+  case "$RUNTIME" in
+  dokku) S "crontab -l -u dokku 2>/dev/null | sed -n 's/^0 3 \* \* \* //p'" ;;
+  *) S "sed -n 's/^0 3 \* \* \* root //p' /etc/cron.d/paasout-shop 2>/dev/null || true" ;;
+  esac
+}
+case "$RUNTIME" in
+compose | kamal | dokku)
+  TICK=$(schedule)
+  [ -n "$TICK" ] || fail "the scheduled job isn't installed"
+  printf '%s\n' "$TICK" | SI 'cat > /tmp/tick.sh'
+  S 'nohup sh /tmp/tick.sh >/tmp/tick.log 2>&1 &'
+  for i in $(seq 1 60); do [ "$(ticks)" = 0 ] || break; sleep 1; done
+  [ "$(ticks)" != 0 ] || { S 'cat /tmp/tick.log'; fail "the scheduled job didn't start"; }
+  ;;
+esac
 if $P cutover "$WORK/shop-plan.json" --non-interactive > "$WORK/cut.out" 2>&1; then fail "cutover ran without approval"; fi
 grep -q "approve" "$WORK/cut.out" || { cat "$WORK/cut.out"; fail "no approval hint"; }
 $P cutover "$WORK/shop-plan.json" --yes > "$WORK/cut1.out" 2>&1 || { cat "$WORK/cut1.out"; fail "cutover shop"; }
@@ -193,6 +224,11 @@ $P cutover "$WORK/blog-plan.json" --yes > "$WORK/cut2.out" 2>&1 || { cat "$WORK/
 cat "$WORK/cut1.out" "$WORK/cut2.out"
 grep -q "pg-old-pass-123\|my-old-pass-123" "$WORK"/cut*.out && fail "an old database password leaked into the output"
 grep -q "copied 2 tables, 527 rows" "$WORK/cut1.out" && grep -q "copied 2 tables, 5 rows" "$WORK/cut2.out" || fail "the final copies didn't count every row"
+if [ -n "${TICK:-}" ]; then
+  [ "$(ticks)" = 0 ] || fail "cutover left a scheduled job running through the final copy"
+  [ "$(schedule)" = "$TICK" ] || fail "the scheduled job wasn't turned back on after cutover"
+  grep -q "paused.*cron" "$WORK/cut1.out" && grep -q "resumed.*cron" "$WORK/cut1.out" || fail "cutover didn't say it paused and resumed the scheduled job"
+fi
 grep -q "Restarted shop" "$WORK/cut1.out" && grep -q "Restarted blog" "$WORK/cut2.out" || fail "cutover didn't restart the apps"
 # A restart may finish just after cutover returns (Coolify queues it; Swarm rolls a service).
 restarted() { # app before

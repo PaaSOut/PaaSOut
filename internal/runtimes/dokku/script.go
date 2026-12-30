@@ -75,6 +75,7 @@ func (g *gen) deployScript() string {
 	w("# as .paasout/ in the commit it deploys, so a repo's own files are left alone.")
 	w(`dokku app-json:set "$APP" appjson-path .paasout/app.json >/dev/null`)
 	w(`dokku ps:set "$APP" procfile-path .paasout/Procfile >/dev/null`)
+	w("%s", strings.TrimSuffix(resumeCron(`"$APP"`, ""), "\n"))
 	if web := g.web(); web != nil {
 		var doms []string
 		for _, d := range g.app.Domains {

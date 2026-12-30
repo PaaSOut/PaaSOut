@@ -3,6 +3,7 @@ package compose
 import (
 	"context"
 	"fmt"
+	"path"
 	"sort"
 	"strings"
 
@@ -164,12 +165,22 @@ func (Runtime) FindDatabases(ctx context.Context, d *runtimes.Deployment) error 
 // Restart restarts the app's containers (runtimes.DataRuntime).
 func (Runtime) Restart(ctx context.Context, d *runtimes.Deployment) error {
 	// The app's own services only: the databases keep running (they hold the copied data).
-	return d.Server.Run(ctx, appServices(d, "restart"), d.Output)
+	// What Stop paused comes back even if the restart fails.
+	return d.Server.Run(ctx, appServices(d, "restart")+"rc=$?\n"+runtimes.ResumeCron(d.Bundle.Dir, cronFiles(d.Bundle.App)...)+"exit $rc\n", d.Output)
 }
 
-// Stop stops the app's own services, leaving its databases running (runtimes.AppStopper).
+// Stop stops the app's own services, leaving its databases running (runtimes.AppStopper). Its
+// scheduled jobs run in new containers, which stopping the services doesn't prevent, and a push
+// would deploy (and start) the app: their cron files are paused until Restart, and a job that's
+// running is stopped.
 func (Runtime) Stop(ctx context.Context, d *runtimes.Deployment) error {
-	return d.Server.Run(ctx, appServices(d, "stop"), d.Output)
+	oneOff := "docker ps -q --filter label=com.docker.compose.project=" + shq(project(d.Bundle.App)) + " --filter label=com.docker.compose.oneoff=True | xargs -r docker stop\n"
+	return d.Server.Run(ctx, runtimes.PauseCron(d.Bundle.Dir, cronFiles(d.Bundle.App)...)+appServices(d, "stop")+"rc=$?\n"+oneOff+"[ $rc = 0 ] || exit $rc\n", d.Output)
+}
+
+// cronFiles are the cron files that start the app's containers: scheduled jobs, deploy on push.
+func cronFiles(app string) []string {
+	return []string{"paasout-" + app, path.Base(AutodeployCronFile(app))}
 }
 
 // appServices runs `docker compose <cmd>` on the app's services, every database (whatever its

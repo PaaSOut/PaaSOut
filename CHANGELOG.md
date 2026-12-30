@@ -32,6 +32,8 @@ First public release.
   deploy-on-push, ...), with a fix for each.
 - **Databases:** keep them attached, or `--databases move`: recreated on the server, data copied
   and checked table by table (Postgres, MySQL); `paasout cutover` makes the final copy.
+- **Scheduled jobs:** plans warn that they run on both sides until the old app stops, and say how
+  to turn them off on the server; cutover pauses them while it makes the final copy.
 - **Backups:** Postgres and MySQL on the server (moved or dev) get a nightly dump, 7 days kept,
   copied to an S3-compatible bucket when `PAASOUT_BACKUP_S3_*` is set; `paasout backup` runs
   one now and lists the dumps. `--skip backups` opts out.

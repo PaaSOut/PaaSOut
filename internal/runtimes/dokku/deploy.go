@@ -122,12 +122,30 @@ func (Runtime) FindDatabases(ctx context.Context, d *runtimes.Deployment) error 
 // Restart restarts the app's processes; the plugin databases keep running (runtimes.DataRuntime).
 func (Runtime) Restart(ctx context.Context, d *runtimes.Deployment) error {
 	// ps:start first: after Stop the app isn't running, and starting a running app is a no-op.
-	return d.Server.Run(ctx, "dokku ps:start "+shq(d.Bundle.App)+" && dokku ps:restart "+shq(d.Bundle.App)+"\n", d.Output)
+	// The scheduled jobs Stop paused come back even if the restart fails.
+	app := shq(d.Bundle.App)
+	return d.Server.Run(ctx, "dokku ps:start "+app+" </dev/null && dokku ps:restart "+app+" </dev/null\nrc=$?\n"+resumeCron(app, d.Bundle.Dir+"/")+"exit $rc\n", d.Output)
 }
 
-// Stop stops the app's processes; its databases (plugin services) keep running.
+// Stop stops the app's processes; its databases (plugin services) keep running. `ps:stop` leaves
+// the app's cron tasks in Dokku's crontab, and each runs in a new container: they're put in
+// maintenance until Restart (unless a person already did), and a task that's running is stopped.
 func (Runtime) Stop(ctx context.Context, d *runtimes.Deployment) error {
-	return d.Server.Run(ctx, "dokku ps:stop "+shq(d.Bundle.App)+"\n", d.Output)
+	app, dir := shq(d.Bundle.App), d.Bundle.Dir
+	pause := "if grep -q '\"cron\"' " + shq(dir+"/app.json") + " 2>/dev/null && [ \"$(dokku cron:report " + app + " --cron-maintenance </dev/null 2>/dev/null)\" != true ]; then\n" +
+		"  touch " + shq(dir+"/cron.paused") + " || exit 1\n" +
+		"  if dokku cron:set " + app + " maintenance true </dev/null >/dev/null; then echo 'paused the cron tasks'; else\n" +
+		"    rm -f " + shq(dir+"/cron.paused") + "; echo \"warning: this Dokku can't pause cron tasks: one that's due during the copy will run\"; fi\nfi\n"
+	running := "docker ps -q --filter label=com.dokku.app-name=" + app + " --filter label=com.dokku.container-type=cron | xargs -r docker stop\n"
+	return d.Server.Run(ctx, pause+"dokku ps:stop "+app+" </dev/null\nrc=$?\n"+running+"[ $rc = 0 ] || exit $rc\n", d.Output)
+}
+
+// resumeCron takes the app's cron tasks out of the maintenance Stop put them in (dir ends in a
+// slash, or is empty in deploy.sh, which runs in the app's directory). Dokku keeps that setting
+// across deploys, so deploy.sh does this too, for a cutover that was cut off.
+func resumeCron(app, dir string) string {
+	f := dir + "cron.paused"
+	return "if [ -f " + f + " ]; then dokku cron:set " + app + " maintenance </dev/null >/dev/null && rm -f " + f + " && echo 'resumed the cron tasks'; fi\n"
 }
 
 // findDatabases asks the datastore plugins where each Postgres and MySQL service is. A copy
