@@ -114,4 +114,37 @@ if $P apply "$WORK/broken-plan.json" --yes > "$WORK/broken.out" 2>&1; then fail 
 [ "$(S 'cat /opt/paasout/apps/e2e-shop/.version')" = "$before" ] || fail "the failed version was promoted"
 S "docker run --rm --network kamal busybox:1.36 wget -qO- http://\$(docker ps --filter label=service=e2e-shop --filter label=role=web --format '{{.Names}}' | head -1):8080/" | grep -q "hello" || fail "the app went down"
 
+# What remove must leave alone: another app whose name starts with this one's, and what apps share.
+S 'docker run -d --name e2e-shop-two-cache busybox:1.36 sleep 3600 >/dev/null && mkdir -p /opt/paasout/volumes/e2e-shop-two/uploads'
+others_untouched() {
+  S 'docker ps --format "{{.Names}}"' > "$WORK/ps-after"
+  grep -q '^e2e-shop-two-cache$' "$WORK/ps-after" && S 'test -d /opt/paasout/volumes/e2e-shop-two/uploads' || fail "remove touched another app"
+  grep -q '^kamal-proxy$' "$WORK/ps-after" && grep -q '^paasout-registry$' "$WORK/ps-after" || { cat "$WORK/ps-after"; fail "remove stopped what other apps share"; }
+}
+containers_gone() {
+  S 'docker ps -a --format "{{.Names}}"' | grep -v '^e2e-shop-two-' | grep '^e2e-shop-' > "$WORK/left" && { cat "$WORK/left"; fail "remove left the app's containers"; }
+  return 0
+}
+data() { S 'mkdir -p /opt/paasout/volumes/e2e-shop/uploads && touch /opt/paasout/volumes/e2e-shop/uploads/file /root/e2e-shop-cache/data/marker'; }
+
+step "remove: containers gone (the database's too), data kept"
+data
+$P remove e2e-shop --server e2e --yes > "$WORK/rm.out" 2>&1 || { cat "$WORK/rm.out"; fail "remove"; }
+cat "$WORK/rm.out"
+containers_gone
+S 'test -f /root/e2e-shop-cache/data/marker && test -f /opt/paasout/volumes/e2e-shop/uploads/file' || fail "remove deleted data without --delete-data"
+grep -q '/root/e2e-shop-cache/data' "$WORK/rm.out" || fail "remove didn't say where the kept data is"
+others_untouched
+
+step "deploy again, then remove with --delete-data: data gone"
+$P plan "$WORK/shop.yaml" --runtime kamal --server e2e --env-file "$WORK/app.env" -o "$WORK/plan3.json" > /dev/null
+$P apply "$WORK/plan3.json" --yes --events > "$WORK/apply3.ndjson" || { tail -40 "$WORK/apply3.ndjson"; fail "deploy after remove"; }
+data
+$P remove e2e-shop --server e2e --delete-data --yes > "$WORK/rm2.out" 2>&1 || { cat "$WORK/rm2.out"; fail "remove --delete-data"; }
+cat "$WORK/rm2.out"
+containers_gone
+left=$(S 'ls -d /root/e2e-shop-cache /opt/paasout/volumes/e2e-shop /opt/paasout/apps/e2e-shop 2>/dev/null || true')
+[ -z "$left" ] || fail "--delete-data left data on the server: $left"
+others_untouched
+
 printf '\nE2E KAMAL PASSED\n'

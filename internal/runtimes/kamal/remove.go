@@ -31,9 +31,11 @@ func (Runtime) Remove(ctx context.Context, d *runtimes.Deployment, deleteData bo
 	w := func(format string, a ...any) { fmt.Fprintf(&b, format+"\n", a...) }
 	w("set -euo pipefail")
 	w("cd %s", dir)
-	w("bin/kamal app remove")
+	// </dev/null: this script arrives on stdin and bin/kamal reads stdin (docker run -i), so without
+	// it kamal swallows the lines below.
+	w("bin/kamal app remove </dev/null")
 	if deleteData {
-		w("if [ -s accessories ]; then bin/kamal accessory remove all -y; fi")
+		w("if [ -s accessories ]; then bin/kamal accessory remove all -y </dev/null; fi")
 		w("rm -rf %s", shq(volumes))
 	} else {
 		w(`if [ -s accessories ]; then for c in $(cat accessories); do docker rm -f "$c" >/dev/null 2>&1 || true; done; fi`)
