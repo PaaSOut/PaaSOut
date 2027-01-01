@@ -1,6 +1,29 @@
 # Changelog
 
-## v0.1.0 (unreleased)
+## v0.1.1 (2027-01-01)
+
+- **Fixed: `paasout remove` on Kamal left the databases running and, with `--delete-data`, the data
+  on the server.** It still reported success. The app itself was removed, but its database
+  containers, their data directories and the app's volumes were not. If you removed a Kamal app
+  with v0.1.0, upgrading doesn't clean up what was left. On the server:
+  - find the leftover containers with `docker ps` (named `<app>-<database>`) and remove each with
+    `docker rm -f <app>-<database>`;
+  - only if you want the data gone too, delete `/root/<app>-<database>` for each database, and
+    `/opt/paasout/volumes/<app>`. This can't be undone.
+- **Fixed: scheduled jobs could write during cutover's final copy.** With Docker Compose, Kamal and
+  Dokku, `paasout cutover` stopped the app but not its scheduled jobs. It now pauses them, stops one
+  that's running, and turns them on again afterwards. If stopping the app fails, cutover starts it
+  again.
+- **Fixed: deploying an app again on Dokku after `paasout remove`** was refused when the app had
+  databases there, because PaaSOut no longer knew the databases it had kept were the app's. If you
+  removed one with v0.1.0, put its services back on the list before deploying: on the server, one
+  line for each, such as `redis <app>-<database>`, in `/opt/paasout/apps/<app>/dokku-services`.
+- **New warning in plans:** scheduled jobs run on both sides from `apply` until the old app stops.
+  The plan says how to turn them off on the server, and `paasout docs cutover` has the steps.
+- **Docs:** rolling back after a moved database, in order: copy the newer data back before the old
+  app takes writes again.
+
+## v0.1.0 (2026-12-05)
 
 First public release.
 
@@ -32,8 +55,6 @@ First public release.
   deploy-on-push, ...), with a fix for each.
 - **Databases:** keep them attached, or `--databases move`: recreated on the server, data copied
   and checked table by table (Postgres, MySQL); `paasout cutover` makes the final copy.
-- **Scheduled jobs:** plans warn that they run on both sides until the old app stops, and say how
-  to turn them off on the server; cutover pauses them while it makes the final copy.
 - **Backups:** Postgres and MySQL on the server (moved or dev) get a nightly dump, 7 days kept,
   copied to an S3-compatible bucket when `PAASOUT_BACKUP_S3_*` is set; `paasout backup` runs
   one now and lists the dumps. `--skip backups` opts out.
