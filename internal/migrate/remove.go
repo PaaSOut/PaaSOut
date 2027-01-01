@@ -46,7 +46,8 @@ type RemoveOutcome struct {
 	DataDeleted bool   `json:"data_deleted"`
 	// Kept says where each piece of data that stayed is, and how to delete it.
 	Kept []string `json:"kept,omitempty"`
-	// DirKept: the app's directory stays, holding only generated.env (database passwords).
+	// DirKept: the app's directory stays, holding only what a later deploy of the app needs to use
+	// the kept databases: generated.env (their passwords), dokku-services (which ones are its own).
 	DirKept bool `json:"dir_kept,omitempty"`
 }
 
@@ -137,18 +138,20 @@ func Remove(ctx context.Context, e *commands.Env, server, app string, deleteData
 	if deleteData {
 		script += fmt.Sprintf("rm -rf %s %s\n", dir, backup.Dir(app))
 	} else {
-		// generated.env holds the database passwords the kept volumes were created with: a later
-		// deploy of the app reuses them.
-		script += keepGeneratedEnv(dir)
+		script += keepDatabaseFiles(dir)
 	}
 	left, err := srv.Output(ctx, script)
 	if err != nil {
 		return nil, commands.Errorf("REMOVE_FAILED", commands.ExitRemote, "run remove again (it's safe to repeat)", "removing %s's files on %s failed: %v", app, s.Name, err)
 	}
 	if !deleteData {
-		if strings.Contains(left, "PAASOUT_KEPT_ENV=1") {
+		if strings.Contains(left, "PAASOUT_KEPT generated.env") {
 			res.DirKept = true
 			res.Kept = append(res.Kept, fmt.Sprintf("Generated database passwords in %s/generated.env, which a later deploy of %s reuses (delete them with: rm -rf %s)", dir, app, dir))
+		}
+		if strings.Contains(left, "PAASOUT_KEPT dokku-services") {
+			res.DirKept = true
+			res.Kept = append(res.Kept, fmt.Sprintf("The list of its database services in %s/dokku-services, which lets a later deploy of %s use them again (once they're destroyed, delete it with: rm -rf %s)", dir, app, dir))
 		}
 		if dumps, err := backup.List(ctx, srv, app); err == nil && len(dumps) > 0 {
 			res.Kept = append(res.Kept, fmt.Sprintf("%s in %s/dumps (delete them with: rm -rf %s)", countOf(len(dumps), "backup dump"), backup.Dir(app), backup.Dir(app)))
@@ -171,7 +174,7 @@ func (o *RemoveOutcome) Text() string {
 	var b strings.Builder
 	files := runtimes.AppDir(o.App)
 	if o.DirKept {
-		files = "its files in " + files + " (except generated.env, below)"
+		files = "its files in " + files + " (except what's listed below)"
 	}
 	fmt.Fprintf(&b, "Removed %s from %s (%s): its containers, routes, cron jobs and %s.", o.App, o.Server, o.Runtime, files)
 	switch {
@@ -199,10 +202,14 @@ func waitForDeploy(dir string) string {
 		fmt.Sprintf("until flock -n 9; do\n  [ \"$n\" -lt %d ] || { echo PAASOUT_DEPLOY_BUSY; exit 0; }\n  sleep 1; n=$((n + 1))\ndone\n", deployWait)
 }
 
-// keepGeneratedEnv empties an app's directory except generated.env, and removes the directory
-// too when generated.env holds nothing (every deploy creates it, empty for an app without
-// databases). It prints PAASOUT_KEPT_ENV=1 when the file stays.
-func keepGeneratedEnv(dir string) string {
-	return fmt.Sprintf("cd %s && find . -mindepth 1 -maxdepth 1 ! -name generated.env -exec rm -rf {} +\n", dir) +
-		"if [ -s generated.env ]; then echo PAASOUT_KEPT_ENV=1; else cd / && rm -rf " + dir + "; fi\n"
+// keepDatabaseFiles empties an app's directory except what a later deploy of the app needs to use
+// the databases remove keeps: generated.env (the passwords they were created with) and
+// dokku-services (the Dokku services the app created: deploy.sh links no others, as they could be
+// another app's). It prints "PAASOUT_KEPT <file>" for each that stays. An empty one goes (every
+// deploy creates generated.env, empty for an app without databases), and with none left so does
+// the directory.
+func keepDatabaseFiles(dir string) string {
+	return fmt.Sprintf("cd %s && find . -mindepth 1 -maxdepth 1 ! -name generated.env ! -name dokku-services -exec rm -rf {} +\n", dir) +
+		"kept=\nfor f in generated.env dokku-services; do if [ -s $f ]; then echo \"PAASOUT_KEPT $f\"; kept=1; else rm -f $f; fi; done\n" +
+		"if [ -z \"$kept\" ]; then cd / && rm -rf " + dir + "; fi\n"
 }

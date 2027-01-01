@@ -122,4 +122,47 @@ if $P apply "$WORK/broken-plan.json" --yes > "$WORK/broken.out" 2>&1; then fail 
 [ "$(H "docker ps --filter label=com.dokku.app-name=e2e-shop --filter label=com.dokku.process-type=web --format '{{.ID}}'")" = "$before" ] || fail "the web container changed"
 S "curl -fsS -H 'Host: e2e-shop.example.test' http://127.0.0.1/" | grep -q "hello" || fail "the app went down"
 
+# What remove must leave alone: another app, service and directory whose names start with this app's.
+S 'dokku apps:create e2e-shop-two && dokku redis:create e2e-shop-two-cache && mkdir -p /var/lib/dokku/data/storage/e2e-shop-two--uploads' > "$WORK/two.out" 2>&1 || { cat "$WORK/two.out"; fail "create another app"; }
+others_untouched() {
+  S 'dokku apps:exists e2e-shop-two && test -d /var/lib/dokku/data/storage/e2e-shop-two--uploads' >/dev/null 2>&1 || fail "remove touched another app"
+  running dokku.redis.e2e-shop-two-cache || fail "remove touched another app's service"
+}
+running() { [ "$(H "docker inspect --format '{{.State.Running}}' $1 2>/dev/null || true")" = true ]; }
+app_gone() {
+  if S 'dokku apps:exists e2e-shop' >/dev/null 2>&1; then fail "remove left the Dokku app"; fi
+  left=$(H 'docker ps -a --filter label=com.dokku.app-name=e2e-shop --format "{{.Names}}"')
+  [ -z "$left" ] || fail "remove left the app's containers: $left"
+}
+UPLOADS=/var/lib/dokku/data/storage/e2e-shop--uploads
+SERVICE=/var/lib/dokku/services/redis/e2e-shop-cache
+# A persistent volume, mounted as deploy.sh does it, with a file in it and one in the database's data.
+data() { S "mkdir -p $UPLOADS && touch $UPLOADS/file $SERVICE/data/marker && dokku storage:mount e2e-shop $UPLOADS:/uploads" >/dev/null || fail "add data"; }
+
+step "remove: the app gone, its database and data kept"
+data
+$P remove e2e-shop --server e2e --yes > "$WORK/rm.out" 2>&1 || { cat "$WORK/rm.out"; fail "remove"; }
+cat "$WORK/rm.out"
+app_gone
+running dokku.redis.e2e-shop-cache || fail "remove stopped the database without --delete-data"
+S "test -f $UPLOADS/file && test -f $SERVICE/data/marker" || fail "remove deleted data without --delete-data"
+grep -q "$SERVICE" "$WORK/rm.out" && grep -q "$UPLOADS" "$WORK/rm.out" || fail "remove didn't say where the kept data is"
+others_untouched
+
+grep -q '/opt/paasout/apps/e2e-shop/dokku-services' "$WORK/rm.out" || fail "remove didn't keep the list of its database services"
+
+step "deploy again on the kept database, then remove with --delete-data: data gone"
+$P plan "$WORK/shop.yaml" --runtime dokku --server e2e --env-file "$WORK/app.env" -o "$WORK/plan3.json" > /dev/null
+$P apply "$WORK/plan3.json" --yes --events > "$WORK/apply3.ndjson" || { tail -40 "$WORK/apply3.ndjson"; fail "deploy after remove"; }
+S "test -f $SERVICE/data/marker" || fail "deploying again didn't reuse the kept database"
+data
+$P remove e2e-shop --server e2e --delete-data --yes > "$WORK/rm2.out" 2>&1 || { cat "$WORK/rm2.out"; fail "remove --delete-data"; }
+cat "$WORK/rm2.out"
+app_gone
+left=$(H 'docker ps -a --format "{{.Names}}"' | grep '^dokku\.redis\.e2e-shop-cache' || true)
+[ -z "$left" ] || fail "--delete-data left the database's containers: $left"
+left=$(S "ls -d $UPLOADS $SERVICE /opt/paasout/apps/e2e-shop 2>/dev/null || true")
+[ -z "$left" ] || fail "--delete-data left data on the server: $left"
+others_untouched
+
 printf '\nE2E DOKKU PASSED\n'

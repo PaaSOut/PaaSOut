@@ -34,10 +34,12 @@ finish, then run `remove` again.
 - `generated.env` in its directory: the database passwords the kept data was created with. A later
   deploy of the same app reuses them. (When the app has no databases it's empty, and the whole
   directory goes.)
+- With Dokku, `dokku-services` in its directory: the list of the database services it created. A
+  later deploy of the same app uses only services on that list, never another app's.
 
 The result lists where each kept piece is and the command that deletes it, for example:
 
-    Removed acme-shop from apps-1 (compose): its containers, routes, cron jobs and its files in /opt/paasout/apps/acme-shop (except generated.env, below). Its data was kept:
+    Removed acme-shop from apps-1 (compose): its containers, routes, cron jobs and its files in /opt/paasout/apps/acme-shop (except what's listed below). Its data was kept:
       Docker volume paasout-acme-shop_db_data (delete it with: docker volume rm paasout-acme-shop_db_data)
       Generated database passwords in /opt/paasout/apps/acme-shop/generated.env, which a later deploy of acme-shop reuses (delete them with: rm -rf /opt/paasout/apps/acme-shop)
       3 backup dumps in /opt/paasout/backups/acme-shop/dumps (delete them with: rm -rf /opt/paasout/backups/acme-shop)

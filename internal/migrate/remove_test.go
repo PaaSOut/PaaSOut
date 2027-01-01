@@ -20,7 +20,7 @@ import (
 )
 
 // removeServer answers what Remove asks a server: the app's manifest (when deployed), its
-// volumes, its backup dumps, and whether generated.env stayed.
+// volumes, its backup dumps, and which of its database files stayed.
 type removeServer struct {
 	manifest string
 	busy     bool   // a deploy holds deploy.lock past remove's wait
@@ -54,7 +54,7 @@ func (f *removeServer) Output(_ context.Context, script string) (string, error) 
 	case f.busy && strings.Contains(script, "deploy.lock"):
 		return "PAASOUT_DEPLOY_BUSY\n", nil
 	case strings.Contains(script, "generated.env"):
-		return "PAASOUT_KEPT_ENV=1\n", nil
+		return "PAASOUT_KEPT generated.env\nPAASOUT_KEPT dokku-services\n", nil
 	}
 	return "", nil
 }
@@ -121,7 +121,7 @@ func TestRemove(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, want := range []string{"docker compose -p 'paasout-shop' down --remove-orphans\n", "rm -f /etc/cron.d/paasout-shop /etc/cron.d/paasout-shop--autodeploy\n",
-		"/etc/cron.d/paasout-shop--backup", "cd /opt/paasout/apps/shop && find . -mindepth 1 -maxdepth 1 ! -name generated.env -exec rm -rf {} +"} {
+		"/etc/cron.d/paasout-shop--backup", "cd /opt/paasout/apps/shop && find . -mindepth 1 -maxdepth 1 ! -name generated.env ! -name dokku-services -exec rm -rf {} +"} {
 		if !f.ran(want) {
 			t.Errorf("didn't run %q", want)
 		}
@@ -130,7 +130,7 @@ func TestRemove(t *testing.T) {
 		t.Errorf("removed too much: %q", f.scripts)
 	}
 	text := out.Text()
-	for _, want := range []string{"Docker volume paasout-shop_db_data", "/opt/paasout/apps/shop/generated.env", "1 backup dump in /opt/paasout/backups/shop/dumps"} {
+	for _, want := range []string{"Docker volume paasout-shop_db_data", "/opt/paasout/apps/shop/generated.env", "/opt/paasout/apps/shop/dokku-services", "1 backup dump in /opt/paasout/backups/shop/dumps"} {
 		if !strings.Contains(text, want) {
 			t.Errorf("result doesn't say %q:\n%s", want, text)
 		}
@@ -173,30 +173,36 @@ func TestRemove(t *testing.T) {
 	}
 }
 
-// An app without databases has an empty generated.env: remove takes its whole directory. One
-// with generated database passwords keeps only that file.
-func TestRemoveKeepsOnlyAGeneratedEnvWithValues(t *testing.T) {
-	for _, tc := range []struct {
-		env     string
-		dirLeft bool
-	}{{"", false}, {"DB_PASSWORD=x\n", true}} {
+// An app without databases has an empty generated.env: remove takes its whole directory. One with
+// databases keeps only the files a later deploy needs to use them again.
+func TestRemoveKeepsOnlyTheDatabaseFiles(t *testing.T) {
+	for _, tc := range []struct{ env, services, left string }{
+		{"", "", ""},
+		{"DB_PASSWORD=x\n", "", "generated.env"},
+		{"", "redis shop-cache\n", "dokku-services"},
+		{"DB_PASSWORD=x\n", "redis shop-cache\n", "dokku-services generated.env"},
+	} {
 		dir := filepath.Join(t.TempDir(), "app")
 		os.MkdirAll(filepath.Join(dir, "src"), 0o755)
 		os.WriteFile(filepath.Join(dir, "compose.yml"), []byte("x"), 0o644)
 		os.WriteFile(filepath.Join(dir, "generated.env"), []byte(tc.env), 0o600)
-		out, err := exec.Command("bash", "-c", "set -e\n"+keepGeneratedEnv(dir)).CombinedOutput()
+		if tc.services != "" {
+			os.WriteFile(filepath.Join(dir, "dokku-services"), []byte(tc.services), 0o644)
+		}
+		out, err := exec.Command("bash", "-c", "set -e\n"+keepDatabaseFiles(dir)).CombinedOutput()
 		if err != nil {
 			t.Fatalf("%v: %s", err, out)
 		}
-		left, _ := os.ReadDir(dir)
-		if !tc.dirLeft {
-			if _, err := os.Stat(dir); !os.IsNotExist(err) {
-				t.Errorf("an empty generated.env kept the directory: %v", left)
+		var left []string
+		entries, err := os.ReadDir(dir)
+		for _, e := range entries {
+			left = append(left, e.Name())
+			if !strings.Contains(string(out), "PAASOUT_KEPT "+e.Name()+"\n") {
+				t.Errorf("%s stayed without saying so: %q", e.Name(), out)
 			}
-			continue
 		}
-		if len(left) != 1 || left[0].Name() != "generated.env" || !strings.Contains(string(out), "PAASOUT_KEPT_ENV=1") {
-			t.Errorf("left %v, output %q", left, out)
+		if strings.Join(left, " ") != tc.left || os.IsNotExist(err) != (tc.left == "") {
+			t.Errorf("%+v: left %v (%v)", tc, left, err)
 		}
 	}
 }
